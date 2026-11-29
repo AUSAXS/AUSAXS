@@ -52,12 +52,7 @@ namespace {
     // 3.75-3.86A in every trans conformation, so 4A per step is the fully extended chain plus a small margin.
     constexpr double max_distance_per_step = 4;
 
-    // Largest residue-id difference still read as one backbone connection, i.e. at most two consecutive residues may be
-    // absent from the deposited model. The constraint holds the endpoints at their initial distance, which stands in for
-    // the missing chain only while that chain is too short to move them much: one or two missing residues confine the
-    // C-alphas to a few angstroms, whereas a longer stretch is a flexible loop that a fixed distance would misrepresent.
-    // A small cap also keeps residue-id jumps that are not missing density (engineered deletions, offset numbering)
-    // from being read as connections. Longer gaps can still be bridged with an explicit constraint.
+    // Largest residue-id difference still read as one backbone connection, i.e. at most two consecutive residues may be absent from the deposited model.
     constexpr int max_residue_gap = 3;
 
     // Plain (non-symmetry) distance between an atom of each body, needed to rank candidates before the
@@ -90,11 +85,7 @@ namespace {
         const std::array<std::pair<int, int>, 4> candidates = {{ {first1, first2}, {first1, last2}, {last1, first2}, {last1, last2} }};
 
         // A backbone bond joins two residues of the same chain that are neighbours in sequence. Deposited models routinely omit
-        // disordered residues, so "neighbours" cannot mean consecutive ids: a single missing residue would then leave the two
-        // fragments unconstrained however close their endpoints are. The pair is instead required to share a chain and to lie
-        // within max_residue_gap of each other, and the residues missing in between are paid for in the distance bound below.
-        // Without either kind of metadata we fall back to the closest terminal pair, so the constraint still works for
-        // synthetic/in-memory molecules.
+        // disordered residues, so "neighbours" means sharing a chain and lying within max_residue_gap of each other.
         bool have_seq = residue_seq(body1, first1).has_value() && residue_seq(body2, first2).has_value();
         bool have_chain = chain_id(body1, first1).has_value() && chain_id(body2, first2).has_value();
         int best_gap = std::numeric_limits<int>::max();

@@ -154,7 +154,7 @@ TEST_CASE("DistanceConstraintBond: residues missing from the model") {
     settings::molecule::implicit_hydrogens = false;
 
     // A deposited model routinely omits disordered residues. The two fragments on either side of such a gap are still
-    // covalently connected, so they must still bond - the gap is paid for in the distance the bond is allowed to span.
+    // covalently connected, so they must still bond, provided their endpoints are within 4A per residue step of each other.
     SECTION("one missing residue still bonds") {
         auto ap = two_residues(10, 'A', 12, 'A', 6);
         Molecule protein(ap);
