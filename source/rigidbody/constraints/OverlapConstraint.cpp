@@ -44,8 +44,10 @@ double OverlapConstraint::weight(double r) {
 void OverlapConstraint::initialize() const {
     initialized = true;
 
-    // define the target distribution
-    auto hist = molecule->get_histogram();
+    // define the target distribution from the same histogram evaluate() reads: the raw total of the manager. The composite model of
+    // get_histogram() weights each pair by its form factors and the hydration scaling, so a target taken from it never matches the
+    // current counts.
+    auto hist = molecule->get_total_histogram();
     target = hist->get_weighted_counts();
     axis = hist->get_d_axis();
     weights.resize(axis.size());

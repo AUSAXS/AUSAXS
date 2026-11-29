@@ -5,6 +5,9 @@
 #include <data/Body.h>
 #include <data/Molecule.h>
 #include <rigidbody/constraints/OverlapConstraint.h>
+#include <rigidbody/BodySplitter.h>
+#include <rigidbody/Rigidbody.h>
+#include <hist/scattering_model/IScatteringModel.h>
 #include <settings/All.h>
 
 using namespace ausaxs;
@@ -63,4 +66,20 @@ TEST_CASE_METHOD(fixture, "OverlapConstraint::evaluate") {
         protein.get_body(0).translate(Vector3<double>(-2, -2, -1.5));
         REQUIRE(oc.evaluate() == 0);
     }
+}
+
+// Under the rigid-body settings the molecule uses a partial form-factor manager, whose composite model weights each pair by its
+// form factors. The target must be taken from the same raw total that every later evaluation reads, or the penalty is offset from
+// zero at the start and its change no longer measures new overlap.
+TEST_CASE("OverlapConstraint: zero at the start of a rigid-body run") {
+    settings::general::verbose = false;
+    Rigidbody rigidbody(rigidbody::BodySplitter::split("tests/files/2epe.pdb", {20, 40, 60, 80, 100}));
+    rigidbody.molecule.generate_new_hydration();
+    (void) rigidbody.molecule.get_histogram(); // the fitter computes the full model before the constraints are first evaluated
+
+    constraints::OverlapConstraint oc(&rigidbody.molecule);
+    CHECK_THAT(oc.evaluate(), Catch::Matchers::WithinAbs(0, 1e-3));
+
+    rigidbody.molecule.get_body(1).translate(rigidbody.molecule.get_body(0).get_cm() - rigidbody.molecule.get_body(1).get_cm());
+    CHECK(oc.evaluate() > 1);
 }
