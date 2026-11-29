@@ -24,6 +24,10 @@ void OptimizeStepElement::run() {
     _get_sequencer()->_get_controller()->finish_step();
 }
 
+int OptimizeStepElement::_count_optimization_steps(int multiplier, int depth) const {
+    return multiplier + _count_body_steps(multiplier*iterations, depth);
+}
+
 std::vector<std::string> OptimizeStepElement::_valid_arguments() {
     return {};
 }

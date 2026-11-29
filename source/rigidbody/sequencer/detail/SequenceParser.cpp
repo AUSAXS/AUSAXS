@@ -67,6 +67,7 @@ std::unique_ptr<Sequencer> SequenceParser::parse(std::istream& in, const std::st
     loop_stack = {sequencer.get()};
     sequencer->_set_config_folder(config_folder);
 
+    logging::log("Parsed script:");
     std::string line;
     int line_no = 0;
     while(!in.eof()) {
@@ -117,22 +118,23 @@ std::unique_ptr<Sequencer> SequenceParser::parse(std::istream& in, const std::st
             pargs.inlined.values = std::vector<std::string>(tokens.begin()+1, tokens.end());
         }
 
-        logging::log("Parsed script:");
-        std::string parsed_script = tokens[0] + " " + (pargs.named.empty() && pargs.inlined.empty() ? "" : "{\n");
-        for (const auto& [key, value] : pargs.named) {
-            parsed_script += "\t" + key + ": ";
-            for (const auto& v : value.args) {
-                parsed_script += "\"" + v.str + "\" ";}
-                parsed_script += "\n";
+        // log each element as it was understood
+        std::string parsed_element = tokens[0];
+        if (!pargs.named.empty() || !pargs.inlined.empty()) {
+            parsed_element += " {\n";
+            for (const auto& [key, value] : pargs.named) {
+                parsed_element += "\t" + key + ": ";
+                for (const auto& v : value.args) {parsed_element += "\"" + v.str + "\" ";}
+                parsed_element += "\n";
             }
-        if (!pargs.inlined.empty()) {
-            parsed_script += "\tinline: ";
-            for (const auto& v : pargs.inlined.values) {
-                parsed_script += "\"" + v + "\" ";}
-                parsed_script += "\n";
+            if (!pargs.inlined.empty()) {
+                parsed_element += "\tinline: ";
+                for (const auto& v : pargs.inlined.values) {parsed_element += "\"" + v + "\" ";}
+                parsed_element += "\n";
             }
-            parsed_script += (pargs.named.empty() && pargs.inlined.empty() ? "" : "}");
-        logging::log(parsed_script);
+            parsed_element += "}";
+        }
+        logging::log(parsed_element);
 
         auto& elements = loop_stack.back()->_get_elements();
         auto type = get_type(tokens[0], element_line);

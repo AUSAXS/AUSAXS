@@ -5,10 +5,6 @@
 
 #include <data/state/Signaller.h>  // IWYU pragma: keep
 #include <data/symmetry/CompositeSymmetry.h>
-#include <data/symmetry/CyclicSymmetry.h>
-#include <data/symmetry/IPolyhedralSymmetry.h>
-#include <data/symmetry/PointSymmetry.h>
-#include <data/symmetry/ReferenceSymmetry.h>
 #include <grid/Grid.h>
 #include <math/MatrixUtils.h>
 #include <rigidbody/Rigidbody.h>
@@ -18,6 +14,8 @@
 #include <rigidbody/transform/TransformGroup.h>
 
 #include <algorithm>
+#include <cassert>
+#include <typeinfo>
 #include <vector>
 
 using namespace ausaxs;
@@ -84,27 +82,15 @@ void TransformStrategy::apply_symmetry_delta(int ibody, const std::vector<std::u
 void TransformStrategy::add_symmetries(
     std::vector<std::unique_ptr<symmetry::ISymmetry>>& current, const std::vector<std::unique_ptr<symmetry::ISymmetry>>& delta
 ) {
-    // sanity checks to ensure compatible symmetries are being added
+    // sanity checks: each delta is a clone of the symmetry it is added to, so the two must have the same dynamic type
     assert(current.size() == delta.size() && "TransformStrategy::add_symmetries: Symmetry parameter size mismatch.");
     assert([&]() -> bool {
         for (int i = 0; i < static_cast<int>(current.size()); ++i) {
             assert(current[i] != nullptr && "TransformStrategy::add_symmetries: Current symmetry parameter cannot be null.");
             assert(delta[i] != nullptr && "TransformStrategy::add_symmetries: Delta symmetry parameter cannot be null.");
-            if (       dynamic_cast<symmetry::CyclicSymmetry*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::CyclicSymmetry*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else if (dynamic_cast<symmetry::PointSymmetry*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::PointSymmetry*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else if (dynamic_cast<symmetry::IPolyhedralSymmetry*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::IPolyhedralSymmetry*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else if (dynamic_cast<symmetry::CompositeSymmetry*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::CompositeSymmetry*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else if (dynamic_cast<symmetry::ReferenceSymmetry*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::ReferenceSymmetry*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else if (dynamic_cast<symmetry::ReferenceSymmetryView*>(current[i].get())) {
-                assert(dynamic_cast<symmetry::ReferenceSymmetryView*>(delta[i].get()) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
-            } else {
-                assert(false && "TransformStrategy::add_symmetries: Unchecked symmetry type.");
-            }
+            const symmetry::ISymmetry& c = *current[i];
+            const symmetry::ISymmetry& d = *delta[i];
+            assert(typeid(c) == typeid(d) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
         }
         return true;
     }());
