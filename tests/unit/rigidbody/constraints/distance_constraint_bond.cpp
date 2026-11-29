@@ -5,8 +5,8 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <data/Body.h>
-#include <data/atoms/AtomMetadata.h>
 #include <data/Molecule.h>
+#include <data/atoms/AtomMetadata.h>
 #include <data/symmetry/CyclicSymmetry.h>
 #include <data/symmetry/PredefinedSymmetries.h>
 #include <rigidbody/BodySplitter.h>
