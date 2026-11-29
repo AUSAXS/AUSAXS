@@ -1,8 +1,22 @@
 name: GPU backend release build
 
 # Builds the backend package for every platform, for a release of AUSAXS-GPU. Always builds, whatever was built before.
+#
+# With publish set, the packages are then released on AUSAXS-GPU under the tag abi-<version>, the ABI version GPUBackendABI.h declares,
+# which is where `ausaxs gpu install` looks for them (gpu::installer::release_tag). Each ABI version has a release of its own, so every
+# version of AUSAXS keeps finding a backend it can load. Publishing a rebuild for an ABI version that already has a release replaces its
+# packages. The release is never marked latest: the latest release is where AUSAXS v1.3.8 and earlier, which predate the abi-<version>
+# releases, download their (ABI version 4) backend from.
+#
+# Publishing needs the secret AUSAXS_GPU_RELEASE_TOKEN: a token allowed to write the contents of AUSAXS/AUSAXS-GPU, e.g. a fine-grained
+# personal access token limited to that repository with Contents: read and write.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Release the packages on AUSAXS-GPU, replacing any already released for this ABI version"
+        type: boolean
+        default: false
 
 jobs:
   linux:
@@ -24,3 +38,60 @@ jobs:
     permissions:
       contents: read
     secrets: inherit # signing
+
+  publish:
+    name: "Publish to AUSAXS-GPU"
+    needs: [linux, windows, macos]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GPU_REPO: AUSAXS/AUSAXS-GPU
+    steps:
+      - uses: actions/checkout@v4
+
+      # each package in a folder named after its artifact, i.e. <asset name>-<source key>
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ausaxs-gpu-*
+          path: packages/
+
+      # Zipped with the backend at the root, as the installer expects. Artifacts do not keep file modes, so the executable bits of the
+      # bundled tools are restored first; zip records them, and the installer restores them on unpacking.
+      - name: Package release assets
+        run: |
+          set -euo pipefail
+          mkdir release
+          for dir in packages/*/; do
+            artifact=$(basename "$dir")
+            asset="${artifact%-*}.zip" # without the source key
+            find "$dir" -path '*/bin/*' -type f -exec chmod +x {} +
+            (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/release/$asset" .)
+          done
+          ls -la release/
+          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip ausaxs-gpu-macos-arm64.zip; do
+            [ -f "release/$asset" ] || { echo "::error::no package for ${asset}"; exit 1; }
+          done
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.AUSAXS_GPU_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::publishing needs the secret AUSAXS_GPU_RELEASE_TOKEN; see the comment at the top of this workflow"
+            exit 1
+          fi
+
+          abi=$(grep -oE 'version *= *[0-9]+' include/gpu/gpu/GPUBackendABI.h | grep -oE '[0-9]+' | head -1)
+          tag="abi-${abi}"
+          notes="GPU backends for the versions of AUSAXS built with ABI version ${abi}. Built from AUSAXS commit ${GITHUB_SHA} on $(date -u +%F)."
+          if gh release view "$tag" --repo "$GPU_REPO" > /dev/null 2>&1; then
+            gh release upload "$tag" release/*.zip --repo "$GPU_REPO" --clobber
+            gh release edit "$tag" --repo "$GPU_REPO" --notes "$notes"
+            echo "Replaced the packages of ${tag}." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            gh release create "$tag" release/*.zip --repo "$GPU_REPO" --title "ABI version ${abi}" --notes "$notes" --latest=false
+            echo "Created ${tag}." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

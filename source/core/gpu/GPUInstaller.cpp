@@ -223,8 +223,12 @@ std::string installer::asset_name() {
 }
 
 std::string installer::asset_url() {
-    // GitHub redirects latest/download/ to the newest release, which saves a query of its API
-    return release_url + std::string("latest/download/") + asset_name();
+    // one release per ABI version, so every version of AUSAXS finds a backend it can load, whatever has been released since
+    return release_url + std::string("download/") + release_tag() + "/" + asset_name();
+}
+
+std::string installer::release_tag() {
+    return "abi-" + std::to_string(abi::version);
 }
 
 io::Folder installer::folder() {
@@ -371,7 +375,13 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
             zip.directory().create();
             console::print_text("Downloading " + source);
             if (!curl::download(source, zip, true)) {
-                throw except::runtime_error("gpu::installer: could not download the GPU backend from \"" + source + "\"");
+                throw except::runtime_error(
+                    "gpu::installer: could not download the GPU backend from \"" + source + "\"" +
+                    (source == asset_url() ? 
+                        ". If you are online, no GPU backend has been released for this version of AUSAXS yet (release " + release_tag() + ")" : 
+                        std::string()
+                    )
+                );
             }
             downloaded = true;
         }
