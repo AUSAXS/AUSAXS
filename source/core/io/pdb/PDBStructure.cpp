@@ -153,7 +153,7 @@ namespace {
                 atoms.erase(std::remove_if(kept, atoms.end(), [&discarded] (const T& b) {return b.altLoc == discarded;}), atoms.end());
             }
         }
-        atoms.push_back(std::move(a));
+        atoms.push_back(std::forward<T>(a));
     }
 }
 

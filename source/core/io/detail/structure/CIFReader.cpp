@@ -13,7 +13,6 @@
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 
-#include <algorithm>
 #include <fstream>
 #include <numeric>
 #include <unordered_map>
