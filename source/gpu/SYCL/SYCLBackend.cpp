@@ -422,6 +422,20 @@ namespace {
             std::exception_ptr async_error;
 
             sycl::queue queue;
+
+            /**
+             * @brief The queues the kernels are launched on, at the lowest priority the device offers; everything else goes through queue.
+             *
+             * The low priority is meant to let the display's work in between our kernels on a GPU that also drives the desktop. AdaptiveCpp
+             * only honours a priority on an in-order queue, which is why the kernels get queues of their own: making the main queue in-order
+             * would also serialize the uploads behind the kernels. The queues are ordered by the events the kernels depend on.
+             *
+             * An in-order queue starts a kernel only once the previous one has finished completely, leaving the device partly idle while the
+             * last workgroups of each chunk drain. Consecutive chunks therefore alternate between two queues, so one can fill in behind the
+             * other; they need no ordering among themselves, since every tile adds into its slot atomically.
+             */
+            std::vector<sycl::queue> kernels;
+            std::size_t next_kernel_queue = 0;
             std::string name;
             Arena arena;
             std::size_t local_mem = 0; // workgroup memory the device offers a single workgroup
@@ -505,11 +519,13 @@ namespace {
              */
             void check() {
                 queue.throw_asynchronous();
+                for (auto& q : kernels) {q.throw_asynchronous();}
                 if (async_error) {std::rethrow_exception(std::exchange(async_error, nullptr));}
             }
 
             // Wait for everything submitted so far, and throw the first error it caused, if any.
             void wait() {
+                for (auto& q : kernels) {q.wait();}
                 queue.wait();
                 check();
             }
@@ -528,7 +544,16 @@ namespace {
                 }
             }
 
-            explicit Context(const sycl::device& device) : queue(device, [this] (sycl::exception_list errors) {record(errors);}) {
+            explicit Context(const sycl::device& device) :
+                queue(device, [this] (sycl::exception_list errors) {record(errors);})
+            {
+                const int lowest = device.get_info<sycl::info::device::AdaptiveCpp_priority_range>().first;
+                for (int i = 0; i < 2; ++i) {
+                    kernels.emplace_back(
+                        queue.get_context(), device, [this] (sycl::exception_list errors) {record(errors);},
+                        sycl::property_list{sycl::property::queue::in_order{}, sycl::property::queue::AdaptiveCpp_priority{lowest}}
+                    );
+                }
                 name = device.get_info<sycl::info::device::name>();
                 local_mem = queue.get_device().get_info<sycl::info::device::local_mem_size>();
                 const std::size_t compute_units = queue.get_device().get_info<sycl::info::device::max_compute_units>();
@@ -614,7 +639,8 @@ namespace {
     ) {
         for (std::size_t first = 0; first < n_tiles; first += context.tiles_per_launch) {
             const std::size_t chunk = std::min(context.tiles_per_launch, n_tiles - first);
-            context.queue.submit([&] (sycl::handler& handler) {
+            auto& kernel_queue = context.kernels[context.next_kernel_queue++ % context.kernels.size()];
+            kernel_queue.submit([&] (sycl::handler& handler) {
                 handler.depends_on(wait_for);
                 handler.depends_on(context.zeroing);
 
