@@ -52,10 +52,13 @@ namespace {
     // 3.75-3.86A in every trans conformation, so 4A per step is the fully extended chain plus a small margin.
     constexpr double max_distance_per_step = 4;
 
-    // Largest residue-id difference still read as one backbone connection, i.e. at most nine consecutive residues
-    // may be absent from the deposited model. Some cap is needed: the distance bound scales with the gap, so without
-    // one a wide enough gap would admit any pair of fragments that happen to lie within reach of each other.
-    constexpr int max_residue_gap = 10;
+    // Largest residue-id difference still read as one backbone connection, i.e. at most two consecutive residues may be
+    // absent from the deposited model. The constraint holds the endpoints at their initial distance, which stands in for
+    // the missing chain only while that chain is too short to move them much: one or two missing residues confine the
+    // C-alphas to a few angstroms, whereas a longer stretch is a flexible loop that a fixed distance would misrepresent.
+    // A small cap also keeps residue-id jumps that are not missing density (engineered deletions, offset numbering)
+    // from being read as connections. Longer gaps can still be bridged with an explicit constraint.
+    constexpr int max_residue_gap = 3;
 
     // Plain (non-symmetry) distance between an atom of each body, needed to rank candidates before the
     // constraint object (which owns the symmetry-aware evaluate_distance) exists.

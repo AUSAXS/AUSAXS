@@ -163,10 +163,18 @@ TEST_CASE("DistanceConstraintBond: residues missing from the model") {
         CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(6.0, 1e-9));
     }
 
-    SECTION("four missing residues still bond") {
-        auto ap = two_residues(10, 'A', 15, 'A', 16);
+    SECTION("two missing residues still bond") {
+        auto ap = two_residues(10, 'A', 13, 'A', 10);
         Molecule protein(ap);
         CHECK(constraints::DistanceConstraintBond::can_bond(&protein, 0, 1));
+    }
+
+    // Beyond a couple of residues the missing stretch is a flexible loop that a fixed-distance tether would misrepresent,
+    // so it is not bonded even when the endpoints lie well within reach of each other.
+    SECTION("three missing residues do not bond") {
+        auto ap = two_residues(10, 'A', 14, 'A', 6);
+        Molecule protein(ap);
+        CHECK_FALSE(constraints::DistanceConstraintBond::can_bond(&protein, 0, 1));
     }
 
     // ...but only as far as the missing stretch can physically reach: one residue step spans at most ~4A.
