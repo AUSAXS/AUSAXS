@@ -474,8 +474,10 @@ namespace {
         int n_ha = static_cast<int>(file.waters.size());
 
         console::print_text("Successfully read " + std::to_string(n_pa + n_ha) + " atomic records.");
-        if (n_ha != 0) {console::print_text("\t" + std::to_string(file.waters.size()) + " of these are hydration atoms.");}
-        console::unindent();
+        if (n_ha != 0) {
+            console::increment_indent guard;
+            console::print_text(std::to_string(file.waters.size()) + " of these are hydration atoms.");
+        }
         return file;
     }
 
@@ -517,7 +519,7 @@ namespace {
 
 io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
     console::print_info("Reading CIF file from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
 
     std::ifstream input(path);
     if (!input.is_open()) {throw except::io_error("CIFReader::read: Could not open file \"" + path.str() + "\"");}

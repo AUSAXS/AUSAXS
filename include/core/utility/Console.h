@@ -7,6 +7,10 @@
 
 #include <string_view>
 
+/**
+ * All print functions prefix every line of their text with the current indentation level, which is controlled by indent() and unindent(), or scoped by an increment_indent. 
+ * Never insert manual tabs into console messages; indent instead, so anything printed in between respects the nesting. 
+ */
 namespace ausaxs::console {
     /**
      * @brief Print a critical message. This will always be printed. 
@@ -40,23 +44,35 @@ namespace ausaxs::console {
 
     /**
      * @brief Print a text message. This will only be printed if verbose output is enabled.
-     *        Automatic indentation based on the current indentation level will be added to the text.
      */
     void print_text(std::string_view text, color::color text_color = color::white);
 
     /**
      * @brief Print a minor text message. This will only be printed if minor messages are enabled.
-     *        Automatic indentation based on the current indentation level will be added to the text.
      */
     void print_text_minor(std::string_view text, color::color text_color = color::white);
 
     /**
-     * @brief Add another indentation to print_text output.
+     * @brief Add another indentation level to all console output.
      */
     void indent(int level = 1);
 
     /**
-     * @brief Remove an indentation from print_text output.
+     * @brief Remove an indentation level from all console output.
      */
     void unindent(int level = 1);
+
+    /**
+     * @brief Indent all console output for the lifetime of this object. 
+     *        Prefer this over manual indent() / unindent() pairs, since it also unindents when an exception leaves the scope. 
+     */
+    struct increment_indent {
+        explicit increment_indent(int level = 1);
+        ~increment_indent();
+        increment_indent(const increment_indent&) = delete;
+        increment_indent& operator=(const increment_indent&) = delete;
+
+        private:
+            int level;
+    };
 }

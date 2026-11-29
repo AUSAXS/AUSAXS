@@ -166,16 +166,14 @@ bool ResidueStorage::load(const std::string& name) {
     if (seen_before.contains(name)) {return false;}
     seen_before[name] = true;
 
-    console::indent(2);
     console::print_text("Unknown residue: \"" + name + "\". Attempting to download specification.");
-    console::indent();
+    console::increment_indent guard;
     bool downloaded = false;
     try {
         downloaded = update_or_download_residue(name);
     } catch (const except::io_error& e) {
         console::print_warning(e.what());
     }
-    console::unindent(3);
     return downloaded;
 }
 
@@ -272,7 +270,7 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
             map = Residue::parse(path + name + ".cif").to_map();
         } catch (const std::exception& e) {
             // if the residue could not be parsed, try to redownload it and parse it again
-            console::print_warning("ResidueStorage::download_residue: Could not parse residue: " + name + ". \nError: " + e.what());
+            console::print_warning("ResidueStorage::download_residue: Could not parse residue: " + name + ".\nError: " + e.what());
             console::print_text("Attempting to redownload the residue definition.");
 
             // the cached file is unusable; remove it so a failed redownload does not leave it to fail again on every later run

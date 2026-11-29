@@ -5,11 +5,11 @@
 
 #include <constants/Version.h>
 #include <settings/GeneralSettings.h>
+#include <utility/Console.h>
 
 #include <chrono>
 #include <ctime>
 #include <fstream>
-#include <iostream>
 
 using namespace ausaxs;
 
@@ -17,7 +17,7 @@ namespace {
     struct {
         std::ofstream log_file;
         void start(const std::string& name) {
-            std::cout << "Logging to " << settings::general::cache + name + "_log.txt" << std::endl;
+            console::print_info("Logging to " + settings::general::cache + name + "_log.txt");
             auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
             std::string current_time = std::ctime(&t);
             log_file = std::ofstream(settings::general::cache + name + "_log.txt");

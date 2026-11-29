@@ -16,7 +16,7 @@ using namespace ausaxs::io::pdb;
 
 io::pdb::PDBStructure io::detail::xyz::read(const io::File& path) {
     console::print_info("Reading XYZ structure file from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
     io::pdb::PDBStructure res;
     res.supports_implicit_hydrogens = false;
 
@@ -76,6 +76,5 @@ io::pdb::PDBStructure io::detail::xyz::read(const io::File& path) {
     }
 
     console::print_text("Successfully read " + std::to_string(res.atoms.size()) + " atomic records.");
-    console::unindent();
     return res;
 }
