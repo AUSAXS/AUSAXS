@@ -4,7 +4,6 @@
 #include <io/detail/structure/XYZReader.h>
 
 #include <io/File.h>
-#include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
 #include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
@@ -19,9 +18,6 @@ io::pdb::PDBStructure io::detail::xyz::read(const io::File& path) {
     console::print_info("Reading XYZ structure file from \"" + path.str() + "\"");
     console::indent();
     io::pdb::PDBStructure res;
-    if (settings::molecule::implicit_hydrogens) {
-        console::print_text("Note: implicit hydrogens setting is enabled, but XYZ files do not contain enough information to assign hydrogens. Skipping them for this structure.");
-    }
     res.supports_implicit_hydrogens = false;
 
     std::ifstream input(path);

@@ -276,7 +276,14 @@ namespace {
         std::vector<ImplicitHydrogens> hydrogens(structure.atoms.size());
         if (!settings::molecule::implicit_hydrogens) {return hydrogens;}
         if (!structure.supports_implicit_hydrogens) {
-            console::print_text("\tPDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+            // only the elements of the atomic groups (CH, NH, OH, SH) can carry implicit hydrogens, so a structure without them loses nothing
+            auto can_bond_hydrogen = [] (const PDBAtom& a) {
+                using enum constants::atom_t;
+                return a.element == C || a.element == N || a.element == O || a.element == S;
+            };
+            if (std::ranges::any_of(structure.atoms, can_bond_hydrogen)) {
+                console::print_text("\tPDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+            }
             return hydrogens;
         }
 
