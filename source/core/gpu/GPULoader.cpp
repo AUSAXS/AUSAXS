@@ -29,8 +29,8 @@ namespace {
     std::string load_error;
     std::string loaded_path;
 
-    std::string see_troubleshooting() {
-        return "\nSee " + std::string(GPULoader::troubleshooting_url) + " for common fixes.";
+    void print_troubleshooting() {
+        console::print_warning("See " + std::string(GPULoader::troubleshooting_url) + " for common fixes.");
     }
 
     // set by report_failure() and never cleared, so a device that has failed once is not used again
@@ -202,13 +202,13 @@ namespace {
 
     GPULoader::Backend open() {
         GPULoader::Backend backend;
-        std::string attempts;
+        std::vector<std::string> attempts;
         bool rejected = false;
         for (const auto& path : candidate_paths()) {
             library_handle handle = open_library(path);
             if (handle == nullptr) {
                 // the platform error already names the file it failed to open
-                attempts += "\n    " + open_error();
+                attempts.emplace_back(open_error());
                 continue;
             }
 
@@ -219,13 +219,17 @@ namespace {
             }
             logging::log("GPULoader: " + load_error);
             close_library(handle);
-            attempts += "\n    " + path + ": " + load_error;
+            attempts.emplace_back(path + ": " + load_error);
             rejected = true;
         }
 
-        load_error = "no GPU backend could be loaded:" + attempts;
-        if (rejected) {load_error += "\nRun \"ausaxs gpu install\" to install the backend for this release.";}
-        logging::log("GPULoader: " + load_error);
+        console::print_warning("no usable GPU backend: no GPU backend could be loaded:");
+        {
+            console::increment_indent guard;
+            for (const auto& attempt : attempts) {console::print_warning(attempt);}
+        }
+        if (rejected) {console::print_warning("Run \"ausaxs gpu install\" to install the backend for this release.");}
+        print_troubleshooting();
         return backend;
     }
 
@@ -258,29 +262,36 @@ namespace {
         if (device.empty()) {return true;}
 
         if (backend.select_device(device.c_str()) == abi::Status::ok) {return true;}
-        std::string found;
-        for (const auto& id : list_devices(backend)) {found += "\n    " + id;}
+        auto found = list_devices(backend);
         console::print_warning(
             "the GPU chosen when the backend was installed (" + device + ") is not present, so the GPU is not used. "
-            "Run \"ausaxs gpu install\" again to choose another. The GPUs present are:" + (found.empty() ? std::string(" none") : found) + 
-            see_troubleshooting()
+            "Run \"ausaxs gpu install\" again to choose another. The GPUs present are:" + (found.empty() ? " none" : "")
         );
+        {
+            console::increment_indent guard;
+            for (const auto& id : found) {console::print_warning(id);}
+        }
+        print_troubleshooting();
         return false;
     }
 }
 
 const GPULoader::Backend& GPULoader::get() {
     static const Backend backend = [] {
-        Backend result = open();
-        if (!result) {console::print_warning("no usable GPU backend: " + load_error + see_troubleshooting());}
-        else if (!select_installed_device(result)) {
+        Backend result = open(); // reports by itself why no backend could be loaded
+        if (!result) {return result;}
+        if (!select_installed_device(result)) {
             device_failed = true; // the backend would otherwise go ahead on its own first choice
-        } else {
-            // resolve() only keeps a Backend whose every entry point resolved, and zeroes it otherwise, so a truthy one has them all
-            assert(result.available != nullptr && result.device_name != nullptr && "GPULoader: an opened backend resolves every entry point.");
-            if (!result.available()) {console::print_warning("no usable GPU backend: no usable device" + see_troubleshooting());}
-            else {console::print_info("Using GPU backend: " + std::string(result.device_name()));}
+            return result;
         }
+
+        // resolve() only keeps a Backend whose every entry point resolved, and zeroes it otherwise, so a truthy one has them all
+        assert(result.available != nullptr && result.device_name != nullptr && "GPULoader: an opened backend resolves every entry point.");
+        if (!result.available()) {
+            console::print_warning("no usable GPU backend: no usable device");
+            print_troubleshooting();
+        }
+        else {console::print_info("Using GPU backend: " + std::string(result.device_name()));}
         return result;
     }();
     return backend;
@@ -300,8 +311,9 @@ void GPULoader::report_failure(std::string_view action, abi::Status status) {
     std::string reason = backend ? backend.last_error() : "no backend loaded";
     console::print_warning(
         "the GPU backend failed while trying to " + std::string(action) + " (status " + std::to_string(static_cast<int>(status)) + "): " 
-        + reason + ". The GPU is not used again in this run." + see_troubleshooting()
+        + reason + ". The GPU is not used again in this run."
     );
+    print_troubleshooting();
 }
 
 GPULoader::Probe GPULoader::probe(const std::string& path, const DeviceChooser& choose) {

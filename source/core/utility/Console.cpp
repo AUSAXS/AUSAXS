@@ -7,7 +7,7 @@
 #include <utility/ConsoleColor.h>
 #include <utility/Logging.h>
 
-#include <algorithm>
+#include <cassert>
 #include <string>
 
 using namespace ausaxs;
@@ -16,18 +16,12 @@ namespace {
     std::string indentation;
     bool minor_messages = true;
 
-    // Prefix every non-empty line of the text with the current indentation, so multi-line messages stay aligned.
+    // Insert the current indentation after any leading newlines. Messages must otherwise be a single line.
     std::string indented(std::string_view text) {
-        if (indentation.empty()) {return std::string(text);}
-        std::string result;
-        result.reserve(text.size() + indentation.size());
-        bool line_start = true;
-        for (char c : text) {
-            if (line_start && c != '\n') {result += indentation;}
-            result += c;
-            line_start = c == '\n';
-        }
-        return result;
+        std::size_t start = text.find_first_not_of('\n');
+        if (start == std::string_view::npos) {return std::string(text);}
+        assert(text.find('\n', start) == std::string_view::npos && "console: a message cannot contain newlines except leading ones; print each line separately.");
+        return std::string(text.substr(0, start)) + indentation + std::string(text.substr(start));
     }
 }
 
@@ -36,9 +30,7 @@ void console::indent(int level) {
 }
 
 void console::unindent(int level) {
-    if (static_cast<int>(indentation.size()) < level) {
-        throw ausaxs::except::runtime_error("Cannot unindent console output below 0.");
-    }
+    assert(level <= static_cast<int>(indentation.size()) && "console::unindent: cannot unindent console output below 0.");
     indentation.resize(indentation.size() - level);
 }
 
@@ -47,8 +39,7 @@ console::increment_indent::increment_indent(int level) : level(level) {
 }
 
 console::increment_indent::~increment_indent() {
-    // never throw from a destructor; an unbalanced manual unindent inside the scope is a bug, but not worth a terminate
-    indentation.resize(indentation.size() - std::min<std::size_t>(level, indentation.size()));
+    console::unindent(level);
 }
 
 void console::print_critical(std::string_view text, color::color text_color) {

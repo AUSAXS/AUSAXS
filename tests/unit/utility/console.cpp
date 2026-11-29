@@ -2,6 +2,7 @@
 
 #include <settings/GeneralSettings.h>
 #include <utility/Console.h>
+#include <utility/Exceptions.h>
 
 #include <functional>
 #include <regex>
@@ -42,9 +43,9 @@ TEST_CASE("console: indentation") {
         CHECK(capture([] {console::print_text_critical("a");}) == "\ta\n");
     }
 
-    SECTION("every line of a multi-line message is indented, but empty lines are left empty") {
+    SECTION("the indentation goes after leading newlines") {
         console::indent(2);
-        CHECK(capture([] {console::print_text("\na\nb");}) == "\n\t\ta\n\t\tb\n");
+        CHECK(capture([] {console::print_text("\n\na");}) == "\n\n\t\ta\n");
         console::unindent(2);
     }
 
@@ -65,9 +66,7 @@ TEST_CASE("console: indentation") {
         CHECK(capture([] {console::print_text("a");}) == "\ta\n");
     }
 
-    SECTION("cannot unindent below zero") {
-        console::indent();
-        CHECK_THROWS(console::unindent(2));
-        console::unindent();
+    SECTION("exceptions report a multi-line message line by line, with the continuation lines indented") {
+        CHECK(capture([] {except::runtime_error("a\nb");}) == "a\n\tb\n");
     }
 }

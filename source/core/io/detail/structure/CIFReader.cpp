@@ -288,8 +288,9 @@ namespace {
                 if (has_occupancy   && !data[i_occupancy].starts_with('.'))     {occupancy  = std::stod(data[i_occupancy]);}
                 if (has_temp_factor && !data[i_B_iso_or_equiv].starts_with('.')) {tempFactor = std::stod(data[i_B_iso_or_equiv]);}
             } catch (const std::exception&) {
+                console::print_warning("CIFReader::parse_atom_site_section: Invalid field values in line:");
                 console::print_warning(
-                    "CIFReader::parse_atom_site_section: Invalid field values in line: \n\"" + 
+                    "\"" + 
                     std::accumulate(
                         data.begin(), data.end(), std::string(), 
                         [] (const std::string& a, const std::string& b) {return a + " " + b;}

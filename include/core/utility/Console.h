@@ -8,7 +8,8 @@
 #include <string_view>
 
 /**
- * All print functions prefix every line of their text with the current indentation level, which is controlled by indent() and unindent(), or scoped by an increment_indent. 
+ * All print functions prefix their text with the current indentation level, which is controlled by indent() and unindent(), or scoped by an increment_indent. 
+ * A message is a single line: it may start with newlines, but must not contain any others. Print each line with its own call instead. 
  * Never insert manual tabs into console messages; indent instead, so anything printed in between respects the nesting. 
  */
 namespace ausaxs::console {

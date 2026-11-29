@@ -270,7 +270,8 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
             map = Residue::parse(path + name + ".cif").to_map();
         } catch (const std::exception& e) {
             // if the residue could not be parsed, try to redownload it and parse it again
-            console::print_warning("ResidueStorage::download_residue: Could not parse residue: " + name + ".\nError: " + e.what());
+            console::print_warning("ResidueStorage::download_residue: Could not parse residue: " + name + ".");
+            console::print_warning("Error: " + std::string(e.what()));
             console::print_text("Attempting to redownload the residue definition.");
 
             // the cached file is unusable; remove it so a failed redownload does not leave it to fail again on every later run
