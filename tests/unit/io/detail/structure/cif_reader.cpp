@@ -134,6 +134,64 @@ TEST_CASE("CIFReader: file residues") {
     }
 }
 
+TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
+    settings::general::verbose = false;
+
+    // newer CCD files (e.g. HEM, COH) carry "_pdbx_chem_comp_atom_coordination", which contains "_chem_comp_atom",
+    // and COH has quoted legacy fixed-column alternate names with spaces ("N A"), which are the same as the main names ("NA") once normalized
+    std::string content =
+        "data_MOH\n"
+        "#\n"
+        "_chem_comp.id MOH\n"
+        "_chem_comp.name METHANOL\n"
+        "#\n"
+        "loop_\n"
+        "_chem_comp_atom.comp_id\n"
+        "_chem_comp_atom.atom_id\n"
+        "_chem_comp_atom.alt_atom_id\n"
+        "_chem_comp_atom.type_symbol\n"
+        "MOH C   C   C\n"
+        "MOH OA  \"O A\" O\n"
+        "MOH H1  H1  H\n"
+        "MOH H2  H2  H\n"
+        "MOH H3  H3  H\n"
+        "MOH HO  HO  H\n"
+        "#\n"
+        "loop_\n"
+        "_chem_comp_bond.comp_id\n"
+        "_chem_comp_bond.atom_id_1\n"
+        "_chem_comp_bond.atom_id_2\n"
+        "_chem_comp_bond.value_order\n"
+        "MOH C OA SING\n"
+        "MOH C H1 SING\n"
+        "MOH C H2 SING\n"
+        "MOH C H3 SING\n"
+        "MOH OA HO SING\n"
+        "#\n"
+        "loop_\n"
+        "_pdbx_chem_comp_atom_coordination.geometry_id\n"
+        "_pdbx_chem_comp_atom_coordination.comp_id\n"
+        "_pdbx_chem_comp_atom_coordination.atom_id\n"
+        "1 MOH OA\n"
+        "#\n"
+        "loop_\n"
+        "_pdbx_chem_comp_atom_coordination_sphere.id\n"
+        "_pdbx_chem_comp_atom_coordination_sphere.comp_id\n"
+        "1 MOH\n"
+        "#\n";
+    test::TempFile path(".cif", content);
+
+    auto residues = io::detail::cif::read_residue(path);
+    REQUIRE(residues.size() == 1);
+    REQUIRE(residues[0].get_name() == "MOH");
+    REQUIRE(residues[0].get_atoms().size() == 6);
+
+    auto map = residues[0].to_map();
+    CHECK(map.get("C", constants::atom_t::C) == 3);
+    CHECK(map.get("OA", constants::atom_t::O) == 1);
+    CHECK(map.get_backing_map().size() == 2); // "O A" adds no entry of its own
+}
+
 TEST_CASE("CIFReader::read: crystal file") {
     settings::general::verbose = false;
 
