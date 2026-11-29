@@ -10,7 +10,8 @@
    pair factor is applied at the flush, so it never enters that bound, and the global f64 sums have no practical limit.
 
  - Contributions go into a workgroup-local histogram that is flushed once per tile. Only the first local_bins bins fit in workgroup memory; 
-   the tail falls back to global memory, which is rare in practice since it covers the first local_bins*bin_width angstrom.
+   the tail falls back to global memory, which is rare in practice since it covers the first local_bins*bin_width angstrom. All global adds
+   are spread over Tuning::histogram_replicas copies of the histogram, since the workgroups otherwise contend for the same bins.
 
  - Work is split into a grid of tiles of tile_rows atoms of the first range by Tuning::tile_columns of the second. Each thread keeps
    rows_per_thread atoms of the first range in registers while streaming the second. The streamed atom is the same for every thread in the
@@ -57,8 +58,8 @@ namespace {
     /**
      * @brief The constants that trade throughput for the responsiveness of a display driven by the same GPU.
      *
-     * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations for a few percent of
-     * throughput, and only on calculations whose distances overflow the workgroup-local bins. A calibration may set them per device.
+     * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations at little cost in
+     * throughput. A calibration may set them per device.
      */
     struct Tuning {
         /**
@@ -88,6 +89,15 @@ namespace {
 
         // Whether the kernel queues get the lowest priority the device offers, so other work on the GPU, e.g. the desktop, goes first.
         bool low_priority = true;
+
+        /**
+         * @brief How many copies of each output histogram the workgroups spread their global adds over; at least 1.
+         *
+         * Every tile adds its local sums into the global histogram when it finishes, and the pairs beyond the local bins go there directly,
+         * so the workgroups contend for the same bins; and f64 atomics are compare-and-swap loops on many devices. Workgroup g adds into
+         * copy g % histogram_replicas, and finish() sums the copies. Costs this many times the histogram memory.
+         */
+        int histogram_replicas = 16;
     };
 
     /**
@@ -174,11 +184,12 @@ namespace {
     struct Kernel {
         const TileRef* tiles;
         const DeviceJob* jobs;
-        bin_t<weighted>* histograms; // n_slots*bin_count bins, slot-major
+        bin_t<weighted>* histograms; // n_slots*replicas*bin_count bins, slot-major, then replica-major
         float inv_width;
         int bin_count;
         int local_bins; // leading bins held in workgroup memory; never exceeds bin_count
         int tile_columns;
+        int replicas;
 
         // workgroup-local fixed-point sums of the unscaled terms; count and center are unused when not weighted
         sycl::local_accessor<i64, 1> local_value, local_count, local_center;
@@ -221,7 +232,8 @@ namespace {
 
             const TileRef tile = tiles[item.get_group(0)];
             const DeviceJob job = jobs[tile.job];
-            bin_t<weighted>* global = histograms + static_cast<std::size_t>(job.slot)*bin_count;
+            const auto replica = static_cast<std::size_t>(item.get_group(0) % replicas);
+            bin_t<weighted>* global = histograms + (static_cast<std::size_t>(job.slot)*replicas + replica)*bin_count;
 
             // the atoms this thread keeps in registers for the whole tile
             std::array<sycl::float4, rows_per_thread> held;
@@ -512,13 +524,18 @@ namespace {
             int dirty_slots = 0;
 
             /**
-             * @brief The output histograms, slot-major.
+             * @brief The output histograms, slot-major, each slot holding Tuning::histogram_replicas copies.
              *
              * Kept across calculations and only ever grown, so the reallocation below happens a
              * handful of times in a process rather than once per calculation.
              */
             void* histograms = nullptr; // bin_t<weighted> elements
             int slot_capacity = 0;
+
+            // Device memory taken by one slot, including all its replicas.
+            std::size_t slot_bytes() const {
+                return static_cast<std::size_t>(tuning.histogram_replicas)*bin_count*bin_bytes(weighted);
+            }
 
             /**
              * @brief Make room for @a slots histograms, preserving what is already accumulated.
@@ -530,7 +547,7 @@ namespace {
                 if (slots <= slot_capacity) {return;}
                 slots = sycl::max(slots, 2*slot_capacity);
 
-                const std::size_t bytes = static_cast<std::size_t>(slots)*bin_count*bin_bytes(weighted);
+                const std::size_t bytes = static_cast<std::size_t>(slots)*slot_bytes();
                 void* fresh = sycl::malloc_device(bytes, queue);
                 if (fresh == nullptr) {throw std::runtime_error("sycl_backend: out of device memory");}
                 queue.memset(fresh, 0, bytes).wait(); // all-zero bits are 0.0 as well
@@ -538,7 +555,7 @@ namespace {
 
                 if (histograms != nullptr) {
                     wait(); // in-flight kernels are still accumulating into the old buffer
-                    const std::size_t old = static_cast<std::size_t>(slot_capacity)*bin_count*bin_bytes(weighted);
+                    const std::size_t old = static_cast<std::size_t>(slot_capacity)*slot_bytes();
                     queue.memcpy(fresh, histograms, old).wait();
                     check();
                     sycl::free(histograms, queue);
@@ -696,7 +713,7 @@ namespace {
                     sycl::nd_range<1>(chunk*workgroup_size, workgroup_size),
                     Kernel<weighted, diagonal>{
                         tiles + first, jobs, histograms, inv_width, bin_count,
-                        local_bins, context.tuning.tile_columns, value, count, center
+                        local_bins, context.tuning.tile_columns, context.tuning.histogram_replicas, value, count, center
                     }
                 );
             });
@@ -764,7 +781,9 @@ namespace {
     }
 
     /**
-     * @brief Wait for everything submitted since begin(), then copy the histograms straight into @a out, whose layout they already share.
+     * @brief Wait for everything submitted since begin(), sum the replicas of each slot, and copy the sums into @a out, whose layout they share.
+     *
+     * With a single replica the histograms already have the layout of @a out and are copied directly.
      */
     template<bool weighted>
     void finish_on(Context& context, int n_slots, bin_t<weighted>* out) {
@@ -773,7 +792,31 @@ namespace {
 
         const std::size_t bins = static_cast<std::size_t>(n_slots)*context.bin_count;
         if (bins != 0) {
-            context.queue.memcpy(out, context.histograms, bins*sizeof(bin_t<weighted>)).wait();
+            const int replicas = context.tuning.histogram_replicas;
+            const auto* source = static_cast<const bin_t<weighted>*>(context.histograms);
+            sycl::event summed; // the main queue is out-of-order, so the copy below must wait for the sums explicitly
+            if (replicas > 1) {
+                auto* sums = static_cast<bin_t<weighted>*>(context.arena.allocate(context.queue, bins*sizeof(bin_t<weighted>)));
+                const auto bin_count = static_cast<std::size_t>(context.bin_count);
+                summed = context.queue.parallel_for(sycl::range<1>(bins), [=] (sycl::id<1> id) {
+                    const std::size_t slot = id[0]/bin_count, bin = id[0] % bin_count;
+                    const bin_t<weighted>* first = source + slot*replicas*bin_count + bin;
+                    bin_t<weighted> total = first[0];
+                    for (int r = 1; r < replicas; ++r) {
+                        const bin_t<weighted>& next = first[r*bin_count];
+                        if constexpr (weighted) {
+                            total.value += next.value;
+                            total.count += next.count;
+                            total.center += next.center;
+                        } else {
+                            total += next;
+                        }
+                    }
+                    sums[id[0]] = total;
+                });
+                source = sums;
+            }
+            context.queue.memcpy(out, source, bins*sizeof(bin_t<weighted>), summed).wait();
             context.check();
         }
         context.active = false;
@@ -806,7 +849,7 @@ namespace {
         // only what the previous calculation accumulated into needs clearing; every slot above that is untouched since ensure_slots allocated 
         // it, and so already zero. the fill is not waited for - the host has coordinates to upload and tiles to build first - so instead every
         // kernel of this calculation is made to depend on it.
-        const std::size_t bytes = static_cast<std::size_t>(context.dirty_slots)*bin_count*bin_bytes(weighted);
+        const std::size_t bytes = static_cast<std::size_t>(context.dirty_slots)*context.slot_bytes();
         context.zeroing = bytes == 0 ? sycl::event{} : context.queue.memset(context.histograms, 0, bytes);
         context.dirty_slots = 0;
     }
