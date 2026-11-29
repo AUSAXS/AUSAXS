@@ -153,18 +153,21 @@ std::unique_ptr<Dataset> io::detail::dataset::DATReader::construct(const io::Exi
                 break;
             }
         }
+        // no rule can be right for every file, so a guessed unit always names the rule that chose it and how to override it
         if (!found) {
             if (1 < dataset->x().back()) {
-                console::print_text("Detected q-values larger than 1. Assuming the unit is [nm].");
+                // a warning, since it rescales the data: wide-angle data in [A] ends up here too
+                console::print_warning("Warning: Detected q-values larger than 1. Assuming the unit is [nm]. Pass --unit A if the data is in [A].");
                 unit = settings::general::QUnit::NM;
             } else if (dataset->x().front() < 1e-3) {
-                console::print_text("Detected q-values smaller than 1e-3. Assuming the unit is [A].");
+                console::print_text("Detected q-values smaller than 1e-3. Assuming the unit is [A]. Pass --unit nm if the data is in [nm].");
                 unit = settings::general::QUnit::A;
             } else if (0.2 < dataset->x().back()) { // in [nm], the data would end at 0.1 [A] or below, which is rare
-                console::print_text("Detected q-values larger than 0.2. Assuming the unit is [A].");
+                console::print_text("Detected q-values larger than 0.2. Assuming the unit is [A]. Pass --unit nm if the data is in [nm].");
                 unit = settings::general::QUnit::A;
             } else {
-                console::print_warning("Warning: The q-value unit is ambiguous. Assuming [A].");
+                std::string assumed = settings::general::helper::is_nanometers(unit) ? "[nm]" : "[A]";
+                console::print_warning("Warning: The q-value unit is ambiguous. Assuming " + assumed + ". Pass --unit A or --unit nm to set it.");
             }
         }
     }
