@@ -14,7 +14,9 @@ namespace ausaxs::residue::detail {
     /**
      * @brief The key type used in the SimpleResidueMap. 
      *        The atom type is required to avoid ambiguities since the name is always capitalized in PDB files,
-     *        so otherwise we cannot distinguish between e.g. a C-alpha (CA) and a calcium (Ca). 
+     *        so otherwise we cannot distinguish between e.g. a C-alpha (CA) and a calcium (Ca).
+     *        The name is lowercased and stripped of whitespace, matching how the structure readers normalize atom names;
+     *        legacy fixed-column names such as the CCD alternate name "N A" thus map to "na".
      */
     struct AtomKey {
         AtomKey(const std::string& name, constants::atom_t atom);

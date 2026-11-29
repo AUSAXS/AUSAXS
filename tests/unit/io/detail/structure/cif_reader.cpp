@@ -138,7 +138,7 @@ TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
     settings::general::verbose = false;
 
     // newer CCD files (e.g. HEM, COH) carry "_pdbx_chem_comp_atom_coordination", which contains "_chem_comp_atom",
-    // and COH has quoted legacy alternate names with spaces, which must not reach the space-separated residue master file
+    // and COH has quoted legacy fixed-column alternate names with spaces ("N A"), which are the same as the main names ("NA") once normalized
     std::string content =
         "data_MOH\n"
         "#\n"
@@ -151,7 +151,7 @@ TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
         "_chem_comp_atom.alt_atom_id\n"
         "_chem_comp_atom.type_symbol\n"
         "MOH C   C   C\n"
-        "MOH O   \"O A\" O\n"
+        "MOH OA  \"O A\" O\n"
         "MOH H1  H1  H\n"
         "MOH H2  H2  H\n"
         "MOH H3  H3  H\n"
@@ -162,17 +162,17 @@ TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
         "_chem_comp_bond.atom_id_1\n"
         "_chem_comp_bond.atom_id_2\n"
         "_chem_comp_bond.value_order\n"
-        "MOH C O  SING\n"
+        "MOH C OA SING\n"
         "MOH C H1 SING\n"
         "MOH C H2 SING\n"
         "MOH C H3 SING\n"
-        "MOH O HO SING\n"
+        "MOH OA HO SING\n"
         "#\n"
         "loop_\n"
         "_pdbx_chem_comp_atom_coordination.geometry_id\n"
         "_pdbx_chem_comp_atom_coordination.comp_id\n"
         "_pdbx_chem_comp_atom_coordination.atom_id\n"
-        "1 MOH O\n"
+        "1 MOH OA\n"
         "#\n"
         "loop_\n"
         "_pdbx_chem_comp_atom_coordination_sphere.id\n"
@@ -188,11 +188,8 @@ TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
 
     auto map = residues[0].to_map();
     CHECK(map.get("C", constants::atom_t::C) == 3);
-    CHECK(map.get("O", constants::atom_t::O) == 1);
-    for (const auto& [key, _] : map.get_backing_map()) {
-        INFO("Atom name: \"" << key.name << "\"");
-        CHECK(key.name.find(' ') == std::string::npos);
-    }
+    CHECK(map.get("OA", constants::atom_t::O) == 1);
+    CHECK(map.get_backing_map().size() == 2); // "O A" adds no entry of its own
 }
 
 TEST_CASE("CIFReader::read: crystal file") {

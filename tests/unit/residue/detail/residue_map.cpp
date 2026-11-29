@@ -13,6 +13,12 @@ TEST_CASE("AtomKey::AtomKey") {
         CHECK(key.name == name);
         CHECK(key.atom == symbol);
     }
+
+    SECTION("normalizes like the structure readers") {
+        // legacy fixed-column names such as the CCD alternate name "N A" are read as "NA" from structure files
+        CHECK(AtomKey("N A", constants::atom_t::N) == AtomKey("NA", constants::atom_t::N));
+        CHECK(AtomKey(" N A ", constants::atom_t::N).name == "na");
+    }
 }
 
 TEST_CASE("AtomKey::operator==") {
