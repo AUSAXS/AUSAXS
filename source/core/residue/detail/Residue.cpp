@@ -88,7 +88,9 @@ ResidueMap Residue::to_map() const {
         }
 
         // check if the alternate name should also be inserted
-        if (a.altname != a.name && !a.altname.empty()) {
+        // some legacy CCD alternate names contain spaces (e.g. "N A" in COH). the space-separated master file cannot store them,
+        // and writing one would make the shared residue cache unreadable for every AUSAXS version
+        if (a.altname != a.name && !a.altname.empty() && a.altname.find_first_of(" \t") == std::string::npos) {
             map.insert(a.altname, a.atom, a.hydrogen_bonds);
         }
         map.insert(a.name, a.atom, a.hydrogen_bonds);

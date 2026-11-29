@@ -446,11 +446,13 @@ std::vector<residue::detail::Residue> io::detail::cif::read_residue(const io::Fi
     std::string line;
     CIFSection chem_comp_atom, chem_comp_bond;
     while(getline(input, line)) {
-        if (line.find("_chem_comp_atom") != std::string::npos) {
+        // match the label prefix only; categories such as "_pdbx_chem_comp_atom_coordination" contain the pattern further in
+        line = utility::remove_leading(utility::remove_all(line, "\n\r"), " ");
+        if (line.starts_with("_chem_comp_atom")) {
             chem_comp_atom = extract_section("_chem_comp_atom", line, input);
         }
 
-        if (line.find("_chem_comp_bond") != std::string::npos) {
+        if (line.starts_with("_chem_comp_bond")) {
             chem_comp_bond = extract_section("_chem_comp_bond", line, input);
         }
     }
