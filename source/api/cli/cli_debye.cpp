@@ -61,7 +61,7 @@ int cli_debye(int argc, char const *argv[]) {
     cli::ConfigOptions config;
     double qmin = 1e-4, qmax = 1, wavelength = 0;
     int count = 1000;
-    bool points = false, neutron = false;
+    bool points = false, neutron = false, implicit_hydrogens = false;
 
     CLI::App app{
         "Calculate the Debye scattering intensity of a structure, such as a crystal, a nanoparticle or a biomolecule, "
@@ -83,9 +83,11 @@ int cli_debye(int argc, char const *argv[]) {
     app.add_flag("--neutron", neutron, "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
     cli::add_molecule_subcommand(app);
-    cli::add_hydrogens_subcommand(app);
+    // crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    cli::add_hydrogens_subcommand(app)->add_flag("--implicit", implicit_hydrogens,
+        "Add the implicit hydrogens of residues with standard naming to their parent atoms.")->default_val(implicit_hydrogens);
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));
-    cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable hydrogens take their isotope composition from. Only used with --neutron."));
+    cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable implicit hydrogens take their isotope composition from. Only used with --neutron and hydrogens --implicit."));
 
     app.final_callback([&] () {
         if (config.save) {
@@ -108,6 +110,7 @@ int cli_debye(int argc, char const *argv[]) {
         settings::scattering::radiation = neutron ? settings::scattering::Radiation::Neutron : settings::scattering::Radiation::XRay;
         settings::exv::exv_method = points ? settings::exv::ExvMethod::None : settings::exv::ExvMethod::Vacuum;
         settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
+        settings::molecule::implicit_hydrogens = implicit_hydrogens;
         if (p_bin_width->count() == 0) {settings::axes::bin_width = default_bin_width;}
         settings::validate_settings();
 
