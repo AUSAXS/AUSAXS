@@ -73,14 +73,16 @@ As an example, `ausaxs fit <pdb> <data> exv --model grid --fit solv --keep data 
 ### `config` group
 | Argument           | Name                       | Description |
 |--------------------|----------------------------|-------------|
-|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. Options given on the command line take precedence over the file. |
-|`--save`            | Save settings              | Write the current settings to `settings.txt` in the current directory. If no input files are given, the program exits after writing it. |
+|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. Options given on the command line take precedence over the file. A file saved by another tool is refused. |
+|`--save`            | Save settings              | Write the current settings to `config.fit.conf` in the current directory. If no input files are given, the program exits after writing it. |
 |`--log`             | Enable logging             | Write a log file. |
 
-If no settings file is given, the program will look for one named `settings.txt`, `setting.txt`, `setup.txt`, or `config.txt` in the same folder as the SAXS data file, and use it automatically if found. 
+If no settings file is given, the program looks for `config.fit.conf` in the same folder as the SAXS data file, and otherwise for one named `settings.txt`, `setting.txt`, `setup.txt`, or `config.txt`, and uses it automatically if found. 
+
+Each tool saves its settings to its own file, `config.<tool>.conf`, which records the tool that wrote it. A settings file saved by another tool, such as `ausaxs debye`, is therefore never applied: it is refused with `config --file`, and skipped when looking for a file. A hand-written file without this record applies to every tool.
 
 > [!TIP]
-> To create a settings file, run e.g. `ausaxs fit exv --model fraser config --save` and then edit the resulting `settings.txt`. 
+> To create a settings file, run e.g. `ausaxs fit exv --model fraser config --save` and then edit the resulting `config.fit.conf`. 
 
 ### `data` group
 | Argument           | Name                       | Description |

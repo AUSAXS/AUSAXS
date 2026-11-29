@@ -39,7 +39,7 @@ In addition to the general arguments of the [base group of `ausaxs fit`](fit.md#
 ### Groups
 | Group              | Description |
 |--------------------|-------------|
-|`config`            | As for [`ausaxs fit`](fit.md#config-group). Without a measurement, a settings file is looked for in the folder of the structure file instead. |
+|`config`            | As for [`ausaxs fit`](fit.md#config-group), with the settings file `config.debye.conf`. Without a measurement, a settings file is looked for in the folder of the structure file instead. A settings file takes priority over the defaults of this tool, such as X-ray scattering without excluded volume. |
 |`molecule`          | As for [`ausaxs fit`](fit.md#molecule-group). |
 |`hydrogens`         | As for [`ausaxs fit`](fit.md#hydrogens-group). |
 |`data`              | Only the `--unit` and `--skip` arguments of the [`data` group of `ausaxs fit`](fit.md#data-group). The $q$-range is set with `--qmin` and `--qmax` in the base group instead. |

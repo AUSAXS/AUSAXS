@@ -36,11 +36,14 @@ void cli::add_structure_options(CLI::App& app) {
         ->default_val(settings::general::offline.value);
 }
 
-void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& log_name) {
+void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool, const std::string& log_name) {
+    config.tool = tool;
     auto* sub_config = app.add_subcommand("config", "See and set additional options for the configuration.");
     config.file_option = sub_config->add_option("--file,-f", config.file, "The configuration file to use.")->check(CLI::ExistingFile);
-    sub_config->add_flag("--save", config.save, "Save the settings to a file.");
-    sub_config->add_flag_callback("--log", [log_name] () {logging::start(log_name);}, "Enable logging to a file.");
+    sub_config->add_flag("--save", config.save, "Save the settings to " + settings::file_name(tool) + " in the current directory.");
+    sub_config->add_flag_callback("--log", [log_name] () { // the command line is parsed more than once, and a restart would truncate the log
+        if (!logging::logging_enabled()) {logging::start(log_name);}
+    }, "Enable logging to a file.");
 }
 
 CLI::App* cli::add_data_subcommand(CLI::App& app, const std::string& data_name) {
@@ -98,7 +101,8 @@ void cli::add_neutron_solvent_options(CLI::App* sub) {
 }
 
 std::optional<int> cli::parse(
-    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config, const std::function<io::Folder()>& discover_dir
+    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config,
+    const std::function<io::Folder()>& discover_dir, const std::function<void()>& tool_defaults
 ) {
     auto parse_once = [&] () -> std::optional<int> {
         try {
@@ -112,12 +116,18 @@ std::optional<int> cli::parse(
     if (auto code = parse_once()) {return code;}
     console::print_info("Running AUSAXS " + std::string(constants::version));
 
+    if (tool_defaults) {tool_defaults();}
     if (config.file_option->count() != 0) { // a settings file was given
-        settings::read(config.file);
-        return parse_once();                // the command line takes priority over the file
+        settings::read(config.file, config.tool);
+    } else if (discover_dir) {
+        settings::discover(discover_dir(), config.tool);
     }
-    if (discover_dir && settings::discover(discover_dir())) {
-        return parse_once();
+    if (auto code = parse_once()) {return code;} // the command line takes priority over the defaults and the file
+
+    if (config.save) {
+        auto file = settings::file_name(config.tool);
+        settings::write(file, config.tool);
+        console::print_info("Settings saved to " + file + " in the current directory.");
     }
     return std::nullopt;
 }

@@ -51,7 +51,7 @@ namespace {
         auto* input_m = app.add_option("input_measurement", mfile, "Path to the measured " + probe_name + " data.")->check(CLI::ExistingFile);
         cli::add_general_options(app, "output/" + std::string(neutron ? "sans" : "saxs") + "/");
         cli::add_structure_options(app);
-        cli::add_config_subcommand(app, config, tool_name);
+        cli::add_config_subcommand(app, config, neutron ? "sans" : "fit", tool_name);
         cli::add_data_subcommand(app, probe_name);
         cli::add_molecule_subcommand(app);
 
@@ -102,14 +102,7 @@ namespace {
         )->default_val(save_grid);
 
         app.final_callback([&] () {
-            // save settings if requested
-            if (config.save) {
-                settings::write("settings.txt");
-                console::print_info("Settings saved to settings.txt in current directory.");
-                if (!input_s->count() || !input_m->count()) { // gracefully exit if no input files are provided
-                    throw CLI::Success();
-                }
-            }
+            if (config.save) {return;} // cli::parse saves the settings, and the program exits afterwards if any input is missing
 
             // required args (not marked ->required() since that interferes with the help flag for subcommands)
             if (!input_s->count()) {
@@ -122,8 +115,10 @@ namespace {
         //### PARSE INPUT ###//
         //###################//
         try {
-            if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();})) {return *code;}
-            settings::scattering::radiation = radiation; // the tool decides the probe, also over a settings file
+            auto set_probe = [radiation] () {settings::scattering::radiation = radiation;}; // also before saving the settings
+            if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();}, set_probe)) {return *code;}
+            if (config.save && (!input_s->count() || !input_m->count())) {return 0;}
+            set_probe(); // the tool decides the probe, also over a settings file
             settings::validate_settings();
 
             // validate input
