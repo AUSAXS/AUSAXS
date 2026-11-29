@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Author: Kristian Lytje
 
-/* The kernel is structured around three decisions:
+/* The kernel is structured around these decisions:
 
  - Each pair is accumulated as a 64-bit fixed-point integer in workgroup memory, and each tile's sums are converted to f64 and added to the
    global histogram once, when the tile is flushed. Native integer atomics are the cheapest add on every device, while per-pair f64 work is
@@ -12,13 +12,18 @@
  - Contributions go into a workgroup-local histogram that is flushed once per tile. Only the first local_bins bins fit in workgroup memory; 
    the tail falls back to global memory, which is rare in practice since it covers the first local_bins*bin_width angstrom.
 
- - Work is split into a uniform tile grid over both index ranges, and each thread keeps rows_per_thread atoms of the first range in registers 
-   while streaming the second. The streamed atom is the same for every thread in the workgroup, so it is read once into scalar registers and 
-   its cost is amortized over all the atoms held in registers. This is intended to minimize memory traffic.
+ - Work is split into a grid of tiles of tile_rows atoms of the first range by Tuning::tile_columns of the second. Each thread keeps
+   rows_per_thread atoms of the first range in registers while streaming the second. The streamed atom is the same for every thread in the
+   workgroup, so it is read once into scalar registers and its cost is amortized over all the atoms held in registers. This is intended to
+   minimize memory traffic.
 
- - The tiles are launched in chunks of a bounded size rather than as one kernel. The OS can only reliably take the GPU back between kernels,
-   e.g. to draw the desktop, and resets the device when a single kernel holds it for too long (the TDR on Windows, the hang checks of the
-   Linux drivers). Since every tile adds into its job's slot atomically, the chunks need no ordering among themselves.
+ - The tiles are launched in chunks of a bounded size rather than as one kernel, since the drivers reset the device when a single kernel
+   holds it for too long (the TDR on Windows, the hang checks of the Linux drivers). Since every tile adds into its job's slot atomically,
+   the chunks need no ordering among themselves.
+
+ - Other work on the same GPU, e.g. drawing the desktop, still only gets a compute unit once a workgroup on it finishes, so bounding the
+   launches alone does not keep a display responsive. The kernels therefore run on low-priority queues, and the tile length bounds how long
+   a workgroup runs. Both cost some throughput, and are set by Tuning so they can be adjusted per device.
 */
 
 #include <gpu/GPUBackendABI.h>
@@ -47,7 +52,43 @@ namespace {
 
     constexpr int workgroup_size = 256;
     constexpr int rows_per_thread = 4;                          // atoms of the first range held in registers
-    constexpr int tile_size = workgroup_size*rows_per_thread;   // atoms covered by one tile in either direction
+    constexpr int tile_rows = workgroup_size*rows_per_thread;   // atoms of the first range covered by one tile
+
+    /**
+     * @brief The constants that trade throughput for the responsiveness of a display driven by the same GPU.
+     *
+     * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations for a few percent of
+     * throughput, and only on calculations whose distances overflow the workgroup-local bins. A calibration may set them per device.
+     */
+    struct Tuning {
+        /**
+         * @brief Atoms of the second range streamed through one tile, i.e. how long one workgroup runs.
+         *
+         * The display only gets a compute unit back once a workgroup on it finishes, so this bounds how long it may have to wait. Shorter
+         * tiles flush their local histogram more often, which is what they cost. Must divide tile_rows, so that the column blocks of a
+         * self-correlation align with its row blocks, leaving every tile either on the diagonal or entirely above it.
+         */
+        int tile_columns = 512;
+
+        /**
+         * @brief Tiles per compute unit in a single kernel launch; see Context::tiles_per_launch.
+         *
+         * A launch is then about tiles_per_compute_unit*tile_rows*tile_columns pairs per compute unit: tens of milliseconds on a dedicated
+         * GPU, well within any watchdog, while the launch overhead of a few microseconds stays negligible.
+         */
+        std::size_t tiles_per_compute_unit = 16;
+
+        /**
+         * @brief How many in-order queues the launches alternate between; see Context::kernels.
+         *
+         * A single queue leaves the device partly idle while each launch drains, which costs throughput but also leaves the display more
+         * room. Two let one launch fill in behind the other.
+         */
+        int kernel_queues = 2;
+
+        // Whether the kernel queues get the lowest priority the device offers, so other work on the GPU, e.g. the desktop, goes first.
+        bool low_priority = true;
+    };
 
     /**
      * @brief One output bin, laid out exactly as the ABI returns it, so the finished histograms are copied back without conversion.
@@ -68,13 +109,13 @@ namespace {
     }
 
     /**
-     * @brief The fixed-point scale for terms no larger than @a bound: the largest power of two at which the sum of all tile_size^2 pairs of a
-     *        tile still fits in an int64, even if every one of them lands in the same bin.
+     * @brief The fixed-point scale for terms no larger than @a bound: the largest power of two at which the sum of all pairs of a tile with
+     *        @a tile_columns columns still fits in an int64, even if every one of them lands in the same bin.
      */
-    float fixed_scale(double bound) {
+    float fixed_scale(double bound, int tile_columns) {
         if (bound <= 0) {return 1.f;} // every term is zero
         int exponent = 0;
-        std::frexp(static_cast<double>(tile_size)*tile_size*bound, &exponent); // the tile sum is below 2^exponent
+        std::frexp(static_cast<double>(tile_rows)*tile_columns*bound, &exponent); // the tile sum is below 2^exponent
         return std::ldexp(1.f, sycl::min(62 - exponent, 100));
     }
 
@@ -86,14 +127,6 @@ namespace {
      * @brief How many output histograms to make room for before any are asked for.
      */
     constexpr int default_slots = 256;
-
-    /**
-     * @brief Tiles per compute unit in a single kernel launch; see Context::tiles_per_launch.
-     *
-     * A tile is at most tile_size^2 pairs, so a launch is about this many million pairs per compute unit: tens of milliseconds on a dedicated
-     * GPU, well within any watchdog, while the launch overhead of a few microseconds stays negligible.
-     */
-    constexpr std::size_t tiles_per_compute_unit = 8;
 
     template<sycl::access::address_space space, sycl::memory_scope scope, typename T>
     inline void atomic_add(T& target, T value) {
@@ -145,6 +178,7 @@ namespace {
         float inv_width;
         int bin_count;
         int local_bins; // leading bins held in workgroup memory; never exceeds bin_count
+        int tile_columns;
 
         // workgroup-local fixed-point sums of the unscaled terms; count and center are unused when not weighted
         sycl::local_accessor<i64, 1> local_value, local_count, local_center;
@@ -195,13 +229,13 @@ namespace {
             std::array<bool, rows_per_thread> active;
             for (int k = 0; k < rows_per_thread; ++k) {
                 const int local = lid + k*workgroup_size;
-                index[k] = static_cast<int>(tile.i_block)*tile_size + local;
+                index[k] = static_cast<int>(tile.i_block)*tile_rows + local;
                 active[k] = index[k] < static_cast<int>(job.n1);
                 held[k] = active[k] ? job.a1[index[k]] : sycl::float4{0.f, 0.f, 0.f, 0.f};
             }
 
-            const int j_start = static_cast<int>(tile.j_block)*tile_size;
-            const int j_end = sycl::min(j_start + tile_size, static_cast<int>(job.n2));
+            const int j_start = static_cast<int>(tile.j_block)*tile_columns;
+            const int j_end = sycl::min(j_start + tile_columns, static_cast<int>(job.n2));
             for (int j = j_start; j < j_end; ++j) {
                 const sycl::float4 other = job.a2[j]; // identical across the workgroup, so read into scalar registers
                 const float w = other.w();
@@ -423,16 +457,19 @@ namespace {
 
             sycl::queue queue;
 
+            Tuning tuning;
+
             /**
-             * @brief The queues the kernels are launched on, at the lowest priority the device offers; everything else goes through queue.
+             * @brief The in-order queues the kernels are launched on, by default at the lowest priority the device offers; everything else
+             *        goes through queue.
              *
              * The low priority is meant to let the display's work in between our kernels on a GPU that also drives the desktop. AdaptiveCpp
              * only honours a priority on an in-order queue, which is why the kernels get queues of their own: making the main queue in-order
              * would also serialize the uploads behind the kernels. The queues are ordered by the events the kernels depend on.
              *
              * An in-order queue starts a kernel only once the previous one has finished completely, leaving the device partly idle while the
-             * last workgroups of each chunk drain. Consecutive chunks therefore alternate between two queues, so one can fill in behind the
-             * other; they need no ordering among themselves, since every tile adds into its slot atomically.
+             * last workgroups of each launch drain. Consecutive launches therefore alternate between Tuning::kernel_queues queues, so one can
+             * fill in behind the other; they need no ordering among themselves, since every tile adds into its slot atomically.
              */
             std::vector<sycl::queue> kernels;
             std::size_t next_kernel_queue = 0;
@@ -547,17 +584,18 @@ namespace {
             explicit Context(const sycl::device& device) :
                 queue(device, [this] (sycl::exception_list errors) {record(errors);})
             {
-                const int lowest = device.get_info<sycl::info::device::AdaptiveCpp_priority_range>().first;
-                for (int i = 0; i < 2; ++i) {
+                // priority 0 is what a queue gets without the property
+                const int priority = tuning.low_priority ? device.get_info<sycl::info::device::AdaptiveCpp_priority_range>().first : 0;
+                for (int i = 0; i < std::max(tuning.kernel_queues, 1); ++i) {
                     kernels.emplace_back(
                         queue.get_context(), device, [this] (sycl::exception_list errors) {record(errors);},
-                        sycl::property_list{sycl::property::queue::in_order{}, sycl::property::queue::AdaptiveCpp_priority{lowest}}
+                        sycl::property_list{sycl::property::queue::in_order{}, sycl::property::queue::AdaptiveCpp_priority{priority}}
                     );
                 }
                 name = device.get_info<sycl::info::device::name>();
                 local_mem = queue.get_device().get_info<sycl::info::device::local_mem_size>();
                 const std::size_t compute_units = queue.get_device().get_info<sycl::info::device::max_compute_units>();
-                tiles_per_launch = std::max<std::size_t>(compute_units, 1)*tiles_per_compute_unit;
+                tiles_per_launch = std::max<std::size_t>(compute_units, 1)*tuning.tiles_per_compute_unit;
                 warmup();
             }
 
@@ -602,25 +640,28 @@ namespace {
     /**
      * @brief Split the queued jobs into the tiles that make up one workgroup of work each.
      *
-     * Self-correlations only enumerate the tiles on and above the diagonal, which are returned separately as they need the extra predicate.
+     * Self-correlations only enumerate the tiles on and above the diagonal. A row block spans tile_rows/tile_columns column blocks, and the
+     * tiles where those overlap it are returned separately, as they need the extra predicate.
      */
     void build_tiles(
-        const Job* jobs, int n_jobs, std::vector<TileRef>& regular, std::vector<TileRef>& diagonal
+        const Job* jobs, int n_jobs, int tile_columns, std::vector<TileRef>& regular, std::vector<TileRef>& diagonal
     ) {
-        auto blocks = [] (std::uint32_t n) {return (n + tile_size - 1)/tile_size;};
+        const auto columns_per_row_block = static_cast<std::uint32_t>(tile_rows/tile_columns);
+        auto row_blocks = [] (std::uint32_t n) {return (n + tile_rows - 1)/tile_rows;};
+        auto column_blocks = [&] (std::uint32_t n) {return (n + tile_columns - 1)/tile_columns;};
         for (int i = 0; i < n_jobs; ++i) {
             const auto job = static_cast<std::uint32_t>(i);
             if (jobs[i].a2 == nullptr) {
-                const std::uint32_t n = blocks(jobs[i].n1);
-                for (std::uint32_t p = 0; p < n; ++p) {
-                    diagonal.emplace_back(TileRef{.job=job, .i_block=p, .j_block=p});
-                    for (std::uint32_t q = p + 1; q < n; ++q) {
-                        regular.emplace_back(TileRef{.job=job, .i_block=p, .j_block=q});
+                const std::uint32_t columns = column_blocks(jobs[i].n1);
+                for (std::uint32_t p = 0; p < row_blocks(jobs[i].n1); ++p) {
+                    const std::uint32_t first = p*columns_per_row_block, past_diagonal = first + columns_per_row_block;
+                    for (std::uint32_t q = first; q < columns; ++q) {
+                        (q < past_diagonal ? diagonal : regular).emplace_back(TileRef{.job=job, .i_block=p, .j_block=q});
                     }
                 }
             } else {
-                for (std::uint32_t p = 0; p < blocks(jobs[i].n1); ++p) {
-                    for (std::uint32_t q = 0; q < blocks(jobs[i].n2); ++q) {
+                for (std::uint32_t p = 0; p < row_blocks(jobs[i].n1); ++p) {
+                    for (std::uint32_t q = 0; q < column_blocks(jobs[i].n2); ++q) {
                         regular.emplace_back(TileRef{.job=job, .i_block=p, .j_block=q});
                     }
                 }
@@ -655,7 +696,7 @@ namespace {
                     sycl::nd_range<1>(chunk*workgroup_size, workgroup_size),
                     Kernel<weighted, diagonal>{
                         tiles + first, jobs, histograms, inv_width, bin_count,
-                        local_bins, value, count, center
+                        local_bins, context.tuning.tile_columns, value, count, center
                     }
                 );
             });
@@ -673,14 +714,15 @@ namespace {
         context.dirty_slots = sycl::max(context.dirty_slots, static_cast<int>(max_slot) + 1);
 
         // only distances in the local bins are summed in fixed point, so they bound the center terms
-        const float center_scale = fixed_scale((context.local_bins + 0.5)/context.inv_width);
+        const int tile_columns = context.tuning.tile_columns;
+        const float center_scale = fixed_scale((context.local_bins + 0.5)/context.inv_width, tile_columns);
 
         const auto coordinates = upload_coordinates(context, jobs, n_jobs);
         std::vector<DeviceJob> device_jobs(n_jobs);
         for (int i = 0; i < n_jobs; ++i) {
             const bool self = jobs[i].a2 == nullptr;
             const auto& [a1, a2] = coordinates[i];
-            const float value_scale = fixed_scale(static_cast<double>(a1.max_weight)*a2.max_weight);
+            const float value_scale = fixed_scale(static_cast<double>(a1.max_weight)*a2.max_weight, tile_columns);
             const auto scaling = static_cast<double>(jobs[i].scaling);
             device_jobs[i] = DeviceJob{
                 .a1=a1.device, .a2=a2.device, .n1=jobs[i].n1, .n2=self ? jobs[i].n1 : jobs[i].n2,
@@ -690,7 +732,7 @@ namespace {
         }
 
         std::vector<TileRef> tiles, diagonal;
-        build_tiles(jobs, n_jobs, tiles, diagonal);
+        build_tiles(jobs, n_jobs, tile_columns, tiles, diagonal);
         const std::size_t n_regular = tiles.size();
         tiles.insert(tiles.end(), diagonal.begin(), diagonal.end()); // uploaded as one, regular tiles first
 
@@ -771,10 +813,10 @@ namespace {
 
     void Context::warmup() {
         // one self and one cross job, so both the diagonal and the regular kernel are compiled
-        const std::vector<float> atoms(4*tile_size, 1.f);
+        const std::vector<float> atoms(4*tile_rows, 1.f);
         const std::array<Job, 2> jobs = {
-            Job{.a1=atoms.data(), .a2=nullptr, .n1=tile_size, .n2=0, .scaling=2, .slot=0},
-            Job{.a1=atoms.data(), .a2=atoms.data(), .n1=tile_size, .n2=tile_size, .scaling=2, .slot=0}
+            Job{.a1=atoms.data(), .a2=nullptr, .n1=tile_rows, .n2=0, .scaling=2, .slot=0},
+            Job{.a1=atoms.data(), .a2=atoms.data(), .n1=tile_rows, .n2=tile_rows, .scaling=2, .slot=0}
         };
         begin_on(*this, 8, 1.f, false);
         submit_on<false>(*this, jobs.data(), 2);
