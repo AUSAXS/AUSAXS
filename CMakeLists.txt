@@ -19,6 +19,12 @@ option(USE_SYSTEM_MINIZ "Use system provided miniz" OFF)
 if (EMSCRIPTEN)
 	add_compile_definitions(POCKETFFT_NO_MULTITHREADING)
 	add_compile_options(-fwasm-exceptions)
+	# Fixed-width SIMD is in every browser Pyodide supports (Chrome 91, Firefox 89, Safari 16.4), and makes the distance
+	# kernels several times faster; see IntrinsicMacros.h. OFF gives the scalar build.
+	option(WASM_SIMD "Use WebAssembly fixed-width SIMD (-msimd128)" ON)
+	if (WASM_SIMD)
+		add_compile_options(-msimd128)
+	endif()
 	set_property(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS TRUE)
 endif()
 
