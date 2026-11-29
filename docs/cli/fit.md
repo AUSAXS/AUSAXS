@@ -87,12 +87,15 @@ If no settings file is given, the program will look for one named `settings.txt`
 |--------------------|----------------------------|-------------|
 |`--qmin`           | Set minimum q              | q-points in scattering data less than this value will be ignored. |
 |`--qmax`           | Set maximum q              | q-points in scattering data larger than this value will be ignored. Defaults to `0.5`. |
-|`-u`, `--unit`     | Set the data unit          | Set the unit of the scattering data, either `A` or `nm`. Otherwise a `[A]` or `[nm]` at the start of a header line decides. Without either, data extending past $q = 1$ is read as nm⁻¹, and anything else as Å⁻¹. Every tool uses the same rule, and the terminal states which unit was assumed. Wide-angle data in Å⁻¹ past $q = 1$ therefore needs `--unit A`. |
+|`-u`, `--unit`     | Set the data unit          | Set the unit of the scattering data, either `A` or `nm`. Otherwise it is [detected from the file](#unit-detection). |
 |`--skip`           | Skip `N` first data points | The first `N` points in the scattering data will be skipped. |
 |`--rebin`          | Rebin the data             | Rebin the data to improve the information content of each data point. The rebinned data is saved as `rebinned.dat`. |
 |`--weighted-bins`  | Use weighted bins          | Force weighted bins for the distance histograms. This is otherwise decided automatically for each molecule. |
 
 The `q`-range must lie within $[10^{-4},\ 1]\ Å^{-1}$. 
+
+#### Unit detection
+Without `--unit`, a `[A]` or `[nm]` at the start of a header line decides the unit. Without either, data extending past $q = 1$ is read as nm⁻¹, and anything else as Å⁻¹. Every tool uses the same rule, and the terminal states which unit was assumed. Wide-angle data in Å⁻¹ past $q = 1$ therefore needs `--unit A`.
 
 ### `molecule` group
 | Argument           | Name                       | Description |
