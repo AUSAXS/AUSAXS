@@ -112,7 +112,7 @@ namespace {
 
 std::unique_ptr<Dataset> io::detail::dataset::XVGReader::construct(const io::ExistingFile& path, int expected_cols) {
     console::print_info("\nReading dataset from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
 
     // check if file was succesfully opened
     std::ifstream input(path);
@@ -176,12 +176,12 @@ std::unique_ptr<Dataset> io::detail::dataset::XVGReader::construct(const io::Exi
     }
 
     console::print_text("Successfully read " + std::to_string(dataset->size_rows()) + " data points");
-    console::unindent();
     return dataset;
 }
 
 std::vector<std::unique_ptr<Dataset>> io::detail::dataset::XVGReader::construct_multifile(const io::ExistingFile& path) {
     console::print_info("Reading dataset from \"" + path.str() + "\"");
+    console::increment_indent guard;
 
     // disable text from parsing of each dataset section
     bool verbose = settings::general::verbose;

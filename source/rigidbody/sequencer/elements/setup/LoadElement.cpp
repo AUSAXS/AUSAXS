@@ -9,12 +9,11 @@
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/ArgumentHelper.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
-#include <settings/GeneralSettings.h>
+#include <utility/Console.h>
 #include <utility/StringUtils.h>
 
 #include <algorithm>
 #include <filesystem>
-#include <iostream>
 
 using namespace ausaxs::rigidbody::sequencer;
 
@@ -58,9 +57,7 @@ LoadElement::LoadElement(observer_ptr<Sequencer> owner, const std::vector<std::s
     }
     owner->_set_rigidbody(rigidbody.get());
 
-    if (settings::general::verbose) {
-        std::cout << "\tLoaded " << rigidbody->molecule.size_body() << " bodies from " << paths.size() << " files." << std::endl;
-    }
+    console::print_text("Loaded " + std::to_string(rigidbody->molecule.size_body()) + " bodies from " + std::to_string(paths.size()) + " files.");
 }
 
 LoadElement::LoadElement(observer_ptr<Sequencer> owner, const std::string& path, const std::vector<int>& splits, const std::vector<std::string>& body_names) 
@@ -82,9 +79,7 @@ LoadElement::LoadElement(observer_ptr<Sequencer> owner, const std::string& path,
     }
     owner->_set_rigidbody(rigidbody.get());
 
-    if (settings::general::verbose) {
-        std::cout << "\tLoaded " << rigidbody->molecule.size_body() << " bodies from \"" << path << "\"." << std::endl;
-    }
+    console::print_text("Loaded " + std::to_string(rigidbody->molecule.size_body()) + " bodies from \"" + path + "\".");
 }
 
 LoadElement::LoadElement(observer_ptr<Sequencer> owner, const std::string& path, const std::vector<std::string>& body_names) : LoadPhaseGuard(owner), owner(owner) {
@@ -102,9 +97,7 @@ LoadElement::LoadElement(observer_ptr<Sequencer> owner, const std::string& path,
     }
     owner->_set_rigidbody(rigidbody.get());
 
-    if (settings::general::verbose) {
-        std::cout << "\tLoaded " << rigidbody->molecule.size_body() << " bodies from \"" << path << "\"." << std::endl;
-    }
+    console::print_text("Loaded " + std::to_string(rigidbody->molecule.size_body()) + " bodies from \"" + path + "\".");
 }
 
 std::pair<std::string, bool> LoadElement::lookup_file(const std::string& path) {

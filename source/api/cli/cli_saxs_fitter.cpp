@@ -149,7 +149,7 @@ namespace {
             data::Molecule molecule(pdb);
             if (!exv_ref_file.empty()) {molecule.set_grid(grid::Grid::create_from_reference(exv_ref_file, molecule));}
             if (!keep_hydration) {
-                if (molecule.size_water() != 0) {console::print_text("\tDiscarding existing hydration atoms.");}
+                if (molecule.size_water() != 0) {console::print_text("Discarding existing hydration atoms.");}
                 molecule.generate_new_hydration();
             } else if (molecule.size_water() == 0) {
                 console::print_warning("No hydration atoms were found in the structure file, but --keep was specified. No hydration atoms will be used for this calculation.");
@@ -192,14 +192,14 @@ namespace {
                 );
                 if (settings::fit::fit_excluded_volume) {
                     msg_exv_vol =
-                        "\tExcluded:        "
+                        "Excluded:        "
                         + std::to_string((int) std::round(molecule.get_volume_exv(result->get_parameter(constants::fit::Parameters::SCALING_EXV))))
                         + " A^3"
                     ;
                 }
                 if (settings::fit::fit_solvent_density) {
                     msg_solv_dens =
-                        "\tSolvent density: "
+                        "Solvent density: "
                         + std::to_string(settings::internal_state::solvent_density()*result->get_parameter(constants::fit::Parameters::SCALING_RHO))
                         + " " + charge_unit + "/A^3"
                     ;
@@ -207,22 +207,28 @@ namespace {
             }
 
             // calculate extra stuff
-            console::print_info("\nExtra informaton");
+            console::print_info("\nExtra information");
             console::print_text("Volume:");
             // the grid volume is dry, so the mass must be dry too
             double rhoM = molecule.get_absolute_mass(false)/molecule.get_volume_grid()*constants::unit::external::gm/constants::unit::external::mL;
             double exv_vol = molecule.get_volume_grid();
             double mol_charge = molecule.get_total_atomic_charge();
-            console::print_text("\tvan der Waals:   " + std::to_string((int) std::round(molecule.get_volume_vdw()))  + " A^3");
-            console::print_text("\tGrid:            " + std::to_string((int) std::round(molecule.get_volume_grid())) + " A^3");
+            console::indent();
+            console::print_text("van der Waals:   " + std::to_string((int) std::round(molecule.get_volume_vdw()))  + " A^3");
+            console::print_text("Grid:            " + std::to_string((int) std::round(molecule.get_volume_grid())) + " A^3");
             if (settings::fit::fit_excluded_volume) {console::print_text(msg_exv_vol);}
+            console::unindent();
             console::print_text("\nCharge:");
-            console::print_text("\tMolecular:       " + utility::round_double(mol_charge, 1) + " " + charge_unit);
-            console::print_text("\tExcluded volume: " + utility::round_double(exv_vol*settings::internal_state::solvent_density(), 1) + " " + charge_unit);
-            console::print_text("\tExcess density:  " + utility::round_double((mol_charge - exv_vol*settings::internal_state::solvent_density())/exv_vol, 3) + " " + charge_unit + "/A^3");
+            console::indent();
+            console::print_text("Molecular:       " + utility::round_double(mol_charge, 1) + " " + charge_unit);
+            console::print_text("Excluded volume: " + utility::round_double(exv_vol*settings::internal_state::solvent_density(), 1) + " " + charge_unit);
+            console::print_text("Excess density:  " + utility::round_double((mol_charge - exv_vol*settings::internal_state::solvent_density())/exv_vol, 3) + " " + charge_unit + "/A^3");
             if (settings::fit::fit_solvent_density) {console::print_text(msg_solv_dens);}
+            console::unindent();
             console::print_text("\nOther properties:");
-            console::print_text("\tRhoM:            " + utility::round_double(rhoM, 3) + " g/cm^3");
+            console::indent();
+            console::print_text("RhoM:            " + utility::round_double(rhoM, 3) + " g/cm^3");
+            console::unindent();
 
             molecule.save(settings::general::output + "model.pdb");
             if (save_grid) {molecule.get_grid()->save(settings::general::output + "grid.pdb");}

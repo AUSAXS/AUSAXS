@@ -6,10 +6,9 @@
 #include <io/File.h>
 #include <io/pdb/PDBStructure.h>
 #include <io/pdb/Terminate.h>
-#include <settings/GeneralSettings.h>
+#include <utility/Console.h>
 
 #include <fstream>
-#include <iostream>
 #include <utility>
 
 using namespace ausaxs;
@@ -72,12 +71,12 @@ void io::detail::pdb::write(const PDBStructure& data, const io::File& path) {
         if (!output.is_open()) {throw ausaxs::except::io_error("PDBWriter::write: Could not open file \"" + path.str() + "\"");}
         output << content.at(0) << std::flush;
         output.close();
-        if (settings::general::verbose) {std::cout << "Output written to file " + path.str() + "." << std::endl;}
+        console::print_text("Output written to file " + path.str() + ".");
     }
     else {
         for (int i = 0; i < static_cast<int>(content.size()); i++) {
             auto nfile = path.append("_part" + std::to_string(i+1));
-            if (settings::general::verbose) {std::cout << "Output written to file " + nfile.str() << std::endl;}
+            console::print_text("Output written to file " + nfile.str());
             std::ofstream output(nfile);
             if (!output.is_open()) {throw ausaxs::except::io_error("PDBWriter::write: Could not open file \"" + path.str() + "\"");}
             output << content.at(i) << std::flush;

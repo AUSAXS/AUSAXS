@@ -21,7 +21,7 @@ namespace ausaxs::rigidbody::sequencer::except {
 
         explicit parse_error(std::string_view element, const ParsedArgs::Args::Arg& arg, std::string_view msg) : ausaxs::except::base(
             "Error parsing element \"" + std::string(element) + "\" at line " + std::to_string(arg.line_number) + ": "
-            "Invalid argument \"" + arg.str + "\".\n\t" + std::string(msg)
+            "Invalid argument \"" + arg.str + "\".\n" + std::string(msg)
         ) {}
 
         explicit parse_error(std::string_view element, const ParsedArgs::InlineArgs& args, std::string_view msg) : ausaxs::except::base(
@@ -30,7 +30,7 @@ namespace ausaxs::rigidbody::sequencer::except {
                 [] (const std::string& a, const std::string& b) {
                     return a.empty() ? b : a + ", " + b;
                 }
-            ) + ".\n\t" + std::string(msg)
+            ) + ".\n" + std::string(msg)
         ) {}
     };
 }

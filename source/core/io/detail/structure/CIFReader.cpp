@@ -288,8 +288,9 @@ namespace {
                 if (has_occupancy   && !data[i_occupancy].starts_with('.'))     {occupancy  = std::stod(data[i_occupancy]);}
                 if (has_temp_factor && !data[i_B_iso_or_equiv].starts_with('.')) {tempFactor = std::stod(data[i_B_iso_or_equiv]);}
             } catch (const std::exception&) {
+                console::print_warning("CIFReader::parse_atom_site_section: Invalid field values in line:");
                 console::print_warning(
-                    "CIFReader::parse_atom_site_section: Invalid field values in line: \n\"" + 
+                    "\"" + 
                     std::accumulate(
                         data.begin(), data.end(), std::string(), 
                         [] (const std::string& a, const std::string& b) {return a + " " + b;}
@@ -476,8 +477,10 @@ namespace {
         int n_ha = static_cast<int>(file.waters.size());
 
         console::print_text("Successfully read " + std::to_string(n_pa + n_ha) + " atomic records.");
-        if (n_ha != 0) {console::print_text("\t" + std::to_string(file.waters.size()) + " of these are hydration atoms.");}
-        console::unindent();
+        if (n_ha != 0) {
+            console::increment_indent guard;
+            console::print_text(std::to_string(file.waters.size()) + " of these are hydration atoms.");
+        }
         return file;
     }
 
@@ -519,7 +522,7 @@ namespace {
 
 io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
     console::print_info("Reading CIF file from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
 
     std::ifstream input(path);
     if (!input.is_open()) {throw except::io_error("CIFReader::read: Could not open file \"" + path.str() + "\"");}
