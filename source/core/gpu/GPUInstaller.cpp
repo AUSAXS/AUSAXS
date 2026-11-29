@@ -378,7 +378,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
                 throw except::runtime_error(
                     "gpu::installer: could not download the GPU backend from \"" + source + "\"" +
                     (source == asset_url() ? 
-                        ". If you are online, no GPU backend has been released for this version of AUSAXS yet (release " + release_tag() + ")" : 
+                        ". No GPU backend has been released for this version of AUSAXS yet (release " + release_tag() + ")" : 
                         std::string()
                     )
                 );
