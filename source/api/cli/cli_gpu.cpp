@@ -112,6 +112,11 @@ namespace {
         if (auto device = gpu::installer::installed_device(); !device.empty()) {
             console::print_text("Chosen GPU:      " + device);
         }
+        if (auto tuning = gpu::installer::backend_settings(); !tuning.empty()) {
+            std::string listed;
+            for (const auto& [key, value] : tuning) {listed += (listed.empty() ? "" : ", ") + key + " " + value;}
+            console::print_text("Tuning:          " + listed + " (from " + gpu::installer::settings_path().path() + ")");
+        }
         if (!gpu::installer::installed_library().empty()) {
             console::print_text(std::string("Used by default: ") + (gpu::installer::enabled() ? "yes; turn off with \"ausaxs gpu disable\"" : "no; turn on with \"ausaxs gpu enable\""));
         }

@@ -30,6 +30,7 @@ namespace ausaxs::gpu {
                 abi::device_count_fn device_count = nullptr;
                 abi::device_id_fn device_id = nullptr;
                 abi::select_device_fn select_device = nullptr;
+                abi::configure_fn configure = nullptr;
                 abi::begin_fn begin = nullptr;
                 abi::submit_fn submit = nullptr;
                 abi::finish_unweighted_fn finish_unweighted = nullptr;
@@ -46,6 +47,8 @@ namespace ausaxs::gpu {
              * 
              * If the backend is the one `ausaxs gpu install` installed, the device chosen during the installation is used. If that device is no
              * longer present, the GPU is not used at all, rather than silently replaced by another one, which may well be slower than the CPU.
+             * The installation's backend settings are passed to it as well (see installer::backend_settings); one it rejects keeps its default,
+             * with a warning.
              */
             static const Backend& get();
 

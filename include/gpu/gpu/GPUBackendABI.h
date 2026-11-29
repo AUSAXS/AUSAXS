@@ -23,7 +23,7 @@
  */
 namespace ausaxs::gpu::abi {
     extern "C" {
-        constexpr std::int32_t version = 4; // ABI version, used to verify the backend is valid at link time. 
+        constexpr std::int32_t version = 5; // ABI version, used to verify the backend is valid at link time. 
         constexpr const char* host_api = "host"; // The <api> name of the host device in the DeviceChooser. 
 
         /**
@@ -115,6 +115,16 @@ namespace ausaxs::gpu::abi {
         using select_device_fn = Status (*)(const char* id);
 
         /**
+         * @brief Set one of the backend's tuning constants by name, e.g. "histogram_replicas" to "16".
+         *        The names, their meanings and their defaults are the backend's own, so the library passes them through without knowing
+         *        them. Like select_device(), must be called before anything that uses a device; constants never set keep their defaults.
+         *
+         * @return ok, or invalid_input if the backend has no constant of that name, the value is not valid for it, or a device is already in
+         *         use. The constant then keeps its value, and last_error() says why.
+         */
+        using configure_fn = Status (*)(const char* key, const char* value);
+
+        /**
          * @brief Start a calculation, discarding anything left from a previous one.
          *
          * @param bin_count Number of bins per histogram. Distances beyond the last bin are discarded.
@@ -157,6 +167,7 @@ namespace ausaxs::gpu::abi {
         EXPORT_GPU std::int32_t ausaxs_gpu_device_count();
         EXPORT_GPU const char* ausaxs_gpu_device_id(std::int32_t index);
         EXPORT_GPU Status ausaxs_gpu_select_device(const char* id);
+        EXPORT_GPU Status ausaxs_gpu_configure(const char* key, const char* value);
         EXPORT_GPU Status ausaxs_gpu_begin(std::int32_t bin_count, float inv_width, bool weighted);
         EXPORT_GPU Status ausaxs_gpu_submit(const Job* jobs, std::int32_t n_jobs);
         EXPORT_GPU Status ausaxs_gpu_finish_unweighted(std::int32_t n_slots, double* out);
@@ -170,6 +181,7 @@ namespace ausaxs::gpu::abi {
         constexpr const char* symbol_device_count      = "ausaxs_gpu_device_count";
         constexpr const char* symbol_device_id         = "ausaxs_gpu_device_id";
         constexpr const char* symbol_select_device     = "ausaxs_gpu_select_device";
+        constexpr const char* symbol_configure         = "ausaxs_gpu_configure";
         constexpr const char* symbol_begin             = "ausaxs_gpu_begin";
         constexpr const char* symbol_submit            = "ausaxs_gpu_submit";
         constexpr const char* symbol_finish_unweighted = "ausaxs_gpu_finish_unweighted";
@@ -184,6 +196,7 @@ namespace ausaxs::gpu::abi {
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_device_count), device_count_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_device_id), device_id_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_select_device), select_device_fn>);
+    static_assert(std::is_same_v<decltype(&ausaxs_gpu_configure), configure_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_begin), begin_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_submit), submit_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_finish_unweighted), finish_unweighted_fn>);

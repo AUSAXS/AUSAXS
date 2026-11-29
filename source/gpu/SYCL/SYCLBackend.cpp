@@ -33,13 +33,16 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -59,7 +62,7 @@ namespace {
      * @brief The constants that trade throughput for the responsiveness of a display driven by the same GPU.
      *
      * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations at little cost in
-     * throughput. A calibration may set them per device.
+     * throughput. A calibration may set them per device, through ausaxs_gpu_configure() with the member's name as the key.
      */
     struct Tuning {
         /**
@@ -426,8 +429,11 @@ namespace {
     // whether select_device has been called; the host device is only ever used if it was chosen this way
     bool device_chosen = false;
 
-    // set as soon as the context is first asked for, after which the device can no longer be changed
+    // set as soon as the context is first asked for, after which neither the device nor the tuning can be changed
     bool device_fixed = false;
+
+    // the constants the context is created with, as set by configure
+    Tuning configured_tuning;
 
     // why there is no context, if there is none
     std::string context_error;
@@ -469,7 +475,7 @@ namespace {
 
             sycl::queue queue;
 
-            Tuning tuning;
+            const Tuning tuning = configured_tuning;
 
             /**
              * @brief The in-order queues the kernels are launched on, by default at the lowest priority the device offers; everything else
@@ -603,7 +609,7 @@ namespace {
             {
                 // priority 0 is what a queue gets without the property
                 const int priority = tuning.low_priority ? device.get_info<sycl::info::device::AdaptiveCpp_priority_range>().first : 0;
-                for (int i = 0; i < std::max(tuning.kernel_queues, 1); ++i) {
+                for (int i = 0; i < tuning.kernel_queues; ++i) {
                     kernels.emplace_back(
                         queue.get_context(), device, [this] (sycl::exception_list errors) {record(errors);},
                         sycl::property_list{sycl::property::queue::in_order{}, sycl::property::queue::AdaptiveCpp_priority{priority}}
@@ -976,6 +982,55 @@ Status ausaxs::gpu::abi::ausaxs_gpu_select_device(const char* id) {
     }
     chosen_device = index;
     device_chosen = true;
+    return Status::ok;
+}
+
+Status ausaxs::gpu::abi::ausaxs_gpu_configure(const char* key, const char* value) {
+    error_message.clear();
+    const std::string name = key != nullptr ? key : "";
+    const std::string_view text = value != nullptr ? value : "";
+    if (device_fixed) {
+        error_message = "sycl_backend: cannot set \"" + name + "\", since a device is already in use";
+        return Status::invalid_input;
+    }
+
+    // the value as a whole number of at least min, if it is one
+    auto number = [text] (int min) -> std::optional<int> {
+        int result = 0;
+        const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), result);
+        if (ec != std::errc{} || end != text.data() + text.size() || result < min) {return std::nullopt;}
+        return result;
+    };
+    auto reject = [&] (const std::string& expected) {
+        error_message = "sycl_backend: \"" + std::string(text) + "\" is not a valid value for \"" + name + "\", which must be " + expected;
+        return Status::invalid_input;
+    };
+
+    Tuning& tuning = configured_tuning;
+    if (name == "tile_columns") {
+        const auto n = number(1);
+        if (!n || tile_rows % *n != 0) {return reject("a divisor of " + std::to_string(tile_rows));}
+        tuning.tile_columns = *n;
+    } else if (name == "tiles_per_compute_unit") {
+        const auto n = number(1);
+        if (!n) {return reject("a whole number of at least 1");}
+        tuning.tiles_per_compute_unit = static_cast<std::size_t>(*n);
+    } else if (name == "kernel_queues") {
+        const auto n = number(1);
+        if (!n) {return reject("a whole number of at least 1");}
+        tuning.kernel_queues = *n;
+    } else if (name == "histogram_replicas") {
+        const auto n = number(1);
+        if (!n) {return reject("a whole number of at least 1");}
+        tuning.histogram_replicas = *n;
+    } else if (name == "low_priority") {
+        if (text == "true" || text == "1") {tuning.low_priority = true;}
+        else if (text == "false" || text == "0") {tuning.low_priority = false;}
+        else {return reject("true or false");}
+    } else {
+        error_message = "sycl_backend: there is no tuning constant called \"" + name + "\"";
+        return Status::invalid_input;
+    }
     return Status::ok;
 }
 
