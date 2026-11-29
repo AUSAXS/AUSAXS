@@ -65,6 +65,56 @@ namespace ausaxs::gpu::abi {
         static_assert(std::is_trivial_v<WeightedBin>, "WeightedBin must be trivial for ABI compatibility.");
         static_assert(std::is_standard_layout_v<WeightedBin>, "WeightedBin must be standard layout for ABI compatibility.");
 
+        // The largest valid Tuning::tile_columns.
+        constexpr std::int32_t max_tile_columns = 1024;
+
+        /**
+         * @brief The constants that trade throughput for the responsiveness of a display driven by the same GPU, passed to select_device().
+         *
+         * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations at little cost in
+         * throughput. A calibration may set them per device. A backend that has no use for one ignores it. See tuning_error() for the
+         * values that are valid.
+         */
+        struct Tuning {
+            /**
+             * @brief Atoms of the second range streamed through one tile, i.e. how long one workgroup runs.
+             *
+             * The display only gets a compute unit back once a workgroup on it finishes, so this bounds how long it may have to wait.
+             * Shorter tiles flush their local histogram more often, which is what they cost. A power of two of at most max_tile_columns,
+             * so that it divides the rows of a tile.
+             */
+            std::int32_t tile_columns = 512;
+
+            /**
+             * @brief Tiles per compute unit in a single kernel launch; at least 1.
+             *
+             * A launch is then about this many tiles per compute unit: tens of milliseconds on a dedicated GPU, well within any watchdog, while
+             * the launch overhead of a few microseconds stays negligible.
+             */
+            std::int32_t tiles_per_compute_unit = 16;
+
+            /**
+             * @brief How many in-order queues the launches alternate between; at least 1.
+             *
+             * A single queue leaves the device partly idle while each launch drains, which costs throughput but also leaves the display
+             * more room. Two let one launch fill in behind the other.
+             */
+            std::int32_t kernel_queues = 2;
+
+            /**
+             * @brief How many copies of each output histogram the workgroups spread their global adds over; at least 1.
+             *
+             * The workgroups otherwise contend for the same bins, and f64 atomics are compare-and-swap loops on many devices. Costs this
+             * many times the histogram memory.
+             */
+            std::int32_t histogram_replicas = 16;
+
+            // Whether the kernels run at the lowest priority the device offers, so other work on the GPU, e.g. the desktop, goes first.
+            bool low_priority = true;
+        };
+        static_assert(std::is_trivially_copyable_v<Tuning>, "Tuning must be trivially copyable for ABI compatibility.");
+        static_assert(std::is_standard_layout_v<Tuning>, "Tuning must be standard layout for ABI compatibility.");
+
         /**
          * @brief The version of this interface the backend was compiled against.
          */
@@ -106,23 +156,17 @@ namespace ausaxs::gpu::abi {
         using device_id_fn = const char* (*)(std::int32_t index);
 
         /**
-         * @brief Choose the device every later call runs on, by its identifier from device_id().
+         * @brief Choose the device every later call runs on, by its identifier from device_id(), and the tuning constants to run it with.
          *        Must be called before anything that uses a device, i.e. available(), device_name() or begin(). Without it, the first device
-         *        in the ranked list is used, unless that is the host device, in which case there is no usable device.
+         *        in the ranked list is used with the default Tuning, unless that is the host device, in which case there is no usable device.
          *
-         * @return ok, or invalid_input if no device has that identifier, or a different device is already in use.
-         */
-        using select_device_fn = Status (*)(const char* id);
-
-        /**
-         * @brief Set one of the backend's tuning constants by name, e.g. "histogram_replicas" to "16".
-         *        The names, their meanings and their defaults are the backend's own, so the library passes them through without knowing
-         *        them. Like select_device(), must be called before anything that uses a device; constants never set keep their defaults.
+         * @param id The device's identifier.
+         * @param tuning The constants to run it with, or nullptr for the defaults. Copied, so it need not outlive the call.
          *
-         * @return ok, or invalid_input if the backend has no constant of that name, the value is not valid for it, or a device is already in
-         *         use. The constant then keeps its value, and last_error() says why.
+         * @return ok, or invalid_input if no device has that identifier, the tuning is not valid (see tuning_error()), or a different device
+         *         or different tuning is already in use. Nothing changes then, and last_error() says why.
          */
-        using configure_fn = Status (*)(const char* key, const char* value);
+        using select_device_fn = Status (*)(const char* id, const Tuning* tuning);
 
         /**
          * @brief Start a calculation, discarding anything left from a previous one.
@@ -166,8 +210,7 @@ namespace ausaxs::gpu::abi {
         EXPORT_GPU const char* ausaxs_gpu_last_error();
         EXPORT_GPU std::int32_t ausaxs_gpu_device_count();
         EXPORT_GPU const char* ausaxs_gpu_device_id(std::int32_t index);
-        EXPORT_GPU Status ausaxs_gpu_select_device(const char* id);
-        EXPORT_GPU Status ausaxs_gpu_configure(const char* key, const char* value);
+        EXPORT_GPU Status ausaxs_gpu_select_device(const char* id, const Tuning* tuning);
         EXPORT_GPU Status ausaxs_gpu_begin(std::int32_t bin_count, float inv_width, bool weighted);
         EXPORT_GPU Status ausaxs_gpu_submit(const Job* jobs, std::int32_t n_jobs);
         EXPORT_GPU Status ausaxs_gpu_finish_unweighted(std::int32_t n_slots, double* out);
@@ -181,7 +224,6 @@ namespace ausaxs::gpu::abi {
         constexpr const char* symbol_device_count      = "ausaxs_gpu_device_count";
         constexpr const char* symbol_device_id         = "ausaxs_gpu_device_id";
         constexpr const char* symbol_select_device     = "ausaxs_gpu_select_device";
-        constexpr const char* symbol_configure         = "ausaxs_gpu_configure";
         constexpr const char* symbol_begin             = "ausaxs_gpu_begin";
         constexpr const char* symbol_submit            = "ausaxs_gpu_submit";
         constexpr const char* symbol_finish_unweighted = "ausaxs_gpu_finish_unweighted";
@@ -196,9 +238,30 @@ namespace ausaxs::gpu::abi {
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_device_count), device_count_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_device_id), device_id_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_select_device), select_device_fn>);
-    static_assert(std::is_same_v<decltype(&ausaxs_gpu_configure), configure_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_begin), begin_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_submit), submit_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_finish_unweighted), finish_unweighted_fn>);
     static_assert(std::is_same_v<decltype(&ausaxs_gpu_finish_weighted), finish_weighted_fn>);
+
+    // Compiled into both sides rather than exported, so they agree on which Tuning is valid without a call across the boundary.
+
+    /**
+     * @brief Why @a tuning is not valid, or nullptr if it is.
+     */
+    constexpr const char* tuning_error(const Tuning& tuning) {
+        static_assert(max_tile_columns == 1024, "update the message below");
+        const auto t = tuning.tile_columns;
+        if (t < 1 || max_tile_columns < t || (t & (t - 1)) != 0) {return "tile_columns must be a power of two of at most 1024";}
+        if (tuning.tiles_per_compute_unit < 1) {return "tiles_per_compute_unit must be at least 1";}
+        if (tuning.kernel_queues < 1) {return "kernel_queues must be at least 1";}
+        if (tuning.histogram_replicas < 1) {return "histogram_replicas must be at least 1";}
+        return nullptr;
+    }
+
+    constexpr bool operator==(const Tuning& a, const Tuning& b) {
+        return
+            a.tile_columns == b.tile_columns && a.tiles_per_compute_unit == b.tiles_per_compute_unit && a.kernel_queues == b.kernel_queues &&
+            a.histogram_replicas == b.histogram_replicas && a.low_priority == b.low_priority;
+    }
+    static_assert(tuning_error(Tuning{}) == nullptr, "the default Tuning must be valid");
 }

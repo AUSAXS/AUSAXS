@@ -183,16 +183,14 @@ namespace {
         backend.device_count = reinterpret_cast<abi::device_count_fn>(find_symbol(handle, abi::symbol_device_count));
         backend.device_id = reinterpret_cast<abi::device_id_fn>(find_symbol(handle, abi::symbol_device_id));
         backend.select_device = reinterpret_cast<abi::select_device_fn>(find_symbol(handle, abi::symbol_select_device));
-        backend.configure = reinterpret_cast<abi::configure_fn>(find_symbol(handle, abi::symbol_configure));
         backend.begin = reinterpret_cast<abi::begin_fn>(find_symbol(handle, abi::symbol_begin));
         backend.submit = reinterpret_cast<abi::submit_fn>(find_symbol(handle, abi::symbol_submit));
         backend.finish_unweighted = reinterpret_cast<abi::finish_unweighted_fn>(find_symbol(handle, abi::symbol_finish_unweighted));
         backend.finish_weighted = reinterpret_cast<abi::finish_weighted_fn>(find_symbol(handle, abi::symbol_finish_weighted));
         if (
             (backend.available != nullptr) && (backend.device_name != nullptr) && (backend.last_error != nullptr) && 
-            (backend.device_count != nullptr) && (backend.device_id != nullptr) && (backend.select_device != nullptr) && (backend.configure != nullptr) && 
-            (backend.begin != nullptr) && 
-            (backend.submit != nullptr) && (backend.finish_unweighted != nullptr) && (backend.finish_weighted != nullptr)) 
+            (backend.device_count != nullptr) && (backend.device_id != nullptr) && (backend.select_device != nullptr) && (backend.begin != nullptr) &&
+            (backend.submit != nullptr) && (backend.finish_unweighted != nullptr) && (backend.finish_weighted != nullptr))
         {
             return true;
         }
@@ -249,17 +247,27 @@ namespace {
     }
 
     /**
-     * @brief Point @a backend at the device chosen when it was installed, if it is the installed one and a device was chosen.
+     * @brief Point @a backend at the device chosen when it was installed, with the installation's tuning constants, if it is the installed
+     *        one and a device was chosen.
      *
      * @return False if the chosen device could not be selected, in which case a warning has been printed.
      */
     bool select_installed_device(const GPULoader::Backend& backend) {
         auto installed = installer::installed_library();
         if (installed.empty() || loaded_path != installed.path()) {return true;}
+        const abi::Tuning tuning = installer::tuning(); // always valid, so the only reason to refuse it is a missing device
         auto device = installer::installed_device();
-        if (device.empty()) {return true;}
+        if (device.empty()) {
+            if (tuning != abi::Tuning{}) {
+                console::print_warning(
+                    "ignoring the GPU tuning in " + installer::settings_path().path() + ", since it applies to the chosen GPU and none has "
+                    "been chosen. Choose one with \"ausaxs gpu install\"."
+                );
+            }
+            return true;
+        }
 
-        if (backend.select_device(device.c_str()) == abi::Status::ok) {return true;}
+        if (backend.select_device(device.c_str(), &tuning) == abi::Status::ok) {return true;}
         std::string found;
         for (const auto& id : list_devices(backend)) {found += "\n    " + id;}
         console::print_warning(
@@ -268,23 +276,6 @@ namespace {
             see_troubleshooting()
         );
         return false;
-    }
-
-    /**
-     * @brief Pass the backend settings of the installation to @a backend, if it is the installed one.
-     *
-     * A setting the backend rejects keeps its default, with a warning. The GPU is still used, since the defaults work on any device.
-     */
-    void configure_installed(const GPULoader::Backend& backend) {
-        auto installed = installer::installed_library();
-        if (installed.empty() || loaded_path != installed.path()) {return;}
-        for (const auto& [key, value] : installer::backend_settings()) {
-            if (backend.configure(key.c_str(), value.c_str()) == abi::Status::ok) {continue;}
-            console::print_warning(
-                "ignoring the GPU setting \"" + key + " " + value + "\" in " + installer::settings_path().path() + ": " + 
-                backend.last_error()
-            );
-        }
     }
 }
 
@@ -295,7 +286,6 @@ const GPULoader::Backend& GPULoader::get() {
         else if (!select_installed_device(result)) {
             device_failed = true; // the backend would otherwise go ahead on its own first choice
         } else {
-            configure_installed(result); // before available(), which puts the device to use
             // resolve() only keeps a Backend whose every entry point resolved, and zeroes it otherwise, so a truthy one has them all
             assert(result.available != nullptr && result.device_name != nullptr && "GPULoader: an opened backend resolves every entry point.");
             if (!result.available()) {console::print_warning("no usable GPU backend: no usable device" + see_troubleshooting());}
@@ -350,7 +340,8 @@ GPULoader::Probe GPULoader::probe(const std::string& path, const DeviceChooser& 
             index = *choice;
         }
         result.selected = result.devices[index];
-        if (backend.select_device(result.selected.c_str()) != abi::Status::ok) {
+        // tested with the default tuning, which choosing a different GPU resets the installation to anyway
+        if (backend.select_device(result.selected.c_str(), nullptr) != abi::Status::ok) {
             result.error = backend.last_error();
             return result;
         }

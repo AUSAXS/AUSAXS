@@ -96,7 +96,7 @@ TEST_CASE("installer::installed_library") {
         CHECK(gpu::installer::installed_device().empty());
     }
 
-    SECTION("every key but the installation's own is a backend setting") {
+    SECTION("every key but the installation's own sets a tuning constant") {
         temp.file(temp.library).create();
         temp.file("settings.txt").create(
             "# tuned by hand\n"
@@ -107,9 +107,32 @@ TEST_CASE("installer::installed_library") {
             "low_priority false\n"
         );
         CHECK(gpu::installer::installed_device() == "hip: AMD Radeon RX 9070 XT");
-        using entries = std::vector<std::pair<std::string, std::string>>;
-        CHECK(gpu::installer::backend_settings() == entries{{"histogram_replicas", "8"}, {"low_priority", "false"}});
         CHECK(gpu::installer::settings().size() == 4);
+
+        auto tuning = gpu::installer::tuning();
+        gpu::abi::Tuning expected;
+        expected.histogram_replicas = 8;
+        expected.low_priority = false;
+        CHECK(tuning == expected);
+        CHECK(gpu::installer::tuning_lines(tuning) == std::vector<std::string>{"histogram_replicas 8", "low_priority false"});
+        CHECK(gpu::installer::tuning_lines(gpu::abi::Tuning{}).empty());
+    }
+
+    SECTION("a tuning line that is not valid is skipped") {
+        temp.file(temp.library).create();
+        temp.file("settings.txt").create(
+            "source https://example.org/backend.zip\n"
+            "tile_columns 300\n"       // not a power of two
+            "kernel_queues 0\n"        // below 1
+            "histogram_replicas 8x\n"  // not a whole number
+            "low_priority maybe\n"
+            "replicas 4\n"             // no such constant
+            "tiles_per_compute_unit 4\n"
+        );
+        gpu::abi::Tuning expected;
+        expected.tiles_per_compute_unit = 4;
+        CHECK(gpu::installer::tuning() == expected);
+        CHECK(gpu::abi::tuning_error(gpu::installer::tuning()) == nullptr);
     }
 }
 

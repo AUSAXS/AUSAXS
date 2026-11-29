@@ -33,16 +33,13 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <exception>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
@@ -58,50 +55,9 @@ namespace {
     constexpr int rows_per_thread = 4;                          // atoms of the first range held in registers
     constexpr int tile_rows = workgroup_size*rows_per_thread;   // atoms of the first range covered by one tile
 
-    /**
-     * @brief The constants that trade throughput for the responsiveness of a display driven by the same GPU.
-     *
-     * The defaults were chosen on a GPU that also drives a desktop, where they keep it usable through long calculations at little cost in
-     * throughput. A calibration may set them per device, through ausaxs_gpu_configure() with the member's name as the key.
-     */
-    struct Tuning {
-        /**
-         * @brief Atoms of the second range streamed through one tile, i.e. how long one workgroup runs.
-         *
-         * The display only gets a compute unit back once a workgroup on it finishes, so this bounds how long it may have to wait. Shorter
-         * tiles flush their local histogram more often, which is what they cost. Must divide tile_rows, so that the column blocks of a
-         * self-correlation align with its row blocks, leaving every tile either on the diagonal or entirely above it.
-         */
-        int tile_columns = 512;
-
-        /**
-         * @brief Tiles per compute unit in a single kernel launch; see Context::tiles_per_launch.
-         *
-         * A launch is then about tiles_per_compute_unit*tile_rows*tile_columns pairs per compute unit: tens of milliseconds on a dedicated
-         * GPU, well within any watchdog, while the launch overhead of a few microseconds stays negligible.
-         */
-        std::size_t tiles_per_compute_unit = 16;
-
-        /**
-         * @brief How many in-order queues the launches alternate between; see Context::kernels.
-         *
-         * A single queue leaves the device partly idle while each launch drains, which costs throughput but also leaves the display more
-         * room. Two let one launch fill in behind the other.
-         */
-        int kernel_queues = 2;
-
-        // Whether the kernel queues get the lowest priority the device offers, so other work on the GPU, e.g. the desktop, goes first.
-        bool low_priority = true;
-
-        /**
-         * @brief How many copies of each output histogram the workgroups spread their global adds over; at least 1.
-         *
-         * Every tile adds its local sums into the global histogram when it finishes, and the pairs beyond the local bins go there directly,
-         * so the workgroups contend for the same bins; and f64 atomics are compare-and-swap loops on many devices. Workgroup g adds into
-         * copy g % histogram_replicas, and finish() sums the copies. Costs this many times the histogram memory.
-         */
-        int histogram_replicas = 16;
-    };
+    // every valid Tuning::tile_columns (a power of two of at most max_tile_columns) must divide tile_rows, so that the column blocks of a
+    // self-correlation align with its row blocks, leaving every tile either on the diagonal or entirely above it
+    static_assert(tile_rows % max_tile_columns == 0);
 
     /**
      * @brief One output bin, laid out exactly as the ABI returns it, so the finished histograms are copied back without conversion.
@@ -432,7 +388,7 @@ namespace {
     // set as soon as the context is first asked for, after which neither the device nor the tuning can be changed
     bool device_fixed = false;
 
-    // the constants the context is created with, as set by configure
+    // the constants the context is created with, as chosen by select_device
     Tuning configured_tuning;
 
     // why there is no context, if there is none
@@ -618,7 +574,7 @@ namespace {
                 name = device.get_info<sycl::info::device::name>();
                 local_mem = queue.get_device().get_info<sycl::info::device::local_mem_size>();
                 const std::size_t compute_units = queue.get_device().get_info<sycl::info::device::max_compute_units>();
-                tiles_per_launch = std::max<std::size_t>(compute_units, 1)*tuning.tiles_per_compute_unit;
+                tiles_per_launch = std::max<std::size_t>(compute_units, 1)*static_cast<std::size_t>(tuning.tiles_per_compute_unit);
                 warmup();
             }
 
@@ -966,12 +922,17 @@ const char* ausaxs::gpu::abi::ausaxs_gpu_device_id(std::int32_t index) {
     return list[index].id.c_str();
 }
 
-Status ausaxs::gpu::abi::ausaxs_gpu_select_device(const char* id) {
+Status ausaxs::gpu::abi::ausaxs_gpu_select_device(const char* id, const Tuning* tuning) {
     error_message.clear();
     const auto& list = candidates();
     const auto found = std::ranges::find_if(list, [id] (const Candidate& c) {return id != nullptr && c.id == id;});
     if (found == list.end()) {
         error_message = "sycl_backend: no device is called \"" + std::string(id != nullptr ? id : "") + "\"";
+        return Status::invalid_input;
+    }
+    const Tuning chosen = tuning != nullptr ? *tuning : Tuning{};
+    if (const char* error = tuning_error(chosen)) {
+        error_message = "sycl_backend: invalid tuning: " + std::string(error);
         return Status::invalid_input;
     }
 
@@ -980,57 +941,13 @@ Status ausaxs::gpu::abi::ausaxs_gpu_select_device(const char* id) {
         error_message = "sycl_backend: cannot switch to \"" + found->id + "\", since \"" + list[chosen_device].id + "\" is already in use";
         return Status::invalid_input;
     }
+    if (device_fixed && chosen != configured_tuning) {
+        error_message = "sycl_backend: cannot change the tuning of \"" + found->id + "\", since it is already in use";
+        return Status::invalid_input;
+    }
     chosen_device = index;
     device_chosen = true;
-    return Status::ok;
-}
-
-Status ausaxs::gpu::abi::ausaxs_gpu_configure(const char* key, const char* value) {
-    error_message.clear();
-    const std::string name = key != nullptr ? key : "";
-    const std::string_view text = value != nullptr ? value : "";
-    if (device_fixed) {
-        error_message = "sycl_backend: cannot set \"" + name + "\", since a device is already in use";
-        return Status::invalid_input;
-    }
-
-    // the value as a whole number of at least min, if it is one
-    auto number = [text] (int min) -> std::optional<int> {
-        int result = 0;
-        const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), result);
-        if (ec != std::errc{} || end != text.data() + text.size() || result < min) {return std::nullopt;}
-        return result;
-    };
-    auto reject = [&] (const std::string& expected) {
-        error_message = "sycl_backend: \"" + std::string(text) + "\" is not a valid value for \"" + name + "\", which must be " + expected;
-        return Status::invalid_input;
-    };
-
-    Tuning& tuning = configured_tuning;
-    if (name == "tile_columns") {
-        const auto n = number(1);
-        if (!n || tile_rows % *n != 0) {return reject("a divisor of " + std::to_string(tile_rows));}
-        tuning.tile_columns = *n;
-    } else if (name == "tiles_per_compute_unit") {
-        const auto n = number(1);
-        if (!n) {return reject("a whole number of at least 1");}
-        tuning.tiles_per_compute_unit = static_cast<std::size_t>(*n);
-    } else if (name == "kernel_queues") {
-        const auto n = number(1);
-        if (!n) {return reject("a whole number of at least 1");}
-        tuning.kernel_queues = *n;
-    } else if (name == "histogram_replicas") {
-        const auto n = number(1);
-        if (!n) {return reject("a whole number of at least 1");}
-        tuning.histogram_replicas = *n;
-    } else if (name == "low_priority") {
-        if (text == "true" || text == "1") {tuning.low_priority = true;}
-        else if (text == "false" || text == "0") {tuning.low_priority = false;}
-        else {return reject("true or false");}
-    } else {
-        error_message = "sycl_backend: there is no tuning constant called \"" + name + "\"";
-        return Status::invalid_input;
-    }
+    configured_tuning = chosen;
     return Status::ok;
 }
 

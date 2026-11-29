@@ -112,9 +112,9 @@ namespace {
         if (auto device = gpu::installer::installed_device(); !device.empty()) {
             console::print_text("Chosen GPU:      " + device);
         }
-        if (auto tuning = gpu::installer::backend_settings(); !tuning.empty()) {
+        if (auto tuning = gpu::installer::tuning_lines(gpu::installer::tuning()); !tuning.empty()) {
             std::string listed;
-            for (const auto& [key, value] : tuning) {listed += (listed.empty() ? "" : ", ") + key + " " + value;}
+            for (const auto& line : tuning) {listed += (listed.empty() ? "" : ", ") + line;}
             console::print_text("Tuning:          " + listed + " (from " + gpu::installer::settings_path().path() + ")");
         }
         if (!gpu::installer::installed_library().empty()) {

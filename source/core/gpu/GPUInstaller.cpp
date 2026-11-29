@@ -15,10 +15,14 @@
 #endif
 
 #include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -248,7 +252,7 @@ namespace {
     /**
      * @brief Marks the installation in @a folder complete, which must only be done once its backend has loaded.
      *
-     * Any backend settings are dropped, since they were chosen for the backend and device this replaces.
+     * Any tuning constants are dropped, since they were chosen for the backend and device this replaces.
      */
     void write_settings(const io::Folder& folder, const std::string& source, const std::string& device) {
         std::string contents = std::string(source_key) + " " + source + "\n";
@@ -373,10 +377,72 @@ std::string installer::installed_device() {
     return setting(device_key);
 }
 
-std::vector<std::pair<std::string, std::string>> installer::backend_settings() {
-    auto result = settings();
-    std::erase_if(result, [] (const auto& entry) {return entry.first == source_key || entry.first == device_key;});
+namespace {
+    // The settings-file key of each tuning constant, and the member it sets: a whole number, or true or false.
+    struct TuningKey {
+        std::string_view name;
+        std::int32_t abi::Tuning::* number = nullptr;
+        bool abi::Tuning::* flag = nullptr;
+    };
+    constexpr std::array tuning_keys{
+        TuningKey{.name="tile_columns", .number=&abi::Tuning::tile_columns},
+        TuningKey{.name="tiles_per_compute_unit", .number=&abi::Tuning::tiles_per_compute_unit},
+        TuningKey{.name="kernel_queues", .number=&abi::Tuning::kernel_queues},
+        TuningKey{.name="histogram_replicas", .number=&abi::Tuning::histogram_replicas},
+        TuningKey{.name="low_priority", .flag=&abi::Tuning::low_priority}
+    };
+
+    /**
+     * @brief Set the constant @a key names in @a tuning to @a value.
+     *
+     * @return Why it was not set, or empty if it was. @a tuning is then unchanged.
+     */
+    std::string set_tuning(abi::Tuning& tuning, std::string_view key, std::string_view value) {
+        const auto entry = std::ranges::find(tuning_keys, key, &TuningKey::name);
+        if (entry == tuning_keys.end()) {return "there is no GPU setting called \"" + std::string(key) + "\"";}
+
+        abi::Tuning changed = tuning;
+        if (entry->number != nullptr) {
+            std::int32_t number = 0;
+            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), number);
+            if (ec != std::errc{} || end != value.data() + value.size()) {return "\"" + std::string(value) + "\" is not a whole number";}
+            changed.*entry->number = number;
+        } else {
+            if (value != "true" && value != "false") {return "\"" + std::string(value) + "\" is neither true nor false";}
+            changed.*entry->flag = value == "true";
+        }
+        if (const char* error = abi::tuning_error(changed)) {return error;}
+        tuning = changed;
+        return {};
+    }
+}
+
+abi::Tuning installer::tuning() {
+    static std::unordered_set<std::string> warned; // e.g. "ausaxs gpu status" reads the tuning both to list it and to load the backend
+    abi::Tuning result;
+    for (const auto& [key, value] : settings()) {
+        if (key == source_key || key == device_key) {continue;}
+        if (auto error = set_tuning(result, key, value); !error.empty()) {
+            auto message = "ignoring \"" + key + " " + value + "\" in " + settings_path().path() + ": " + error;
+            if (warned.insert(message).second) {console::print_warning(message);}
+        }
+    }
     return result;
+}
+
+std::vector<std::string> installer::tuning_lines(const abi::Tuning& tuning) {
+    constexpr abi::Tuning defaults;
+    std::vector<std::string> lines;
+    for (const auto& entry : tuning_keys) {
+        if (entry.number != nullptr) {
+            if (tuning.*entry.number == defaults.*entry.number) {continue;}
+            lines.push_back(std::string(entry.name) + " " + std::to_string(tuning.*entry.number));
+        } else {
+            if (tuning.*entry.flag == defaults.*entry.flag) {continue;}
+            lines.push_back(std::string(entry.name) + " " + (tuning.*entry.flag ? "true" : "false"));
+        }
+    }
+    return lines;
 }
 
 void installer::install(const std::string& source, const GPULoader::DeviceChooser& choose) {
@@ -495,7 +561,7 @@ bool installer::select_device(const GPULoader::DeviceChooser& choose) {
         return false;
     }
     if (probe.chosen) { // otherwise the earlier choice stands
-        // the backend settings were chosen for the old device, so they only survive if it is chosen again
+        // the tuning constants were chosen for the old device, so they only survive if it is chosen again
         if (probe.selected != installed_device()) {write_settings(folder(), source, probe.selected);} // empty if none was chosen
         set_enabled(probe.available);
     }
