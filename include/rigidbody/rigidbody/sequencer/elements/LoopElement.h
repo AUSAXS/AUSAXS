@@ -51,6 +51,8 @@ namespace ausaxs::rigidbody::sequencer {
             std::vector<std::unique_ptr<GenericElement>>& _get_elements();
             int _get_loop_iterations() const;
 
+            int _count_optimization_steps(int multiplier, int depth) const override;
+
             observer_ptr<LoopElement> _get_owner() const;
 
             /**
@@ -84,6 +86,11 @@ namespace ausaxs::rigidbody::sequencer {
         protected: 
             int iterations = 1;
             std::vector<std::unique_ptr<GenericElement>> elements;
+
+            /**
+             * @brief The number of optimization steps performed by the elements of this loop when its body is run @a multiplier times.
+             */
+            int _count_body_steps(int multiplier, int depth) const;
 
         private:
             observer_ptr<LoopElement> owner;

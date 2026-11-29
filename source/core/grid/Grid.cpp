@@ -18,6 +18,7 @@
 #include <utility/Console.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <functional>
 #include <limits>
@@ -42,9 +43,8 @@ Grid::Grid(const std::vector<Body>& bodies) {
         std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()
     };
     for (const Body& body : bodies) {
-        auto[amin, amax] = bounding_box(body.get_atoms());
-
         if (body.size_atom() != 0) {
+            auto[amin, amax] = bounding_box(body);
             for (int i = 0; i < 3; i++) {
                 min[i] = std::min(amin[i], min[i]);
                 max[i] = std::max(amax[i], max[i]);
@@ -57,37 +57,6 @@ Grid::Grid(const std::vector<Body>& bodies) {
             for (int i = 0; i < 3; i++) {
                 min[i] = std::min(wmin[i], min[i]);
                 max[i] = std::max(wmax[i], max[i]);
-            }
-        }
-
-        // Account for symmetry bodies by transforming bounding box corners
-        if (body.size_symmetry() == 0 || body.size_atom() == 0) {continue;}
-        auto cm = body.get_cm();
-        for (int j = 0; j < body.size_symmetry(); ++j) {
-            const auto *sym = body.symmetry().get(j);
-
-            for (int rep = 1; rep <= sym->repetitions(); ++rep) {
-                auto transform = body.symmetry().get_transform(j, cm, rep);
-
-                // Transform the 8 corners of the bounding box
-                std::vector<Vector3<double>> corners = {
-                    {amin.x(), amin.y(), amin.z()},
-                    {amax.x(), amin.y(), amin.z()},
-                    {amin.x(), amax.y(), amin.z()},
-                    {amax.x(), amax.y(), amin.z()},
-                    {amin.x(), amin.y(), amax.z()},
-                    {amax.x(), amin.y(), amax.z()},
-                    {amin.x(), amax.y(), amax.z()},
-                    {amax.x(), amax.y(), amax.z()}
-                };
-                
-                for (const auto& corner : corners) {
-                    auto transformed = transform(corner);
-                    for (int i = 0; i < 3; i++) {
-                        min[i] = std::min(transformed[i], min[i]);
-                        max[i] = std::max(transformed[i], max[i]);
-                    }
-                }
             }
         }
     }
@@ -261,6 +230,40 @@ std::pair<Vector3<double>, Vector3<double>> Grid::bounding_box(const std::vector
 
 std::pair<Vector3<double>, Vector3<double>> Grid::bounding_box(const std::vector<Water>& atoms) {
     return bounding_box_impl<Water>(atoms);
+}
+
+std::pair<Vector3<double>, Vector3<double>> Grid::bounding_box(const data::Body& body) {
+    auto [amin, amax] = bounding_box(body.get_atoms());
+    if (body.size_symmetry() == 0 || body.size_atom() == 0) {return {amin, amax};}
+
+    // transform the 8 corners of the body's own box into each symmetry copy
+    std::array<Vector3<double>, 8> corners = {{
+        {amin.x(), amin.y(), amin.z()},
+        {amax.x(), amin.y(), amin.z()},
+        {amin.x(), amax.y(), amin.z()},
+        {amax.x(), amax.y(), amin.z()},
+        {amin.x(), amin.y(), amax.z()},
+        {amax.x(), amin.y(), amax.z()},
+        {amin.x(), amax.y(), amax.z()},
+        {amax.x(), amax.y(), amax.z()}
+    }};
+
+    auto min = amin, max = amax;
+    auto cm = body.get_cm();
+    for (int j = 0; j < body.size_symmetry(); ++j) {
+        const auto* sym = body.symmetry().get(j);
+        for (int rep = 1; rep <= sym->repetitions(); ++rep) {
+            auto transform = body.symmetry().get_transform(j, cm, rep);
+            for (const auto& corner : corners) {
+                auto transformed = transform(corner);
+                for (int i = 0; i < 3; i++) {
+                    min[i] = std::min(transformed[i], min[i]);
+                    max[i] = std::max(transformed[i], max[i]);
+                }
+            }
+        }
+    }
+    return {min, max};
 }
 
 void Grid::add_volume(int value) {

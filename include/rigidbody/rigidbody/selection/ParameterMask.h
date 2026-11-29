@@ -14,7 +14,7 @@ namespace ausaxs::rigidbody::selection {
      * Call apply() after generating parameters and before applying them to the body to assert at least one parameter field is active after masking. 
      */
     struct ParameterMask {
-        bool real_translation  = true; // Allow body translation and rotation.
+        bool real_translation  = true; // Allow body translation.
         bool real_rotation     = true; // Allow body rotation.
         bool sym_translation   = true; // Allow symmetry offset translation (initial_relation.translation).
         bool sym_axis          = true; // Allow symmetry rotation axis direction (repeat_relation.axis).
