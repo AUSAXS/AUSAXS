@@ -209,3 +209,22 @@ TEST_CASE_METHOD(SequenceParserBodyNamesFixture, "BodyNameRegistry: replica tags
     }
     CHECK(0 < replicas);
 }
+
+// regression: from_index asserted index < 1e6, which capped a script at 100 bodies although the encoding itself has no such limit
+TEST_CASE("BodyNameRegistry: more than 100 bodies resolve") {
+    seqdetail::BodyNameRegistry registry;
+    for (int body = 0; body < 160; ++body) {registry.add_body(body);}
+    registry.add_replica(120, 0, 1);
+
+    CHECK(registry.resolve_body("b1") == 0);
+    CHECK(registry.resolve_body("b101") == 100);
+    CHECK(registry.resolve_body("b160") == 159);
+    auto replica = registry.resolve("b121s1r1");
+    CHECK(replica.body == 120);
+    CHECK(replica.symmetry == 0);
+    CHECK(replica.replica == 1);
+
+    // the base body sorts before its replicas, and those before the next body
+    CHECK(seqdetail::to_index(150) < seqdetail::to_index(150, 98, 99));
+    CHECK(seqdetail::to_index(150, 98, 99) < seqdetail::to_index(151));
+}
