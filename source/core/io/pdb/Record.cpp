@@ -6,6 +6,8 @@
 #include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
+#include <charconv>
+
 using namespace ausaxs;
 using namespace ausaxs::io::pdb;
 
@@ -18,6 +20,29 @@ std::optional<RecordType> Record::find_type(const std::string& s) {
 RecordType Record::get_type(const std::string& s) {
     if (auto type = find_type(s)) {return *type;}
     throw except::parse_error("Record::get_type: Could not determine type \"" + s + "\"");
+}
+
+std::optional<int> Record::parse_integer(std::string_view field, int width) {
+    int value = 0;
+    if (auto [end, ec] = std::from_chars(field.data(), field.data()+field.size(), value); ec == std::errc() && end == field.data()+field.size()) {return value;}
+    if (static_cast<int>(field.size()) != width) {return std::nullopt;}
+
+    // hybrid-36: base 36 with upper-case digits continues after the largest decimal, then base 36 with lower-case digits
+    bool upper = 'A' <= field[0] && field[0] <= 'Z';
+    if (!upper && !('a' <= field[0] && field[0] <= 'z')) {return std::nullopt;}
+    char first_letter = upper ? 'A' : 'a';
+    long long v = 0, block = 1;
+    for (char c : field) {
+        int digit;
+        if ('0' <= c && c <= '9')                                  {digit = c - '0';}
+        else if (first_letter <= c && c <= first_letter + 25)      {digit = c - first_letter + 10;}
+        else                                                       {return std::nullopt;}
+        v = 36*v + digit;
+    }
+    for (int i = 1; i < width; ++i) {block *= 36;}
+    long long decimal_max = 1;
+    for (int i = 0; i < width; ++i) {decimal_max *= 10;}
+    return static_cast<int>(v + (upper ? -10 : 16)*block + decimal_max);
 }
 
 // Maps PDB types to a Record. Effectively determines how they are treated by the code.
