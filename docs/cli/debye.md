@@ -41,7 +41,7 @@ In addition to the general arguments of the [base group of `ausaxs fit`](fit.md#
 |--------------------|-------------|
 |`config`            | As for [`ausaxs fit`](fit.md#config-group). Without a measurement, a settings file is looked for in the folder of the structure file instead. |
 |`molecule`          | As for [`ausaxs fit`](fit.md#molecule-group). |
-|`hydrogens`         | As for [`ausaxs fit`](fit.md#hydrogens-group), plus `--implicit`, which adds the implicit hydrogens of residues with standard naming. Unlike the other tools, implicit hydrogens are off by default here, since crystals and metals have none. |
+|`hydrogens`         | As for [`ausaxs fit`](fit.md#hydrogens-group), plus `--implicit`, which adds the implicit hydrogens of residues with standard naming. Disabled by default. |
 |`data`              | Only the `--unit` and `--skip` arguments of the [`data` group of `ausaxs fit`](fit.md#data-group). The $q$-range is set with `--qmin` and `--qmax` in the base group instead. |
 |`solv`              | Only the `--d2o` and `--exchange` arguments of the [`solv` group of `ausaxs sans`](sans.md#solv-group), which set the isotope composition of the exchangeable implicit hydrogens. Only used with `--neutron` and `hydrogens --implicit`. |
 
