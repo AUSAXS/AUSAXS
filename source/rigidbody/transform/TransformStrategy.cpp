@@ -84,16 +84,15 @@ void TransformStrategy::add_symmetries(
 ) {
     // sanity checks: each delta is a clone of the symmetry it is added to, so the two must have the same dynamic type
     assert(current.size() == delta.size() && "TransformStrategy::add_symmetries: Symmetry parameter size mismatch.");
-    [[maybe_unused]] auto same_types = [&]() -> bool {
-        for (int i = 0; i < static_cast<int>(current.size()); ++i) {
+    assert([&]() -> bool {
+        for (int i = 0; i < static_cast<int>(current.size()); ++i) { // NOLINT(bugprone-inc-dec-in-conditions): the loop is inside the lambda, not the assert condition
             if (current[i] == nullptr || delta[i] == nullptr) {return false;}
             const symmetry::ISymmetry& c = *current[i];
             const symmetry::ISymmetry& d = *delta[i];
             if (typeid(c) != typeid(d)) {return false;}
         }
         return true;
-    };
-    assert(same_types() && "TransformStrategy::add_symmetries: Symmetry parameters must be non-null and of the same type.");
+    }() && "TransformStrategy::add_symmetries: Symmetry parameters must be non-null and of the same type.");
 
     for (int i = 0; i < static_cast<int>(current.size()); ++i) {current[i]->add(delta[i].get());}
 }
