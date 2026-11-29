@@ -86,14 +86,13 @@ void TransformStrategy::add_symmetries(
     assert(current.size() == delta.size() && "TransformStrategy::add_symmetries: Symmetry parameter size mismatch.");
     assert([&]() -> bool {
         for (int i = 0; i < static_cast<int>(current.size()); ++i) {
-            assert(current[i] != nullptr && "TransformStrategy::add_symmetries: Current symmetry parameter cannot be null.");
-            assert(delta[i] != nullptr && "TransformStrategy::add_symmetries: Delta symmetry parameter cannot be null.");
+            if (current[i] == nullptr || delta[i] == nullptr) {return false;}
             const symmetry::ISymmetry& c = *current[i];
             const symmetry::ISymmetry& d = *delta[i];
-            assert(typeid(c) == typeid(d) && "TransformStrategy::add_symmetries: Symmetry type mismatch.");
+            if (typeid(c) != typeid(d)) {return false;}
         }
         return true;
-    }());
+    }() && "TransformStrategy::add_symmetries: Symmetry parameters must be non-null and of the same type.");
 
     for (int i = 0; i < static_cast<int>(current.size()); ++i) {current[i]->add(delta[i].get());}
 }
