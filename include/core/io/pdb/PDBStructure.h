@@ -64,24 +64,28 @@ namespace ausaxs::io::pdb {
 
             /** 
              * @brief Add an Atom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param a The Atom record to be added.
              */
             void add(const PDBAtom& a);
 
             /** 
              * @brief Add an Atom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param a The Atom record to be added.
              */
             void add(PDBAtom&& a);
 
             /** 
              * @brief Add a Hetatom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param w The Hetatom record to be added. 
              */
             void add(const PDBWater& w);
 
             /** 
              * @brief Add a Hetatom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param w The Hetatom record to be added. 
              */
             void add(PDBWater&& w);
@@ -105,11 +109,6 @@ namespace ausaxs::io::pdb {
              *        state for printing. 
              */
             void refresh();
-
-            /**
-             * @brief Keep a single conformer of every residue with alternate locations: the one holding its most occupied atom, the first on ties.
-             */
-            void keep_one_conformer();
 
             bool operator==(const PDBStructure& rhs) const;
 

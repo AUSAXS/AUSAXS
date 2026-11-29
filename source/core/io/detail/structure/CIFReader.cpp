@@ -262,6 +262,8 @@ namespace {
 
         int hydrogens_found = 0;
         int deuterium_found = 0;
+        int added = 0; // the structure keeps only one conformer of each residue, so it may store fewer atoms than this
+        const std::size_t stored_before = collection.atoms.size() + collection.waters.size();
         for (auto& data : atom.data) {
             auto& group_PDB = default_to_ATOM.empty() ? data[i_group_PDB] : default_to_ATOM;
             if (io::pdb::Record::get_type(group_PDB) != io::pdb::RecordType::ATOM) {
@@ -315,9 +317,12 @@ namespace {
             // check if this is a water molecule
             if (a.is_water()) {collection.add(io::pdb::PDBWater(std::move(a)));} 
             else {collection.add(std::move(a));}
+            ++added;
         }
 
-        collection.keep_one_conformer();
+        if (int discarded = added - static_cast<int>(collection.atoms.size() + collection.waters.size() - stored_before); discarded != 0) {
+            console::print_text("Discarded " + std::to_string(discarded) + " atoms of alternate conformations.");
+        }
 
         if (!settings::general::keep_hydrogens) {
             if (hydrogens_found != 0) {console::print_text("Discarded " + std::to_string(hydrogens_found) + " explicit hydrogen atoms.");}

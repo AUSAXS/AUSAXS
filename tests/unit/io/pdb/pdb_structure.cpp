@@ -359,7 +359,7 @@ TEST_CASE("PDBStructure: implicit hydrogens follow pH 7") {
     }
 }
 
-TEST_CASE("PDBStructure::keep_one_conformer") {
+TEST_CASE("PDBStructure::add: one conformer per residue") {
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;
 

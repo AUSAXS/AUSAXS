@@ -14,10 +14,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <iterator>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 
 using namespace ausaxs;
@@ -134,20 +132,45 @@ void PDBStructure::update(std::vector<PDBAtom>& patoms, std::vector<PDBWater>& h
     waters = hatoms;
 }
 
+namespace {
+    /**
+     * @brief Append an atom, keeping a single conformer of its residue: the more occupied one, the one already present on ties.
+     *
+     * The conformers of a residue are listed together, so only the atoms of its residue at the end of the vector need to be searched. These hold at most
+     * one altLoc, since every addition enforces it. The occupancy of a conformer is the same for all its atoms, so the first atom of a new conformer
+     * decides between the two.
+     */
+    template<typename T>
+    void add_one_conformer(std::vector<T>& atoms, T&& a) {
+        if (!a.altLoc.empty()) {
+            auto residue = std::find_if_not(atoms.rbegin(), atoms.rend(), [&a] (const T& b) {
+                return b.chainID == a.chainID && b.resSeq == a.resSeq && b.iCode == a.iCode;
+            }).base();
+            auto kept = std::find_if(residue, atoms.end(), [&a] (const T& b) {return !b.altLoc.empty() && b.altLoc != a.altLoc;});
+            if (kept != atoms.end()) {
+                if (a.occupancy <= kept->occupancy) {return;}
+                std::string discarded = kept->altLoc;
+                atoms.erase(std::remove_if(kept, atoms.end(), [&discarded] (const T& b) {return b.altLoc == discarded;}), atoms.end());
+            }
+        }
+        atoms.push_back(std::move(a));
+    }
+}
+
 void PDBStructure::add(const PDBAtom& a) {
-    atoms.push_back(a);
+    add_one_conformer(atoms, PDBAtom(a));
 }
 
 void PDBStructure::add(PDBAtom&& a) {
-    atoms.push_back(std::move(a));
+    add_one_conformer(atoms, std::move(a));
 }
 
 void PDBStructure::add(const PDBWater& w) {
-    waters.push_back(w);
+    add_one_conformer(waters, PDBWater(w));
 }
 
 void PDBStructure::add(PDBWater&& w) {
-    waters.push_back(std::move(w));
+    add_one_conformer(waters, std::move(w));
 }
 
 void PDBStructure::add(const Terminate& ter) {
@@ -204,41 +227,6 @@ void PDBStructure::refresh() {
         a.resSeq = resSeq++ % 10000;
         a.chainID = chain_identifier(chain + resSeq/10000);
     }
-}
-
-namespace {
-    // keep the conformer of each residue holding its most occupied atom, the first one on ties; returns the number of atoms removed
-    // the conformers of a residue are listed together, so a single pass over the consecutive runs of each residue suffices
-    template<typename T>
-    int discard_alternates(std::vector<T>& atoms) {
-        auto out = atoms.begin();
-        for (auto first = atoms.begin(); first != atoms.end();) {
-            auto last = std::find_if_not(first, atoms.end(), [&first] (const T& a) {
-                return a.chainID == first->chainID && a.resSeq == first->resSeq && a.iCode == first->iCode;
-            });
-
-            double best_occupancy = -1;
-            std::string best_alt_loc;
-            for (auto it = first; it != last; ++it) {
-                if (!it->altLoc.empty() && best_occupancy < it->occupancy) {best_occupancy = it->occupancy; best_alt_loc = it->altLoc;}
-            }
-
-            for (auto it = first; it != last; ++it) {
-                if (!it->altLoc.empty() && it->altLoc != best_alt_loc) {continue;}
-                if (out != it) {*out = std::move(*it);}
-                ++out;
-            }
-            first = last;
-        }
-        auto removed = static_cast<int>(std::distance(out, atoms.end()));
-        atoms.erase(out, atoms.end());
-        return removed;
-    }
-}
-
-void PDBStructure::keep_one_conformer() {
-    int removed = discard_alternates(atoms) + discard_alternates(waters);
-    if (removed != 0) {console::print_text("Discarded " + std::to_string(removed) + " atoms of alternate conformations.");}
 }
 
 namespace {
