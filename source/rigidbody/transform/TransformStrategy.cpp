@@ -15,7 +15,7 @@
 
 #include <algorithm>
 #include <cassert>
-#include <typeinfo>
+#include <typeinfo>  // IWYU pragma: keep
 #include <vector>
 
 using namespace ausaxs;
@@ -84,7 +84,7 @@ void TransformStrategy::add_symmetries(
 ) {
     // sanity checks: each delta is a clone of the symmetry it is added to, so the two must have the same dynamic type
     assert(current.size() == delta.size() && "TransformStrategy::add_symmetries: Symmetry parameter size mismatch.");
-    assert([&]() -> bool {
+    [[maybe_unused]] auto same_types = [&]() -> bool {
         for (int i = 0; i < static_cast<int>(current.size()); ++i) {
             if (current[i] == nullptr || delta[i] == nullptr) {return false;}
             const symmetry::ISymmetry& c = *current[i];
@@ -92,7 +92,8 @@ void TransformStrategy::add_symmetries(
             if (typeid(c) != typeid(d)) {return false;}
         }
         return true;
-    }() && "TransformStrategy::add_symmetries: Symmetry parameters must be non-null and of the same type.");
+    };
+    assert(same_types() && "TransformStrategy::add_symmetries: Symmetry parameters must be non-null and of the same type.");
 
     for (int i = 0; i < static_cast<int>(current.size()); ++i) {current[i]->add(delta[i].get());}
 }
