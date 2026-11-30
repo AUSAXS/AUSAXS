@@ -17,7 +17,8 @@ using namespace ausaxs::rigidbody::constraints;
 using namespace ausaxs::data;
 
 std::vector<std::unique_ptr<IDistanceConstraint>> BackboneConstraints::generate() const {
-    console::print_info("\tGenerating backbone constraints for rigid body optimization.");
+    console::print_info("Generating backbone constraints for rigid body optimization.");
+    console::increment_indent guard;
     std::vector<std::unique_ptr<IDistanceConstraint>> constraints;
 
     // check every pair of bodies and keep the ones that bond.
@@ -38,7 +39,7 @@ std::vector<std::unique_ptr<IDistanceConstraint>> BackboneConstraints::generate(
         console::print_warning("BackboneConstraints::generate: No backbone C-alpha bonds could be identified between any pair of bodies.");
         return constraints;
     }
-    console::print_text("\tGenerated " + std::to_string(constraints.size()) + " backbone constraints.");
+    console::print_text("Generated " + std::to_string(constraints.size()) + " backbone constraints.");
 
     // A split backbone is a single chain, so a body bonds only to its sequence neighbours: at most two, and never in a loop. The bonds
     // therefore form a forest, for which the number of connected groups is exactly (bodies - bonds) — every bond short of the N-1 a single
@@ -57,14 +58,14 @@ std::vector<std::unique_ptr<IDistanceConstraint>> BackboneConstraints::generate(
         if (links[ibody] <= 2) {continue;}
         overbonded = true;
         console::print_warning(
-            "\tWarning: Body " + std::to_string(ibody) + " is bonded to " + std::to_string(links[ibody]) + " other bodies, but a backbone "
+            "Warning: Body " + std::to_string(ibody) + " is bonded to " + std::to_string(links[ibody]) + " other bodies, but a backbone "
             "chain allows at most two. Check for duplicate or overlapping residue numbering."
         );
     }
 
     if (int ngroups = nbodies - static_cast<int>(constraints.size()); !overbonded && 1 < ngroups) {
         console::print_warning(
-            "\tWarning: The bodies form " + std::to_string(ngroups) + " disconnected groups rather than a single connected structure. Each "
+            "Warning: The bodies form " + std::to_string(ngroups) + " disconnected groups rather than a single connected structure. Each "
             "group will move independently of the others. The bonds that were formed are listed in the log."
         );
     }

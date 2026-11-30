@@ -2,6 +2,7 @@
 /winbuild
 /output
 /data
+/site
 temp
 
 # CodeQL artifacts

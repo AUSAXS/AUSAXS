@@ -24,8 +24,8 @@ void EveryNStepElement::run() {
     }
 }
 
-int EveryNStepElement::_get_step_size() const {
-    return n;
+int EveryNStepElement::_count_optimization_steps(int multiplier, int depth) const {
+    return _count_body_steps(multiplier*iterations/n, depth);
 }
 
 std::vector<std::string> EveryNStepElement::_valid_arguments() {

@@ -296,6 +296,13 @@ namespace ausaxs::grid {
 			[[nodiscard]] static std::pair<Vector3<double>, Vector3<double>> 
 				bounding_box(const std::vector<data::Water>& atoms);
 
+			/**
+			 * @brief Create a box containing the atoms of a body and of all its symmetry copies, but not its waters.
+			 *        A copy is bounded by the body's own box with its corners transformed.
+			 */
+			[[nodiscard]] static std::pair<Vector3<double>, Vector3<double>>
+				bounding_box(const data::Body& body);
+
 			detail::GridObj grid; // The actual grid.
 			std::vector<GridMember<data::AtomFF>> a_members; // The member atoms and where they are located.
 			std::vector<GridMember<data::Water>>  w_members; // The member water molecules and where they are located. 

@@ -11,13 +11,33 @@
 #include <cstdlib>
 #include <thread>
 
+#ifdef __linux__
+    #include <sched.h>
+#endif
+
 using namespace ausaxs;
+
+namespace {
+    // The CPUs this process may run on. Under Slurm, taskset or a container cpuset this is fewer than the
+    // node's online CPUs, which is all that std::thread::hardware_concurrency() reports on Linux.
+    int available_cpus() {
+        #ifdef __linux__
+            cpu_set_t set;
+            CPU_ZERO(&set);
+            if (sched_getaffinity(0, sizeof(set), &set) == 0) {
+                if (int n = CPU_COUNT(&set); 0 < n) {return n;}
+            }
+            // fails only with EINVAL on machines with more than CPU_SETSIZE (1024) CPUs; fall through
+        #endif
+        return static_cast<int>(std::thread::hardware_concurrency());
+    }
+}
 
 settings::Setting<bool> settings::general::verbose{true};
 settings::Setting<bool> settings::general::warnings{true};
 settings::Setting<bool> settings::general::offline{false};
-settings::Setting<int> settings::general::threads{std::max(1, static_cast<int>(std::thread::hardware_concurrency())-1)};
-settings::Setting<std::string> settings::general::output{"output/"};
+settings::Setting<int> settings::general::threads{std::max(1, available_cpus()-1)};
+settings::Setting<ausaxs::io::Folder> settings::general::output{ausaxs::io::Folder("output")};
 settings::Setting<bool> settings::general::keep_hydrogens{
     false,
     [] (bool&) {
@@ -55,7 +75,7 @@ settings::Setting<std::string> settings::general::cache{[] () {
             return std::string(env_p) + "/.cache/ausaxs/";
         }
     #endif
-    return output + "/temp/";
+    return output.value + "temp/";
 }()};
 
 std::string settings::general::helper::residue_folder() {
@@ -78,6 +98,15 @@ int ausaxs::settings::general::detail::get_job_size(int n) {
     int threads = std::max<int>(1, settings::general::threads);
     return std::clamp(n/(jobs_per_thread*threads), min_job_size, max_job_size);
 }
+
+// declared before the section below registers the setting, so that the registration sees them
+template<> std::string settings::io::detail::SettingRef<ausaxs::io::Folder>::get() const {return settingref.path();}
+template<> void settings::io::detail::SettingRef<ausaxs::io::Folder>::set(const std::vector<std::string>& val) {
+    if (val.size() != 1) {throw except::parse_error("settings: Option \"" + names.front() + "\" received too many settings.");}
+    settingref = val[0];
+}
+template<> std::string settings::io::detail::SettingRef<ausaxs::io::Folder>::type() const {return "string";}
+template<> bool settings::io::detail::SettingRef<ausaxs::io::Folder>::requires_quoting() const {return true;}
 
 namespace {
     using namespace ausaxs::settings;

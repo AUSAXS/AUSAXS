@@ -47,12 +47,13 @@ namespace {
         std::size_t width = 0;
         for (const auto& [name, _] : listed_tools) {width = std::max(width, name.size());}
 
-        std::string text = "\nUsage: ausaxs <tool> [options]\n\nAvailable tools:";
+        console::print_text("\nUsage: ausaxs <tool> [options]");
+        console::print_text("\nAvailable tools:");
         for (const auto& [name, description] : listed_tools) {
-            text += "\n  " + name + std::string(width - name.size() + 2, ' ') + "- " + description;
+            console::print_text("  " + name + std::string(width - name.size() + 2, ' ') + "- " + description);
         }
-        text += "\n\nFor tool-specific help:\n  ausaxs <tool> --help";
-        console::print_text(text);
+        console::print_text("\nFor tool-specific help:");
+        console::print_text("  ausaxs <tool> --help");
     }
 }
 

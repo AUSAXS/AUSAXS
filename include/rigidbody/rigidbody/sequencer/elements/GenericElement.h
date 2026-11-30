@@ -10,5 +10,11 @@ namespace ausaxs::rigidbody::sequencer {
             virtual ~GenericElement() = default;
 
             virtual void run() = 0;
+
+            /**
+             * @brief The number of optimization steps this element performs when the loop holding it runs its body @a multiplier times.
+             *        Only loop-like elements perform any. @a depth is the nesting depth, which guards against runaway recursion.
+             */
+            virtual int _count_optimization_steps(int /*multiplier*/, int /*depth*/) const {return 0;}
     };
 }

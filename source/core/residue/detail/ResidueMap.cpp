@@ -15,7 +15,7 @@
 using namespace ausaxs;
 using namespace ausaxs::residue::detail;
 
-AtomKey::AtomKey(const std::string& name, constants::atom_t atom) : name(utility::to_lowercase(name)), atom(atom) {}
+AtomKey::AtomKey(const std::string& name, constants::atom_t atom) : name(utility::to_lowercase(utility::remove_all(name, " \t"))), atom(atom) {}
 bool AtomKey::operator==(const AtomKey& other) const {
     return name == other.name;
 }

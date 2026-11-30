@@ -9,8 +9,6 @@
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
 #include <rigidbody/sequencer/elements/CopyLoopElement.h>
-#include <rigidbody/sequencer/elements/EveryNStepElement.h>
-#include <rigidbody/sequencer/elements/OptimizeStepElement.h>
 #include <rigidbody/sequencer/elements/ParameterElement.h>
 #include <utility/StringUtils.h>
 
@@ -118,41 +116,21 @@ int LoopElement::_get_total_iterations() {
     return total_loop_count;
 }
 
-namespace {
-    // Number of optimization steps performed by a single full run of the given loop, where multiplier is the
-    // number of times the loop body itself is run. Nested loops multiply the counter by their own iteration
-    // count as they are entered, so a step deep in the tree is counted once for every time it is reached.
-    int count_optimization_steps(observer_ptr<LoopElement> loop, int multiplier, int depth = 0) {
-        if (100 < ++depth) {throw ausaxs::except::runtime_error("LoopElement::count_optimization_steps: element tree too deep");}
+// Nested loops multiply the counter by their own iteration count as they are entered, so a step deep in the tree is
+// counted once for every time it is reached.
+int LoopElement::_count_body_steps(int multiplier, int depth) const {
+    if (100 < ++depth) {throw ausaxs::except::runtime_error("LoopElement::_count_body_steps: element tree too deep");}
+    int steps = 0;
+    for (const auto& e : elements) {steps += e->_count_optimization_steps(multiplier, depth);}
+    return steps;
+}
 
-        int steps = 0;
-        for (auto& e : loop->_get_elements()) {
-            // a copy loop runs its target in-place, so it contributes exactly what the target would here
-            if (auto* copy = dynamic_cast<CopyLoopElement*>(e.get())) {
-                auto* target = copy->_get_target();
-                steps += count_optimization_steps(target, multiplier*target->_get_loop_iterations(), depth);
-                continue;
-            }
-
-            auto* nested = dynamic_cast<LoopElement*>(e.get());
-            if (nested == nullptr) {continue;} // only loop-like elements can contain optimization steps
-
-            // an optimize element performs one step itself, and may still hold nested blocks below it
-            if (dynamic_cast<OptimizeStepElement*>(nested) != nullptr) {steps += multiplier;}
-
-            int inner_multiplier = multiplier*nested->_get_loop_iterations();
-
-            // an every-n block only runs its contents on every nth iteration of the surrounding loop
-            if (auto* every = dynamic_cast<EveryNStepElement*>(nested)) {inner_multiplier /= every->_get_step_size();}
-
-            steps += count_optimization_steps(nested, inner_multiplier, depth);
-        }
-        return steps;
-    }
+int LoopElement::_count_optimization_steps(int multiplier, int depth) const {
+    return _count_body_steps(multiplier*iterations, depth);
 }
 
 void LoopElement::_recount_total_iterations(observer_ptr<LoopElement> root) {
-    total_loop_count = count_optimization_steps(root, root->iterations);
+    total_loop_count = root->_count_optimization_steps(1, 0);
 }
 
 std::vector<std::string> LoopElement::_valid_arguments() {
