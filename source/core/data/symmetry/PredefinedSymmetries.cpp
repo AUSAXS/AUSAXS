@@ -15,7 +15,9 @@
 #include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
+#include <cassert>
 #include <numbers>
+#include <utility>
 
 std::unique_ptr<ausaxs::symmetry::ISymmetry> ausaxs::symmetry::get(type t) {
     switch (t) {
@@ -151,7 +153,8 @@ std::unique_ptr<ausaxs::symmetry::ISymmetry> ausaxs::symmetry::get(type t) {
         case type::dp15: return std::make_unique<PlanarDihedralSymmetry<15>>();
         case type::dp16: return std::make_unique<PlanarDihedralSymmetry<16>>();
         default:
-            throw except::runtime_error("Unknown symmetry type \"" + std::to_string(static_cast<int>(t)) + "\".");
+            assert(false && "Unknown symmetry type.");
+            std::unreachable();
     }
 }
 

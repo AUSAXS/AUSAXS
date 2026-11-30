@@ -6,8 +6,10 @@
 #include <api/ObjectStorage.h>
 #include <form_factor/FormFactorInfo.h>
 #include <form_factor/lookup/ExvTableManager.h>
+#include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <string>
 
 using namespace ausaxs;
 using namespace ausaxs::form_factor;
@@ -45,6 +47,9 @@ void ff_get_five_gaussian_coefficients(
     int* status
 ) {execute_with_catch([&]() {
     form_factor::form_factor_t type = from_string(element);
+    if (!form_factor::detail::is_tabulated(type)) {
+        throw except::invalid_argument("ff_get_five_gaussian_coefficients: No form factor is tabulated for \"" + std::string(element) + "\".");
+    }
     const auto& coefficients = form_factor::get_info(type).xray_coefficients;
     std::ranges::copy(coefficients.a, a);
     std::ranges::copy(coefficients.b, b);
@@ -57,5 +62,9 @@ void ff_get_current_exv_volume(
     int* status
 ) {execute_with_catch([&]() {
     form_factor::form_factor_t type = from_string(element);
-    *volume = ExvTableManager::get_current_exv_table()->get(type);
+    auto table = ExvTableManager::get_current_exv_table();
+    if (!table->contains(type)) {
+        throw except::invalid_argument("ff_get_current_exv_volume: The current excluded volume table has no volume for \"" + std::string(element) + "\".");
+    }
+    *volume = table->get(type);
 }, status);}

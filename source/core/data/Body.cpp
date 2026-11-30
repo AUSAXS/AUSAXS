@@ -217,9 +217,9 @@ Body& Body::operator=(const Body& rhs) {
     metadata = rhs.metadata;
     if (auto* h = dynamic_cast<hydrate::ExplicitHydration*>(rhs.hydration.get()); h) {
         hydration = std::make_unique<hydrate::ExplicitHydration>(*h);
-    } else if (auto* h = dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()); h) {
-        throw ausaxs::except::runtime_error("Body::operator=: Implicit hydration is not implemented.");
     }
+    // nothing constructs an ImplicitHydration yet
+    assert(!dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()) && "Body::operator=: Implicit hydration is not implemented.");
     symmetries = rhs.symmetries->clone();
     signal->modified_internal();
     signal->modified_external();
@@ -242,9 +242,8 @@ bool Body::equals_content(const Body& rhs) const {
             return false;
         }
     } else if (auto* h = dynamic_cast<hydrate::ImplicitHydration*>(hydration.get()); h) {
-        if (auto* r = dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()); r) {
-            throw ausaxs::except::runtime_error("Body::equals_content: Implicit hydration is not implemented.");
-        }
+        // nothing constructs an ImplicitHydration yet
+        assert(!dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()) && "Body::equals_content: Implicit hydration is not implemented.");
         return false;
     }
     if (symmetries->get() != rhs.symmetries->get()) {return false;}

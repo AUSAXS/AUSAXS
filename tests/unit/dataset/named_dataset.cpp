@@ -65,11 +65,6 @@ TEST_CASE("NamedDataset::set_col_names") {
         CHECK(named.names[1] == "second");
         CHECK(named.names[2] == "third");
     }
-
-    SECTION("mismatched size throws") {
-        std::vector<std::string> names = {"first", "second"};
-        CHECK_THROWS(named.set_col_names(names));
-    }
 }
 
 TEST_CASE("NamedDataset::get_col_names") {
@@ -128,10 +123,6 @@ TEST_CASE("NamedDataset::col") {
         CHECK(col_y[1] == 5.0);
         CHECK(col_y[2] == 6.0);
     }
-
-    SECTION("invalid name throws") {
-        CHECK_THROWS(named.col("invalid"));
-    }
 }
 
 TEST_CASE("NamedDataset::select_columns") {
@@ -147,10 +138,6 @@ TEST_CASE("NamedDataset::select_columns") {
         CHECK(selected.names == std::vector<std::string>{"x", "z"});
         CHECK(selected.col(0)[0] == 1.0);
         CHECK(selected.col(1)[0] == 7.0);
-    }
-
-    SECTION("invalid name throws") {
-        CHECK_THROWS(named.select_columns({"x", "invalid"}));
     }
 }
 

@@ -17,6 +17,7 @@ namespace ausaxs::hist {
      * which the binned calculation approximates. Given the loss gradient v(q) = dL/dI(q) at the values @a q, this returns
      *      dL/dr_i = \sum_q v(q) dI(q)/dr_i
      * for every atom. The derivative is that of the exact sum, not of its binned approximation.
+     * @a q and @a v must have the same length.
      */
     std::vector<Vector3<double>> debye_raw_vjp(const data::Molecule& molecule, const std::vector<double>& q, const std::vector<double>& v);
 }

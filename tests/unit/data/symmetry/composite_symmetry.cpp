@@ -44,11 +44,7 @@ TEST_CASE("CompositeSymmetry: parameters are reached via for_each_leaf, not span
         cyclic(2*std::numbers::pi/3, 2, {7, 0, 0}) // outer c3
     );
 
-    // a composite has no single contiguous parameter span; calling span_*() directly is an error
-    CHECK_THROWS(sym.span_translation());
-    CHECK_THROWS(sym.span_rotation());
-
-    // for_each_leaf instead visits the two sub-symmetries
+    // a composite has no single contiguous parameter span; for_each_leaf instead visits the two sub-symmetries
     std::vector<ISymmetry*> leaves;
     for_each_leaf(sym, [&](ISymmetry& leaf) {leaves.push_back(&leaf);});
     REQUIRE(leaves.size() == 2);

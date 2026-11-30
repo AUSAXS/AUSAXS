@@ -13,6 +13,7 @@
 #include <utility/StringUtils.h>
 
 #include <algorithm>
+#include <cassert>
 #include <fstream>
 #include <set>
 
@@ -72,7 +73,8 @@ namespace {
                 } case RecordType::NOTYPE: {
                     break;
                 } default: {
-                    throw except::io_error("PDBReader::read: Malformed input file - unrecognized type \"" + type + "\".");
+                    // find_type only produces the record types handled above
+                    assert(false && "PDBReader::read: Malformed input file - unrecognized type.");
                 }
             };
         }

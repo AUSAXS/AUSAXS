@@ -4,9 +4,9 @@
 #include <table/DebyeTableManager.h>
 
 #include <table/ArrayDebyeTable.h>
-#include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <cassert>
 
 using namespace ausaxs;
 using namespace ausaxs::table;
@@ -18,9 +18,8 @@ DebyeTableManager& DebyeTableManager::operator=(DebyeTableManager&&) noexcept = 
 observer_ptr<const table::DebyeTable> DebyeTableManager::get_sinc_table() const {
     if (use_custom_table) {
         if (recalculate) {
-            if (q.defaulted && d.defaulted) {
-                throw except::runtime_error("DebyeTableManager::get_sinc_table(): both q-axis and d-axis are defaulted, but custom table requested.");
-            }
+            // the setters only request a custom table along with a custom axis
+            assert(!(q.defaulted && d.defaulted) && "DebyeTableManager::get_sinc_table(): both q-axis and d-axis are defaulted, but custom table requested.");
             
             if (q.defaulted) {
                 custom_sinc_table = std::make_unique<table::VectorDebyeTable>(d.axis, constants::axes::q_vals);

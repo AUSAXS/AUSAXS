@@ -51,11 +51,6 @@ TEST_CASE("SimpleDataset::SimpleDataset") {
     }
 
     SECTION("Dataset") {
-        SECTION("two columns") {
-            Dataset d{{1, 2, 3}, {4, 5, 6}};
-            CHECK_THROWS(SimpleDataset(d));
-        }
-
         SECTION("four columns") {
             Dataset d{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}};
             SimpleDataset dataset(d);

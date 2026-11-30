@@ -19,7 +19,9 @@
 #include <settings/FitSettings.h>
 #include <settings/HistogramSettings.h>
 #include <utility/Console.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::hist::factory;
@@ -76,7 +78,8 @@ namespace {
             case ExvMethod::Vacuum: // see ScatteringModelNoExv
                 return true;
             default:
-                throw except::unexpected("hist::factory::uses_form_factors: Unknown ExvMethod. Did you forget to add it to the switch statement?");
+                assert(false && "hist::factory::uses_form_factors: Unknown ExvMethod. Did you forget to add it to the switch statement?");
+                std::unreachable();
         }
     }
 
@@ -180,6 +183,7 @@ std::unique_ptr<hist::IHistogramManager> hist::factory::construct_histogram_mana
             return create_manager<PartialSymmetryManagerMTBase>(weighted_bins, ff, protein);
 
         default:
-            throw except::unknown_argument("hist::factory::construct_histogram_manager: Unkown HistogramManagerChoice. Did you forget to add it to the switch statement?");
+            assert(false && "hist::factory::construct_histogram_manager: Unkown HistogramManagerChoice. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }

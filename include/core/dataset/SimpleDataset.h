@@ -28,7 +28,7 @@ namespace ausaxs {
 
             /**
              * @brief Construct a new dataset from the first three columns of another dataset.
-             *        Throws if it has fewer than three columns.
+             *        The dataset must have at least three columns.
              */
             explicit SimpleDataset(const Dataset& d);
 

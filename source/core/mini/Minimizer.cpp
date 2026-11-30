@@ -8,6 +8,7 @@
 #include <utility/Console.h>
 #include <utility/Exceptions.h>
 
+#include <cassert>
 #include <functional>
 #include <numeric>
 
@@ -21,8 +22,8 @@ Minimizer::~Minimizer() = default;
 Minimizer::Minimizer(residual_function f) : objective(std::move(f)) {}
 
 Result Minimizer::minimize() {
-    if (!is_parameter_set()) {throw except::bad_order("Minimizer::minimize: No parameters were supplied.");}
-    if (!is_function_set()) {throw except::bad_order("Minimizer::minimize: No function was set.");}
+    assert(is_parameter_set() && "Minimizer::minimize: No parameters were supplied.");
+    assert(is_function_set() && "Minimizer::minimize: No function was set.");
 
     clear_evaluated_points();
     return minimize_override();
@@ -64,9 +65,7 @@ void Minimizer::record_evaluations(bool setting) {
 }
 
 void Minimizer::add_parameter(const Parameter& param) {
-    if (!param.has_bounds() && !param.has_guess()) {
-        throw except::invalid_argument("Minimizer::add_parameter: Parameter \"" + param.name + "\"must either have a limit or a guess value.");
-    }
+    assert((param.has_bounds() || param.has_guess()) && "Minimizer::add_parameter: Parameter must either have a limit or a guess value.");
     parameters.push_back(param);
 }
 
@@ -88,18 +87,18 @@ mini::Landscape Minimizer::get_evaluated_points() const {
 }
 
 mini::Landscape Minimizer::landscape(int bins) {
-    if (parameters.empty()) {throw except::bad_order("Minimizer::landscape: No parameters were supplied.");}
+    assert(!parameters.empty() && "Minimizer::landscape: No parameters were supplied.");
 
     mini::Landscape l;
     const auto& bx_opt = parameters[0].bounds;
-    if (!bx_opt.has_value()) {throw except::bad_order("Minimizer::landscape: Every scanned parameter must be bounded.");}
+    assert(bx_opt.has_value() && "Minimizer::landscape: Every scanned parameter must be bounded.");
     auto bx = *bx_opt;
     for (int i = 0; i < bins; i++) {
         double vx = bx.min + i*bx.span()/(bins-1);
         double fval;
         if (parameters.size() == 2) {
             const auto& by_opt = parameters[1].bounds;
-            if (!by_opt.has_value()) {throw except::bad_order("Minimizer::landscape: Every scanned parameter must be bounded.");}
+            assert(by_opt.has_value() && "Minimizer::landscape: Every scanned parameter must be bounded.");
             auto by = *by_opt;
             for (int j = 0; j < bins; j++) {
                 double vy = by.min + j*by.span()/(bins-1);

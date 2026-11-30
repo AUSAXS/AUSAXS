@@ -7,6 +7,9 @@
 #include <settings/SettingsIO.h>
 #include <utility/observer_ptr.h>
 
+#include <cassert>
+#include <iostream>
+
 using namespace ausaxs;
 using namespace ausaxs::settings::io;
 
@@ -19,9 +22,11 @@ SettingSection::SettingSection(std::string_view name, std::initializer_list<std:
     auto& stored_settings = detail::ISettingRef::get_stored_settings();
     for (const auto& setting : settings) {
         for (auto& name : setting->names) {
-            if (stored_settings.contains(name)) {
-                throw ausaxs::except::runtime_error("Settings::add: Duplicate setting name: \"" + name + "\".");
-            }
+            assert([&]() -> bool {
+                if (!stored_settings.contains(name)) {return true;}
+                std::cerr << "Settings::add: Duplicate setting name: \"" << name << "\"." << std::endl;
+                return false;
+            }() && "Settings::add: Duplicate setting name.");
             stored_settings[name] = setting;
         }
     }

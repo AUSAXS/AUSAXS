@@ -4,6 +4,7 @@
 #include <settings/GridSettings.h>
 
 #include <settings/SettingsIORegistry.h>
+#include <utility/Exceptions.h>
 
 using namespace ausaxs;
 

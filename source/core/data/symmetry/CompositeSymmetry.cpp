@@ -5,11 +5,11 @@
 
 #include <data/symmetry/PairSchedule.h>
 #include <data/symmetry/ReferenceSymmetry.h>
-#include <utility/Exceptions.h>
 
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::symmetry;
@@ -76,10 +76,12 @@ std::vector<SymmetricDuplicatePair> CompositeSymmetry::internal_pair_schedule() 
 // a composite has two parameter sets; std::span cannot describe both at once. Callers must reach the sub-symmetries via for_each_leaf instead, 
 // so calling these directly is a programming error.
 std::span<double> CompositeSymmetry::span_translation() {
-    throw except::runtime_error("CompositeSymmetry::span_translation: a composite has no single contiguous parameter span; use symmetry::for_each_leaf to reach its sub-symmetries.");
+    assert(false && "CompositeSymmetry::span_translation: a composite has no single contiguous parameter span; use symmetry::for_each_leaf to reach its sub-symmetries.");
+    std::unreachable();
 }
 std::span<double> CompositeSymmetry::span_rotation() {
-    throw except::runtime_error("CompositeSymmetry::span_rotation: a composite has no single contiguous parameter span; use symmetry::for_each_leaf to reach its sub-symmetries.");
+    assert(false && "CompositeSymmetry::span_rotation: a composite has no single contiguous parameter span; use symmetry::for_each_leaf to reach its sub-symmetries.");
+    std::unreachable();
 }
 
 void ausaxs::symmetry::for_each_leaf(ISymmetry& sym, const std::function<void(ISymmetry&)>& fn) {

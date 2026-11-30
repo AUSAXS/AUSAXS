@@ -4,6 +4,7 @@
 #include <settings/MoleculeSettings.h>
 
 #include <settings/SettingsIORegistry.h>
+#include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
 using namespace ausaxs;

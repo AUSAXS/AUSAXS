@@ -7,6 +7,7 @@
 #include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <cassert>
 #include <utility>
 
 using namespace ausaxs::mini;
@@ -46,7 +47,7 @@ FittedParameter& Result::get_parameter(ausaxs::constants::fit::Parameters param)
 }
 
 const FittedParameter& Result::get_parameter(int index) const {
-    if (size() < index) {throw except::out_of_range("Result::get_parameter: Index \"" + std::to_string(index) + "\" is out of bounds (" + std::to_string(size()) + ").");}
+    assert(index <= size() && "Result::get_parameter: Index is out of bounds.");
     return parameters[index];
 }
 

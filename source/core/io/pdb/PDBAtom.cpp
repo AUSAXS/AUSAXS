@@ -65,10 +65,8 @@ void PDBAtom::parse_pdb(const std::string& str) {
         space2.data(), &chainID, resSeq.data(), iCode.data(), space3.data(), x.data(), y.data(), z.data(), 
         occupancy.data(), tempFactor.data(), space4.data(), element.data(), charge.data());
 
-    // sanity check
-    if (!(Record::get_type(recName) == RecordType::ATOM)) [[unlikely]] {
-        throw except::parse_error(R"(PDBAtom::parse_pdb: input std::string is not "ATOM  " or "HETATM" ()" + recName + ").");
-    }
+    // sanity check: the reader only dispatches ATOM records here
+    assert(Record::get_type(recName) == RecordType::ATOM && R"(PDBAtom::parse_pdb: input std::string is not "ATOM  " or "HETATM".)");
 
     // remove any spaces from the numbers
     serial = utility::remove_all(serial, " ");

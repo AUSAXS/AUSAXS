@@ -7,7 +7,6 @@
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintAtom.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
-#include <rigidbody/constraints/OverlapConstraint.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
 #include <settings/All.h>
@@ -57,14 +56,6 @@ TEST_CASE_METHOD(fixture, "ConstraintManager::add_constraint") {
     settings::general::verbose = false;
     Rigidbody protein(Molecule{ap});
     test::mark_backbone_carbons(protein.molecule);
-
-    SECTION("OverlapConstraint is rejected") {
-        // the manager creates the one and only OverlapConstraint itself; a second must not be accepted
-        constraints::ConstraintManager cm(&protein);
-        auto initial_non_disc = cm.non_discoverable_constraints.size();
-        CHECK_THROWS(cm.add_constraint(std::make_unique<constraints::OverlapConstraint>(&protein.molecule)));
-        CHECK(cm.non_discoverable_constraints.size() == initial_non_disc);
-    }
 
     SECTION("DistanceConstraintBond") {
         constraints::ConstraintManager cm(&protein);

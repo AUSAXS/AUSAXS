@@ -11,6 +11,8 @@
 #include <rigidbody/sequencer/elements/SaveElement.h>
 #include <utility/Console.h>
 
+#include <cassert>
+
 using namespace ausaxs;
 using namespace ausaxs::rigidbody;
 using namespace ausaxs::rigidbody::sequencer;
@@ -22,7 +24,7 @@ Sequencer::Sequencer(io::ExistingFile saxs) : LoopElement(nullptr, 1), rigidbody
 Sequencer::~Sequencer() = default;
 
 void Sequencer::run() {
-    throw ausaxs::except::logic_error("Sequencer::run: Use execute() to run the sequencer. Calling run() directly skips rigidbody and controller initialization.");
+    assert(false && "Sequencer::run: Use execute() to run the sequencer. Calling run() directly skips rigidbody and controller initialization.");
 }
 
 observer_ptr<rigidbody::Rigidbody> Sequencer::_get_rigidbody() const {

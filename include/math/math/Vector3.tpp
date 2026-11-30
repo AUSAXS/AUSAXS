@@ -5,7 +5,6 @@
 
 #include <cassert>
 #include <cmath>
-#include <stdexcept>
 
 namespace ausaxs {
     template<numeric T>
@@ -28,9 +27,7 @@ namespace ausaxs {
 
     template<numeric T>
     Vector3<T>& Vector3<T>::operator=(std::initializer_list<T> l) {
-        if (l.size() != 3) [[unlikely]] {
-            throw std::invalid_argument("Vector3::operator=: Initializer list must have size 3");
-        }
+        assert(l.size() == 3 && "Vector3::operator=: Initializer list must have size 3");
         data[0] = *l.begin();
         data[1] = *(l.begin() + 1);
         data[2] = *(l.begin() + 2);

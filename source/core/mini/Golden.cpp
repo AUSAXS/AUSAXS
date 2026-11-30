@@ -5,7 +5,8 @@
 
 #include <mini/detail/FittedParameter.h>
 #include <mini/detail/Parameter.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
 
 using namespace ausaxs;
 using namespace ausaxs::mini;
@@ -64,14 +65,14 @@ Limit Golden::search(Limit bounds) {
 
 Result Golden::minimize_override() {
     const auto& bounds = parameters[0].bounds;
-    if (!bounds.has_value()) {throw except::bad_order("Golden::minimize: The minimized parameter must be bounded.");}
+    assert(bounds.has_value() && "Golden::minimize: The minimized parameter must be bounded.");
     Limit optimal_interval = search(*bounds);
     FittedParameter p(parameters[0], optimal_interval.center(), optimal_interval-optimal_interval.center());
     return Result(p, function({p.value}), fevals);
 }
 
 void Golden::add_parameter(const Parameter& param) {
-    if (!param.has_bounds()) {throw except::invalid_argument("Golden::add_parameter: The parameter must be supplied with limits for this minimizer.");}
-    if (!parameters.empty()) {throw except::invalid_operation("Golden::add_parameter: This minimizer only supports 1D problems.");}
+    assert(param.has_bounds() && "Golden::add_parameter: The parameter must be supplied with limits for this minimizer.");
+    assert(parameters.empty() && "Golden::add_parameter: This minimizer only supports 1D problems.");
     parameters.push_back(param);
 }

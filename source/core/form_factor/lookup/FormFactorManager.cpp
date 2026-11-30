@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cassert>
 #include <ranges>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::form_factor;
@@ -58,7 +59,8 @@ namespace {
             case settings::scattering::Radiation::XRay:     return visit(xray::raw::get(type));
             case settings::scattering::Radiation::Neutron:  return visit(neutron::get(type));
         }
-        throw except::unexpected("form_factor::manager: Unknown radiation type. Did you forget to add it to the switch statement?");
+        assert(false && "form_factor::manager: Unknown radiation type. Did you forget to add it to the switch statement?");
+        std::unreachable();
     }
 
     /**
@@ -227,12 +229,10 @@ double manager::evaluate_self(form_factor_t type, double q) {
 }
 
 observer_ptr<const manager::detail::ActiveTables> manager::get_active_product_tables() {
-    if (!active_tables) {
-        throw except::unexpected(
-            "form_factor::manager::get_active_product_tables: No form factor selection has been made. "
-            "Call form_factor::manager::use_form_factors first."
-        );
-    }
+    assert(active_tables &&
+        "form_factor::manager::get_active_product_tables: No form factor selection has been made. "
+        "Call form_factor::manager::use_form_factors first."
+    );
     return active_tables.get();
 }
 

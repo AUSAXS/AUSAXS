@@ -6,9 +6,9 @@
 #include <form_factor/FormFactorType.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <form_factor/lookup/FormFactorProduct.h>
-#include <utility/Exceptions.h>
-
+#include <cassert>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace ausaxs::form_factor::foxs {
@@ -56,7 +56,8 @@ namespace ausaxs::form_factor::foxs {
                     case form_factor_t::OTHER:              return {17.99};
                     case form_factor_t::EXCLUDED_VOLUME:    return {0};
                     default:
-                        throw ausaxs::except::runtime_error("form_factor::foxs::storage::get_form_factor: Invalid form factor type (enum " + std::to_string(static_cast<int>(type)) + ")");
+                        assert(false && "form_factor::foxs::storage::get_form_factor: Invalid form factor type.");
+                        std::unreachable();
                 }
             }
 
@@ -113,7 +114,8 @@ namespace ausaxs::form_factor::foxs {
                     case form_factor_t::SH:     return {8.35334};
                     case form_factor_t::OTHER:  return {1.399};
                     default:
-                        throw ausaxs::except::runtime_error("form_factor::foxs::storage::exv::get_form_factor: Invalid form factor type (enum " + std::to_string(static_cast<int>(type)) + ")");
+                        assert(false && "form_factor::foxs::storage::exv::get_form_factor: Invalid form factor type.");
+                        std::unreachable();
                 }
             }
 

@@ -3,9 +3,8 @@
 
 #include <dataset/Multiset.h>
 
-#include <utility/Exceptions.h>
-
 #include <algorithm>
+#include <cassert>
 #include <filesystem>
 
 using namespace ausaxs;
@@ -25,12 +24,12 @@ Dataset2D& Multiset::operator[](int i) {
 }
 
 const Dataset2D& Multiset::get_data(const std::string& name) const {
-    if (!names.contains(name)) {throw except::unknown_argument("Multiset::get_data: No dataset named \"" + name + "\".");}
+    assert(names.contains(name) && "Multiset::get_data: No dataset with the given name.");
     return data[names.at(name)];
 }
 
 Dataset2D& Multiset::get_data(const std::string& name) {
-    if (!names.contains(name)) {throw except::unknown_argument("Multiset::get_data: No dataset named \"" + name + "\".");}
+    assert(names.contains(name) && "Multiset::get_data: No dataset with the given name.");
     return data[names.at(name)];
 }
 

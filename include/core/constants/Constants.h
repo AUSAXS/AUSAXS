@@ -13,10 +13,11 @@
 #include <constants/Version.h>
 #include <io/IOFwd.h>
 #include <residue/ResidueStorage.h>
-#include <utility/Exceptions.h>
 #include <utility/SimpleMap.h>
 
+#include <cassert>
 #include <string>
+#include <utility>
 
 /**
  * @brief This namespace contains all constants used in this project. 
@@ -217,7 +218,9 @@ constexpr int ausaxs::constants::charge::nuclear::get_charge(atom_t atom) {
         case atom_t::M:  return 0;
         case atom_t::dummy: return 1;
         case atom_t::unknown: return 1;
-        default: throw ausaxs::except::runtime_error("constants::charge::nuclear::get_charge: Unknown atom type \"" + ausaxs::constants::symbols::to_string(atom) + "\"");
+        default:
+            assert(false && "constants::charge::nuclear::get_charge: Unknown atom type.");
+            std::unreachable();
     }
 }
 

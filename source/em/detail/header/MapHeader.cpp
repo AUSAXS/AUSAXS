@@ -7,9 +7,9 @@
 #include <em/detail/header/data/MRCData.h>
 #include <em/detail/header/data/RECData.h>
 #include <utility/Axis3D.h>
-#include <utility/Exceptions.h>
 
 #include <array>
+#include <cassert>
 #include <iostream>
 #include <unordered_map>
 
@@ -66,9 +66,7 @@ template Axis3D em::detail::header::make_axes<MRCData>(const MRCData&) noexcept;
 template Axis3D em::detail::header::make_axes<RECData>(const RECData&) noexcept;
 
 int IMapHeader::get_byte_size() const {
-    if (!byte_sizes.contains(get_data_type())) {
-        throw except::parse_error("MRCHeader::get_byte_size: Unknown data type.");
-    };
+    assert(byte_sizes.contains(get_data_type()) && "MRCHeader::get_byte_size: Unknown data type.");
     return static_cast<int>(byte_sizes.at(get_data_type()));
 }
 

@@ -6,7 +6,9 @@
 #include <rigidbody/parameters/UniformParameterGenerator.h>
 #include <rigidbody/parameters/decay/DecayFactory.h>
 #include <settings/RigidBodySettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::rigidbody::parameter;
@@ -22,7 +24,8 @@ ParameterAmplitudes rigidbody::factory::restrict_to(ParameterAmplitudes amplitud
         case settings::rigidbody::ParameterGenerationStrategyChoice::SymmetryOnly:
             return {.symmetry_translation = amplitudes.symmetry_translation, .symmetry_rotation = amplitudes.symmetry_rotation};
         default: 
-            throw except::unknown_argument("rigidbody::factory::restrict_to: Unknown strategy. Did you forget to add it to the switch statement?");
+            assert(false && "rigidbody::factory::restrict_to: Unknown strategy. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }
 

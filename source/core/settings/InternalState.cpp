@@ -5,7 +5,9 @@
 
 #include <constants/ConstantsAxes.h>
 #include <settings/ScatteringSettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs::settings;
 
@@ -27,6 +29,8 @@ double internal_state::solvent_density() {
     switch (scattering::radiation.value) {
         case Radiation::XRay:    return scattering::xray::solvent_density.value;
         case Radiation::Neutron: return scattering::neutron::solvent_density.value;
-        default: throw ausaxs::except::unexpected("settings::internal_state::solvent_density: Unknown radiation type.");
+        default:
+            assert(false && "settings::internal_state::solvent_density: Unknown radiation type.");
+            std::unreachable();
     }
 }

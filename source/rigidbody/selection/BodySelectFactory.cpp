@@ -10,7 +10,9 @@
 #include <rigidbody/selection/SequentialBodySelect.h>
 #include <rigidbody/selection/SequentialConstraintSelect.h>
 #include <settings/RigidBodySettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::rigidbody::selection;
@@ -37,7 +39,8 @@ namespace {
             case settings::rigidbody::ParameterMaskStrategyChoice::SequentialReal:
                 return std::make_unique<SequentialRealMaskStrategy>();
             default:
-                throw except::unknown_argument("rigidbody::factory::create_mask_strategy: Unknown mask strategy. Did you forget to add it?");
+                assert(false && "rigidbody::factory::create_mask_strategy: Unknown mask strategy. Did you forget to add it?");
+                std::unreachable();
         }
     }
 }
@@ -62,9 +65,11 @@ std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_selection_strateg
         case settings::rigidbody::BodySelectStrategyChoice::SequentialConstraintSelect:
             strategy = std::make_unique<SequentialConstraintSelect>(rigidbody); break;
         case settings::rigidbody::BodySelectStrategyChoice::ManualSelect:
-            throw except::unknown_argument("rigidbody::factory::create_selection_strategy: ManualSelect requires a target body; use create_manual_selection_strategy instead.");
+            assert(false && "rigidbody::factory::create_selection_strategy: ManualSelect requires a target body; use create_manual_selection_strategy instead.");
+            std::unreachable();
         default:
-            throw except::unknown_argument("rigidbody::factory::create_selection_strategy: Unknown strategy. Did you forget to add it to the switch statement?");
+            assert(false && "rigidbody::factory::create_selection_strategy: Unknown strategy. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
     strategy->set_mask_strategy(create_mask_strategy(mask_choice));
     return strategy;

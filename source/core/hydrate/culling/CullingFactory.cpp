@@ -9,7 +9,9 @@
 #include <hydrate/culling/NoCulling.h>
 #include <hydrate/culling/OutlierCulling.h>
 #include <hydrate/culling/RandomCulling.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -40,7 +42,8 @@ std::unique_ptr<hydrate::CullingStrategy> hydrate::factory::construct_culling_st
             return std::make_unique<hydrate::RandomCulling<BodyCounterCulling>>(molecule);
         case settings::hydrate::CullingStrategy::RandomOutlierStrategy:
             return std::make_unique<hydrate::RandomCulling<OutlierCulling>>(molecule);
-        default: 
-            throw except::unknown_argument("grid::factory::construct_culling_strategy: Unkown CullingStrategy. Did you forget to add it to the switch statement?");
+        default:
+            assert(false && "grid::factory::construct_culling_strategy: Unkown CullingStrategy. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }

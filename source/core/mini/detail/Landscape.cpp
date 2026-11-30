@@ -4,7 +4,8 @@
 #include <mini/detail/Landscape.h>
 
 #include <mini/detail/Evaluation.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
 
 using namespace ausaxs;
 
@@ -17,8 +18,8 @@ void mini::Landscape::append(const std::vector<Evaluation>& evals) {this->evals.
 void mini::Landscape::append(const Landscape& evals) {append(evals.evals);}
 
 Dataset mini::Landscape::as_dataset() const {
-    if (evals.empty()) {throw except::bad_order("Landscape::as_dataset: Cannot get evaluated points before a minimization call has been made.");}
-    if (evals.front().vals.size() != 1) {throw except::invalid_operation("Landscape::as_dataset: Only 1D landscapes are convertible to datasets.");}
+    assert(!evals.empty() && "Landscape::as_dataset: Cannot get evaluated points before a minimization call has been made.");
+    assert(evals.front().vals.size() == 1 && "Landscape::as_dataset: Only 1D landscapes are convertible to datasets.");
 
     int N = static_cast<int>(evals.size());
     std::vector<double> x(N), y(N);
