@@ -275,8 +275,11 @@ namespace {
     std::vector<ImplicitHydrogens> get_implicit_hydrogens(const PDBStructure& structure) {
         std::vector<ImplicitHydrogens> hydrogens(structure.atoms.size());
         if (!settings::molecule::implicit_hydrogens) {return hydrogens;}
+
+        // a sub-step of loading the structure, so its messages nest under the reader output
+        console::increment_indent guard;
         if (!structure.supports_implicit_hydrogens) {
-            console::print_text("\tPDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+            console::print_text("PDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
             return hydrogens;
         }
 
@@ -287,7 +290,8 @@ namespace {
         }
 
         int unknown_res_count = 0;
-        console::print_text("\tAdding implicit hydrogens to the molecule.");
+        console::print_text("Adding implicit hydrogens to the molecule.");
+        console::increment_indent guard_step; // unknown residues are reported while looking them up
         for (int i = 0; i < static_cast<int>(structure.atoms.size()); ++i) {
             const auto& a = structure.atoms[i];
 

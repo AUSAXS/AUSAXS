@@ -23,7 +23,6 @@ namespace ausaxs::rigidbody::selection {
 
 		private:
 			int ibody = 0; 					  // The index of the body to be transformed. 
-			int iconstraint = 0; 			  // The index of the constraint to be transformed.
 			std::size_t isymmetry_target = 0; // Position in the drivable symmetry pool, used only under a symmetry-only mask.
 	};	
 }

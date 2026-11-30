@@ -16,12 +16,11 @@
 #include <rigidbody/sequencer/detail/SymmetryFit.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
 #include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
-#include <settings/GeneralSettings.h>
-#include <utility/Logging.h>
+#include <utility/Console.h>
+#include <utility/StringUtils.h>
 
 #include <algorithm>
 #include <cassert>
-#include <iostream>
 #include <map>
 
 using namespace ausaxs;
@@ -109,10 +108,7 @@ std::vector<std::vector<Vector3<double>>> ConvertToSymmetryElement::_split_into_
     initial.translate(-initial.get_cm());
     rigidbody->conformation->absolute_parameters.parameters[primary].translation = body.get_cm();
 
-    logging::log("ConvertToSymmetryElement: split the single body into " + std::to_string(copies_wanted) + " copies of " + std::to_string(n) + " atoms each.");
-    if (settings::general::verbose) {
-        std::cout << "\tSplit the single body into " << copies_wanted << " copies of " << n << " atoms each." << std::endl;
-    }
+    console::print_text("Split the single body into " + std::to_string(copies_wanted) + " copies of " + std::to_string(n) + " atoms each.");
     return copies;
 }
 
@@ -177,12 +173,10 @@ std::vector<std::vector<Vector3<double>>> ConvertToSymmetryElement::_gather_copi
     // the fit runs on the shared subset, but the primary body is kept whole and is what the fitted symmetry goes on to replicate
     int dropped = molecule->get_body(primary).size_atom() - static_cast<int>(copies[0].size());
     if (0 < dropped) {
-        logging::log("ConvertToSymmetryElement: the copies are modelled to differing extents; fitted on the "
-            + std::to_string(copies[0].size()) + " atoms they share, ignoring " + std::to_string(dropped) + " of the primary body's.");
-        if (settings::general::verbose) {
-            std::cout << "\tThe copies are modelled to differing extents; fitting on the " << copies[0].size()
-                      << " atoms they share (ignoring " << dropped << " of the primary body's)." << std::endl;
-        }
+        console::print_text(
+            "The copies are modelled to differing extents; fitting on the " + std::to_string(copies[0].size())
+            + " atoms they share (ignoring " + std::to_string(dropped) + " of the primary body's)."
+        );
     }
     return copies;
 }
@@ -231,11 +225,7 @@ void ConvertToSymmetryElement::_convert(const std::vector<int>& bodies, const st
     // fit the symmetry parameters to the assembly; the copies (PDB chains, or the chunks of an auto-split body) may be in any order, so let the fitter
     // search over orderings, accepting the first that comes within tolerance
     auto fit = detail::fit_symmetry_best_order(*base_sym, reference_cm, copies, tolerance);
-    logging::log("ConvertToSymmetryElement: fitted " + symmetry_name + " with residual RMSD " + std::to_string(fit.rmsd) + " Å.");
-    if (settings::general::verbose) {
-        std::cout << "\tFitted " << symmetry_name << " to " << copies.size() << " copies (residual RMSD "
-                  << fit.rmsd << " Å)." << std::endl;
-    }
+    console::print_text("Fitted " + symmetry_name + " to " + std::to_string(copies.size()) + " copies (residual RMSD " + utility::round_double(fit.rmsd, 3) + " Å).");
 
     // the user asserts the symmetry type; a large residual means the assembly does not actually obey it, so we refuse rather than proceed 
     // with meaningless parameters

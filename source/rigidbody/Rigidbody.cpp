@@ -77,7 +77,6 @@ void Rigidbody::refresh_grid() {
     water_bounds = bounds;
 
     for (const auto& body : molecule.get_bodies()) {
-        auto [min, max] = grid::Grid::bounding_box(body.get_atoms());
         auto w = body.get_waters();
         if (w.has_value()) {
             auto [min1, max1] = grid::Grid::bounding_box(w.value().get());
@@ -87,39 +86,7 @@ void Rigidbody::refresh_grid() {
             }
         }
 
-        // Account for symmetry bodies by computing their expected bounds
-        auto cm = body.get_cm();
-        for (int j = 0; j < body.size_symmetry(); ++j) {
-            const auto* sym = body.symmetry().get(j);
-            
-            for (int rep = 1; rep <= sym->repetitions(); ++rep) {
-                auto transform = body.symmetry().get_transform(j, cm, rep);
-                
-                // Transform the 8 corners of the bounding box to get symmetry-transformed bounds
-                auto [body_min, body_max] = grid::Grid::bounding_box(body.get_atoms());
-                std::vector<Vector3<double>> corners = {
-                    {body_min.x(), body_min.y(), body_min.z()},
-                    {body_max.x(), body_min.y(), body_min.z()},
-                    {body_min.x(), body_max.y(), body_min.z()},
-                    {body_max.x(), body_max.y(), body_min.z()},
-                    {body_min.x(), body_min.y(), body_max.z()},
-                    {body_max.x(), body_min.y(), body_max.z()},
-                    {body_min.x(), body_max.y(), body_max.z()},
-                    {body_max.x(), body_max.y(), body_max.z()}
-                };
-                
-                for (const auto& corner : corners) {
-                    auto transformed = transform(corner);
-                    min[0] = std::min(min[0], transformed.x());
-                    min[1] = std::min(min[1], transformed.y());
-                    min[2] = std::min(min[2], transformed.z());
-                    max[0] = std::max(max[0], transformed.x());
-                    max[1] = std::max(max[1], transformed.y());
-                    max[2] = std::max(max[2], transformed.z());
-                }
-            }
-        }
-        
+        auto [min, max] = grid::Grid::bounding_box(body);
         for (int i = 0; i < 3; ++i) {
             bounds.first[i] = std::min(bounds.first[i], min[i]);
             bounds.second[i] = std::max(bounds.second[i], max[i]);

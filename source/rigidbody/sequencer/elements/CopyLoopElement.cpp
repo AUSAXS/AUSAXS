@@ -15,6 +15,6 @@ void CopyLoopElement::run() {
     target->run();
 }
 
-ausaxs::observer_ptr<LoopElement> CopyLoopElement::_get_target() const {
-    return target;
+int CopyLoopElement::_count_optimization_steps(int multiplier, int depth) const {
+    return target->_count_optimization_steps(multiplier, depth);
 }

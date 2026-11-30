@@ -50,6 +50,7 @@ bool settings::detail::is_comment_char(char c) {
 
 void settings::read(const ::io::ExistingFile& path) {
     console::print_info("Reading settings from file: \"" + path.str() + "\"");
+    console::increment_indent guard;
 
     std::ifstream input(path);
     if (!input.is_open()) {throw ausaxs::except::io_error("settings::read: Could not open setup file.");}
@@ -61,7 +62,7 @@ void settings::read(const ::io::ExistingFile& path) {
 
         auto tokens = utility::split_quoted(line, " \t");
         if (tokens.size() == 1) {
-            console::print_text_minor("\tsettings::read: Skipping line: \"" + line + "\" as no value could be found.");
+            console::print_text_minor("settings::read: Skipping line: \"" + line + "\" as no value could be found.");
             continue;
         }
         std::string name = tokens[0];

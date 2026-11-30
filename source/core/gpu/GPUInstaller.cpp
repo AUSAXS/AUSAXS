@@ -278,9 +278,9 @@ namespace {
         else {
             console::print_warning(
                 what + ", but the backend found no usable device on this machine" +
-                (probe.error.empty() ? std::string() : " (" + probe.error + ")") + ".\n"
-                "If this machine has a GPU, it is usually missing a driver. See " + std::string(GPULoader::troubleshooting_url) + " for common fixes."
+                (probe.error.empty() ? std::string() : " (" + probe.error + ")") + "."
             );
+            console::print_warning("If this machine has a GPU, it is usually missing a driver. See " + std::string(GPULoader::troubleshooting_url) + " for common fixes.");
         }
         if (!installer::enabled()) {
             console::print_text("The GPU is not used by default. Choose a usable one with \"ausaxs gpu install\" in a terminal, or pass --gpu.");
