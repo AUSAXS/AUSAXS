@@ -130,8 +130,6 @@ namespace ausaxs::hist::detail::xyzw {
 // implementation defined in header to support efficient inlining
 #if defined AUSAXS_USE_SSE2
     #include <nmmintrin.h>
-#elif defined AUSAXS_USE_WASM_SIMD128
-    #include <wasm_simd128.h>
 #endif
 #if defined AUSAXS_USE_AVX2 || defined AUSAXS_USE_AVX512
     #include <immintrin.h>
@@ -150,15 +148,20 @@ namespace ausaxs::hist::detail::xyzw {
      *
      * @a inv_width is the inverse bin width. It is taken by value so the caller can read it once, outside its loops: a local copy
      * cannot be overwritten by the histogram stores in between, so the compiler keeps it in a register.
+     *
+     * Bins are rounded to nearest, ties to even (std::nearbyint), as the cvtps2dq of the SSE2, AVX2 and AVX-512 kernels does.
+     * std::round, which rounds ties away from zero, has no WebAssembly instruction: it becomes a roundf call per pair, which also
+     * keeps clang from vectorizing this loop for WebAssembly SIMD. That build has no hand-written kernels, and relies on clang
+     * vectorizing this loop; it is forced inline, as are the evaluators in Evaluators.h, which clang otherwise keeps out of line.
      */
     template<int N, int W = 0, bool unit_weights = false>
-    inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
+    [[gnu::always_inline]] inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
         for (int k = 0; k < N; ++k) {
             float dx = self.x - other.x[k];
             float dy = self.y - other.y[k];
             float dz = self.z - other.z[k];
             float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
-            bin_out[k] = static_cast<int32_t>(std::round(inv_width*dist));
+            bin_out[k] = static_cast<int32_t>(std::nearbyint(inv_width*dist));
             if constexpr (!unit_weights) {wt_out[k] = self.w*other.w[k];}
             if constexpr (W != 0) {(wt_out + W)[k] = dist;}
         }
@@ -166,7 +169,7 @@ namespace ausaxs::hist::detail::xyzw {
 
     //=========================== SSE2 ===========================//
     #if defined AUSAXS_USE_SSE2
-        inline __m128 distance_4_simd(Atom self, Block other) noexcept {
+        inline __m128 distance_4_sse(Atom self, Block other) noexcept {
             __m128 dx = _mm_sub_ps(_mm_set_ps1(self.x), _mm_loadu_ps(other.x));
             __m128 dy = _mm_sub_ps(_mm_set_ps1(self.y), _mm_loadu_ps(other.y));
             __m128 dz = _mm_sub_ps(_mm_set_ps1(self.z), _mm_loadu_ps(other.z));
@@ -176,36 +179,14 @@ namespace ausaxs::hist::detail::xyzw {
 
         /// @brief Evaluate a block of 4 atoms. See evaluate_N_scalar for the meaning of the arguments.
         template<int W = 0, bool unit_weights = false>
-        inline void evaluate_4_simd_into(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
-            __m128 dist = distance_4_simd(self, other);
+        inline void evaluate_4_sse_into(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
+            __m128 dist = distance_4_sse(self, other);
             _mm_storeu_si128(
                 reinterpret_cast<__m128i*>(bin_out),
                 _mm_cvtps_epi32(_mm_mul_ps(dist, _mm_set_ps1(inv_width)))
             );
             if constexpr (!unit_weights) {_mm_storeu_ps(wt_out, _mm_mul_ps(_mm_set_ps1(self.w), _mm_loadu_ps(other.w)));}
             if constexpr (W != 0) {_mm_storeu_ps(wt_out + W, dist);}
-        }
-    #endif
-
-    //=========================== WebAssembly SIMD ===========================//
-    // The same 4-wide kernel for WebAssembly built with -msimd128, which runs in every browser Pyodide supports.
-    #if defined AUSAXS_USE_WASM_SIMD128
-        inline v128_t distance_4_simd(Atom self, Block other) noexcept {
-            v128_t dx = wasm_f32x4_sub(wasm_f32x4_splat(self.x), wasm_v128_load(other.x));
-            v128_t dy = wasm_f32x4_sub(wasm_f32x4_splat(self.y), wasm_v128_load(other.y));
-            v128_t dz = wasm_f32x4_sub(wasm_f32x4_splat(self.z), wasm_v128_load(other.z));
-            v128_t d2 = wasm_f32x4_add(wasm_f32x4_add(wasm_f32x4_mul(dx, dx), wasm_f32x4_mul(dy, dy)), wasm_f32x4_mul(dz, dz));
-            return wasm_f32x4_sqrt(d2);
-        }
-
-        /// @brief Evaluate a block of 4 atoms. See evaluate_N_scalar for the meaning of the arguments.
-        template<int W = 0, bool unit_weights = false>
-        inline void evaluate_4_simd_into(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
-            v128_t dist = distance_4_simd(self, other);
-            // rounded to nearest, ties to even, as _mm_cvtps_epi32 does
-            wasm_v128_store(bin_out, wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_nearest(wasm_f32x4_mul(dist, wasm_f32x4_splat(inv_width)))));
-            if constexpr (!unit_weights) {wasm_v128_store(wt_out, wasm_f32x4_mul(wasm_f32x4_splat(self.w), wasm_v128_load(other.w)));}
-            if constexpr (W != 0) {wasm_v128_store(wt_out + W, dist);}
         }
     #endif
 
@@ -266,7 +247,7 @@ namespace ausaxs::hist::detail::xyzw {
         float dx = self.x - other.x[0], dy = self.y - other.y[0], dz = self.z - other.z[0];
         float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
         EvaluatedResult r;
-        r.distance_bin = static_cast<int32_t>(std::round(inv_width*dist));
+        r.distance_bin = static_cast<int32_t>(std::nearbyint(inv_width*dist));
         if constexpr (!unit_weights) {r.weight = self.w*other.w[0];}
         r.distance = dist;
         return r;
@@ -279,7 +260,7 @@ namespace ausaxs::hist::detail::xyzw {
     inline EvaluatedResultRounded evaluate_rounded(Atom self, Block other, float inv_width) noexcept {
         float dx = self.x - other.x[0], dy = self.y - other.y[0], dz = self.z - other.z[0];
         EvaluatedResultRounded r;
-        r.distance_bin = static_cast<int32_t>(std::round(inv_width*std::sqrt(dx*dx + dy*dy + dz*dz)));
+        r.distance_bin = static_cast<int32_t>(std::nearbyint(inv_width*std::sqrt(dx*dx + dy*dy + dz*dz)));
         if constexpr (!unit_weights) {r.weight = self.w*other.w[0];}
         return r;
     }
@@ -287,8 +268,8 @@ namespace ausaxs::hist::detail::xyzw {
     template<bool unit_weights = false>
     inline QuadEvaluatedResult evaluate_4(Atom self, Block other, float inv_width) noexcept {
         QuadEvaluatedResult r;
-        #if defined AUSAXS_USE_SIMD4
-            evaluate_4_simd_into<4, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
+        #if defined AUSAXS_USE_SSE2
+            evaluate_4_sse_into<4, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #else
             evaluate_N_scalar<4, 4, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #endif
@@ -298,8 +279,8 @@ namespace ausaxs::hist::detail::xyzw {
     template<bool unit_weights = false>
     inline QuadEvaluatedResultRounded evaluate_rounded_4(Atom self, Block other, float inv_width) noexcept {
         QuadEvaluatedResultRounded r;
-        #if defined AUSAXS_USE_SIMD4
-            evaluate_4_simd_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
+        #if defined AUSAXS_USE_SSE2
+            evaluate_4_sse_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #else
             evaluate_N_scalar<4, 0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #endif
@@ -311,9 +292,9 @@ namespace ausaxs::hist::detail::xyzw {
         OctoEvaluatedResult r;
         #if defined AUSAXS_USE_AVX2
             evaluate_8_avx_into<8, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
-        #elif defined AUSAXS_USE_SIMD4
-            evaluate_4_simd_into<8, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
-            evaluate_4_simd_into<8, unit_weights>(self, advance(other, 4), r.distance_bins.data()+4, r.weights.data()+4, inv_width);
+        #elif defined AUSAXS_USE_SSE2
+            evaluate_4_sse_into<8, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
+            evaluate_4_sse_into<8, unit_weights>(self, advance(other, 4), r.distance_bins.data()+4, r.weights.data()+4, inv_width);
         #else
             evaluate_N_scalar<8, 8, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #endif
@@ -325,9 +306,9 @@ namespace ausaxs::hist::detail::xyzw {
         OctoEvaluatedResultRounded r;
         #if defined AUSAXS_USE_AVX2
             evaluate_8_avx_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
-        #elif defined AUSAXS_USE_SIMD4
-            evaluate_4_simd_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
-            evaluate_4_simd_into<0, unit_weights>(self, advance(other, 4), r.distance_bins.data()+4, r.weights.data()+4, inv_width);
+        #elif defined AUSAXS_USE_SSE2
+            evaluate_4_sse_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
+            evaluate_4_sse_into<0, unit_weights>(self, advance(other, 4), r.distance_bins.data()+4, r.weights.data()+4, inv_width);
         #else
             evaluate_N_scalar<8, 0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
         #endif
@@ -342,9 +323,9 @@ namespace ausaxs::hist::detail::xyzw {
         #elif defined AUSAXS_USE_AVX2
             evaluate_8_avx_into<16, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
             evaluate_8_avx_into<16, unit_weights>(self, advance(other, 8), r.distance_bins.data()+8, r.weights.data()+8, inv_width);
-        #elif defined AUSAXS_USE_SIMD4
+        #elif defined AUSAXS_USE_SSE2
             for (int b = 0; b < 4; ++b) {
-                evaluate_4_simd_into<16, unit_weights>(self, advance(other, 4*b), r.distance_bins.data()+4*b, r.weights.data()+4*b, inv_width);
+                evaluate_4_sse_into<16, unit_weights>(self, advance(other, 4*b), r.distance_bins.data()+4*b, r.weights.data()+4*b, inv_width);
             }
         #else
             evaluate_N_scalar<16, 16, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
@@ -360,9 +341,9 @@ namespace ausaxs::hist::detail::xyzw {
         #elif defined AUSAXS_USE_AVX2
             evaluate_8_avx_into<0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);
             evaluate_8_avx_into<0, unit_weights>(self, advance(other, 8), r.distance_bins.data()+8, r.weights.data()+8, inv_width);
-        #elif defined AUSAXS_USE_SIMD4
+        #elif defined AUSAXS_USE_SSE2
             for (int b = 0; b < 4; ++b) {
-                evaluate_4_simd_into<0, unit_weights>(self, advance(other, 4*b), r.distance_bins.data()+4*b, r.weights.data()+4*b, inv_width);
+                evaluate_4_sse_into<0, unit_weights>(self, advance(other, 4*b), r.distance_bins.data()+4*b, r.weights.data()+4*b, inv_width);
             }
         #else
             evaluate_N_scalar<16, 0, unit_weights>(self, other, r.distance_bins.data(), r.weights.data(), inv_width);

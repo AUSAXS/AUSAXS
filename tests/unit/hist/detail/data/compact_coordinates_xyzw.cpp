@@ -222,16 +222,16 @@ static void run_tests() {
         block_tests_rounded<16>([](Atom s, Block b) {HexaEvaluatedResultRounded r; evaluate_N_scalar<16>(s, b, r.distance_bins.data(), r.weights.data(), inv_width); return r;});
     }
 
-    #if defined AUSAXS_USE_SIMD4
-        SECTION("simd4") {
+    #if defined AUSAXS_USE_SSE2
+        SECTION("sse") {
             block_tests<4>([](Atom s, Block b) {
                 QuadEvaluatedResult r;
-                evaluate_4_simd_into<4>(s, b, r.distance_bins.data(), r.weights.data(), inv_width);
+                evaluate_4_sse_into<4>(s, b, r.distance_bins.data(), r.weights.data(), inv_width);
                 return r;
             }, 1e-6);
             block_tests_rounded<4>([](Atom s, Block b) {
                 QuadEvaluatedResultRounded r;
-                evaluate_4_simd_into(s, b, r.distance_bins.data(), r.weights.data(), inv_width);
+                evaluate_4_sse_into(s, b, r.distance_bins.data(), r.weights.data(), inv_width);
                 return r;
             });
         }

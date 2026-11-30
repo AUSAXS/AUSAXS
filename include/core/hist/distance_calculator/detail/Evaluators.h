@@ -47,8 +47,10 @@ namespace ausaxs::hist::detail {
         }
     }
 
+    // The evaluators are forced inline into the pair loops of CPUKernel.h. Where the distances come from the auto-vectorized
+    // xyzw::evaluate_N_scalar (WebAssembly SIMD), clang otherwise keeps evaluate16 out of line, and the profile takes 2.4x as long.
     template<int factor, bool unit_weights = false, BinEntry Entry>
-    inline void evaluate16(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
+    [[gnu::always_inline]] inline void evaluate16(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
         if constexpr (std::is_same_v<Entry, WeightedEntry>) {
             xyzw::HexaEvaluatedResult res = xyzw::evaluate_16<unit_weights>(data_i.atom(i), data_j.block(j), inv_width);
             for (int k = 0; k < 16; ++k) {accumulate<factor, unit_weights>(p, res.distance_bins[k], res.distances[k], res.weights.data()+k);}
@@ -59,7 +61,7 @@ namespace ausaxs::hist::detail {
     }
 
     template<int factor, bool unit_weights = false, BinEntry Entry>
-    inline void evaluate8(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
+    [[gnu::always_inline]] inline void evaluate8(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
         if constexpr (std::is_same_v<Entry, WeightedEntry>) {
             xyzw::OctoEvaluatedResult res = xyzw::evaluate_8<unit_weights>(data_i.atom(i), data_j.block(j), inv_width);
             for (int k = 0; k < 8; ++k) {accumulate<factor, unit_weights>(p, res.distance_bins[k], res.distances[k], res.weights.data()+k);}
@@ -70,7 +72,7 @@ namespace ausaxs::hist::detail {
     }
 
     template<int factor, bool unit_weights = false, BinEntry Entry>
-    inline void evaluate4(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
+    [[gnu::always_inline]] inline void evaluate4(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
         if constexpr (std::is_same_v<Entry, WeightedEntry>) {
             xyzw::QuadEvaluatedResult res = xyzw::evaluate_4<unit_weights>(data_i.atom(i), data_j.block(j), inv_width);
             for (int k = 0; k < 4; ++k) {accumulate<factor, unit_weights>(p, res.distance_bins[k], res.distances[k], res.weights.data()+k);}
@@ -81,7 +83,7 @@ namespace ausaxs::hist::detail {
     }
 
     template<int factor, bool unit_weights = false, BinEntry Entry>
-    inline void evaluate1(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
+    [[gnu::always_inline]] inline void evaluate1(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
         if constexpr (std::is_same_v<Entry, WeightedEntry>) {
             xyzw::EvaluatedResult res = xyzw::evaluate<unit_weights>(data_i.atom(i), data_j.block(j), inv_width);
             accumulate<factor, unit_weights>(p, res.distance_bin, res.distance, &res.weight);
