@@ -25,53 +25,6 @@ using namespace ausaxs::data;
 using namespace ausaxs::rigidbody;
 using namespace ausaxs::rigidbody::sequencer;
 
-struct SequencerElementsFixture {
-    SequencerElementsFixture() {
-        settings::general::verbose = false;
-        settings::molecule::implicit_hydrogens = false;
-        settings::grid::min_bins = 250;
-    }
-};
-
-namespace {
-    std::unique_ptr<Sequencer> parse_sequence(const std::string& script) {
-        SequenceParser parser;
-        return parser.parse_text(script + (script.find("\nloop ") != std::string::npos ? "end\n" : ""));
-    }
-}
-
-TEST_CASE_METHOD(SequencerElementsFixture, "SequencerElements::BodySelectElement strategies") {
-    SECTION("Random body selection") {
-        REQUIRE_NOTHROW(
-            parse_sequence(
-                "load {\n"
-                "    pdb tests/files/2epe.pdb\n"
-                "    saxs tests/files/2epe.dat\n"
-                "    split 40 80\n"
-                "}\n"
-                "loop 3\n"
-                "    optimize_once\n"
-                "end\n"
-            )
-        );
-    }
-
-    SECTION("Sequential body selection") {
-        REQUIRE_NOTHROW(
-            parse_sequence(
-                "load {\n"
-                "    pdb tests/files/2epe.pdb\n"
-                "    saxs tests/files/2epe.dat\n"
-                "    split 40 80\n"
-                "}\n"
-                "loop 3\n"
-                "    optimize_once\n"
-                "end\n"
-            )
-        );
-    }
-}
-
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Author: Kristian Lytje
 
@@ -103,6 +56,12 @@ namespace {
         });
         return flat;
     }
+
+    // Run the script's elements as execute() does, minus its hydration and fits: these cases only inspect the selection
+    // strategy a select element installs, and the fits would make up most of their runtime.
+    void run_elements(Sequencer& seq) {
+        for (auto& e : seq._get_elements()) {e->run();}
+    }
 }
 
 TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement inline") {
@@ -115,7 +74,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select b2\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -131,7 +90,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select sequential_body\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -169,7 +128,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select b1s2\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -197,7 +156,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select b1s2r2\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -224,7 +183,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select " + tag + "\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb->molecule.size_body() == 2);
 
@@ -267,7 +226,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "}\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -287,7 +246,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "select " + token + "\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute();
+        run_elements(*seq);
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         REQUIRE(rb->body_selector != nullptr);
@@ -314,7 +273,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
         "select b1s2\n"
     );
     REQUIRE(seq != nullptr);
-    seq->execute();
+    run_elements(*seq);
     auto* rb = seq->_get_rigidbody();
     REQUIRE(rb != nullptr);
     REQUIRE(rb->body_selector != nullptr);
@@ -362,7 +321,7 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
             "}\n"
         );
         REQUIRE(seq != nullptr);
-        seq->execute(); // the parsed strategy is installed when the element runs
+        run_elements(*seq); // the parsed strategy is installed when the element runs
         auto* rb = seq->_get_rigidbody();
         REQUIRE(rb != nullptr);
         return rb->body_selector->next_mask().mask;
