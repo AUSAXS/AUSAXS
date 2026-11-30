@@ -13,7 +13,6 @@
 #include <settings/ScatteringSettings.h>
 #include <utility/Console.h>
 
-#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <string>
