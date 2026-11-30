@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <fstream>
 #include <numeric>
+#include <ranges>
 #include <unordered_map>
 
 using namespace ausaxs;
@@ -254,6 +255,25 @@ namespace {
         if (has_temp_factor) {i_B_iso_or_equiv   = labels.at("B_iso_or_equiv");}
         if (has_charge)      {i_pdbx_formal_charge = labels.at("pdbx_formal_charge");}
 
+        // mmCIF chain names are strings, but a PDB record holds a single character, so each distinct name is given its own character.
+        // A one-character name keeps itself if free; longer names take free identifiers from the back of the table, away from the usual letters.
+        std::unordered_map<std::string, char> chain_names;
+        std::string used_chain_ids;
+        auto chain_id = [&] (const std::string& name) {
+            if (auto it = chain_names.find(name); it != chain_names.end()) {return it->second;}
+            char id = name[0];
+            if (name.size() != 1 || used_chain_ids.contains(id)) {
+                auto table = io::pdb::chain_identifiers | std::views::reverse;
+                auto free = std::ranges::find_if(table, [&] (char c) {return !used_chain_ids.contains(c);});
+                if (free == table.end()) {
+                    return chain_names[name] = io::pdb::chain_identifiers[chain_names.size() % io::pdb::chain_identifiers.size()];
+                }
+                id = *free;
+            }
+            used_chain_ids += id;
+            return chain_names[name] = id;
+        };
+
         int hydrogens_found = 0;
         int deuterium_found = 0;
         for (auto& data : atom.data) {
@@ -280,7 +300,7 @@ namespace {
                 };
                 element = constants::symbols::parse_element_string(data[i_type_symbol]);
                 if (has_alt_loc)     {altLoc   = data[i_label_alt_id];}
-                if (has_chainID)     {chainID  = data[i_label_asym_id][0];}
+                if (has_chainID)     {chainID  = chain_id(data[i_label_asym_id]);}
                 if (has_ins_code)    {iCode    = data[i_PDB_ins_code];}
                 if (has_charge)      {charge   = data[i_pdbx_formal_charge];}
                 if (has_serial      && !data[i_id].starts_with('.'))            {serial     = std::stoi(data[i_id]);}
@@ -310,6 +330,13 @@ namespace {
             // check if this is a water molecule
             if (a.is_water()) {collection.add(io::pdb::PDBWater(std::move(a)));} 
             else {collection.add(std::move(a));}
+        }
+
+        if (used_chain_ids.size() < chain_names.size()) {
+            console::print_warning(
+                "CIFReader::read: The structure has " + std::to_string(chain_names.size()) + " chains, more than can be given distinct single-character "
+                "identifiers. Some chains share an identifier and may be treated as one."
+            );
         }
 
         // ensure that the occupancy column is not zeroed out, CHARMM likes to do this

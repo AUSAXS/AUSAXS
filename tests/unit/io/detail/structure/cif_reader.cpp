@@ -45,10 +45,10 @@ TEST_CASE("CIFReader::read") {
         "_atom_site.auth_atom_id\n"
         "_atom_site.pdbx_PDB_model_num\n"
         "_atom_site.calc_flag\n"
-        "ATOM   1    N N   . SER A 1 1   ? -32.928 -5.043  -33.904 0.100 45.216  0 1   SER AAA N   1 ?\n"
-        "ATOM   2    C CA  . SER A 1 1   ? -32.489 -6.122  -32.994 0.200 46.910  0 1   SER AAA CA  1 ?\n"
-        "ATOM   3    C C   . SER A 1 1   ? -30.974 -6.329  -33.145 0.300 46.121  0 1   SER AAA C   1 ?\n"
-        "ATOM   4    O O   . SER A 1 1   ? -30.318 -5.462  -33.746 0.400 50.538  0 1   SER AAA O   1 ?\n"
+        "ATOM   1    N N   . SER A 1 1   ? -32.928 -5.043  -33.904 0.100 45.216  0 1   SER A   N   1 ?\n"
+        "ATOM   2    C CA  . SER A 1 1   ? -32.489 -6.122  -32.994 0.200 46.910  0 1   SER A   CA  1 ?\n"
+        "ATOM   3    C C   . SER A 1 1   ? -30.974 -6.329  -33.145 0.300 46.121  0 1   SER A   C   1 ?\n"
+        "ATOM   4    O O   . SER A 1 1   ? -30.318 -5.462  -33.746 0.400 50.538  0 1   SER A   O   1 ?\n"
         "#\n";
     test::TempFile path(".cif", content);
 
@@ -99,6 +99,17 @@ TEST_CASE("CIFReader::read") {
     REQUIRE(atoms[3].resSeq == 1);
     REQUIRE(atoms[3].chainID == 'A');
     REQUIRE(atoms[3].tempFactor == 50.538);
+
+    SECTION("multi-character chain names stay distinct") {
+        test::TempFile multichain(".cif", content.substr(0, content.find("ATOM")) +
+            "ATOM   1    N N   . SER A 1 1   ? -32.928 -5.043  -33.904 1.0 45.216  0 1   SER AA  N   1 ?\n"
+            "ATOM   2    N N   . SER B 1 1   ? -30.318 -5.462  -33.746 1.0 50.538  0 1   SER AB  N   1 ?\n"
+            "#\n"
+        );
+        auto chains = io::detail::cif::read(multichain).atoms;
+        REQUIRE(chains.size() == 2);
+        REQUIRE(chains[0].chainID != chains[1].chainID);
+    }
 }
 
 TEST_CASE("CIFReader: file residues") {

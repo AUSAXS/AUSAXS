@@ -16,9 +16,13 @@
 #include <utility/TypeTraits.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ausaxs::io::pdb {
+    // The single-character PDB chain identifiers, in the order they are handed out.
+    inline constexpr std::string_view chain_identifiers = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+
     /**
      * @brief An abstract representation of an input PDBStructure. Handles both reading and writing of PDBStructures, and also stores the relevant PDBStructure data. 
      */
