@@ -134,10 +134,7 @@ function(setup_compile_commands)
 
         endif()
 
-        # In a shared library built with -fPIC, gcc assumes that every exported function may be replaced at load time
-        # (LD_PRELOAD), so it neither inlines one nor calls it directly, even inside its own library: small functions such as
-        # grid::Grid::to_xyz are called through the PLT from the loops. Nothing relies on replacing them. clang already assumes
-        # this, and Mach-O and DLLs have no such interposition.
+        # needed for gcc, which otherwise does not inline exported functions
         if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
             list(APPEND CompilerFlags -fno-semantic-interposition)
         endif()

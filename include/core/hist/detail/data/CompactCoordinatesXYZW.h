@@ -149,11 +149,7 @@ namespace ausaxs::hist::detail::xyzw {
      * @a inv_width is the inverse bin width. It is taken by value so the caller can read it once, outside its loops: a local copy
      * cannot be overwritten by the histogram stores in between, so the compiler keeps it in a register.
      *
-     * Bins are rounded to nearest, ties to even (std::nearbyint), as the cvtps2dq of the SSE2, AVX2 and AVX-512 kernels does.
-     * std::round, which rounds ties away from zero, has no WebAssembly instruction: it becomes a roundf call per pair, which also
-     * keeps clang from vectorizing this loop for WebAssembly SIMD. The WebAssembly and Apple builds have no hand-written kernels,
-     * and rely on clang vectorizing this loop; it is forced inline, as are the evaluators in Evaluators.h, which clang otherwise
-     * keeps out of line.
+     * Bins are rounded to nearest, ties to even (std::nearbyint).
      */
     template<int N, int W = 0, bool unit_weights = false>
     [[gnu::always_inline]] inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
