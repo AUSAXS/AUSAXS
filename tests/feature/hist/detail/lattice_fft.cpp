@@ -9,7 +9,7 @@
 #include <grid/exv/RawGridExv.h>
 #include <grid/exv/RawGridWithSurfaceExv.h>
 #include <hist/detail/BinEstimate.h>
-#include <hist/detail/GridExvFFT.h>
+#include <hist/detail/LatticeFFT.h>
 #include <hist/distribution/WeightedDistribution1D.h>
 #include <hist/scattering_model/IScatteringModel.h>
 #include <settings/All.h>
@@ -69,8 +69,8 @@ TEST_CASE("lattice::self_correlation: matches the pair loop") {
 
     int bin_count = hist::detail::required_bin_count(exv.interior);
     double inv_bin_width = hist::detail::inv_bin_width();
-    auto lattice = hist::detail::lattice::self_correlation(exv, inv_bin_width, bin_count);
-    int n = static_cast<int>(exv.interior.size());
+    auto lattice = hist::detail::lattice::self_correlation(exv.interior_sites, {exv.spacing, exv.spacing, exv.spacing}, inv_bin_width, bin_count);
+    int n =static_cast<int>(exv.interior.size());
     CHECK(total_count(lattice) == static_cast<double>(n)*(n-1));
 
     auto expected = pair_histogram(exv.interior);
@@ -130,18 +130,16 @@ TEST_CASE("lattice::correlations: matches the pair loops") {
 TEST_CASE("lattice::self_correlation: counts a small cube") {
     settings::general::verbose = false;
 
-    grid::exv::GridExcludedVolume exv;
-    exv.spacing = 2;
+    std::vector<Vector3<int>> sites;
     for (int i = 0; i < 4; ++i) {
         for (int j = 0; j < 4; ++j) {
             for (int k = 0; k < 4; ++k) {
-                exv.interior.emplace_back(2*i, 2*j, 2*k);
-                exv.interior_sites.emplace_back(i, j, k);
+                sites.emplace_back(i, j, k);
             }
         }
     }
 
-    auto lattice = hist::detail::lattice::self_correlation(exv, 1, 100);
+    auto lattice = hist::detail::lattice::self_correlation(sites, {2, 2, 2}, 1, 100);
     CHECK(total_count(lattice) == 64*63);
 
     // 3*4*4 adjacent pairs along each of the three axes, counted in both directions

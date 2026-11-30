@@ -5,7 +5,7 @@ target_sources(ausaxs_core PRIVATE
 
 	"detail/BodyTracker.cpp"
 	"detail/CompactCoordinatesFactory.cpp"
-	"detail/GridExvFFT.cpp"
+	"detail/LatticeFFT.cpp"
 	"detail/MasterHistogram.cpp"
 
 	"histogram_manager/HistogramManager.cpp"

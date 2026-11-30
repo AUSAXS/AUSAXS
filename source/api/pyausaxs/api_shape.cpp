@@ -6,7 +6,7 @@
 #include <dataset/Dataset.h>
 #include <form_factor/ExvFormFactor.h>
 #include <grid/detail/GridExcludedVolume.h>
-#include <hist/detail/GridExvFFT.h>
+#include <hist/detail/LatticeFFT.h>
 #include <hist/distribution/WeightedDistribution1D.h>
 #include <hist/scattering_model/ScatteringModelPoint.h>
 #include <math/Vector3.h>

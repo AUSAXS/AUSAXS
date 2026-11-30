@@ -3,7 +3,7 @@
 
 #if defined(POCKETFFT_AVAILABLE)
 
-#include <hist/detail/GridExvFFT.h>
+#include <hist/detail/LatticeFFT.h>
 
 #include <math/Vector3.h>
 #include <math/indexers/Indexer3D.h>
@@ -237,12 +237,6 @@ namespace {
         RealView<const double> real_box() const {return {data(), static_cast<int>(real_dims[0]), static_cast<int>(real_dims[1]), static_cast<int>(padded_row_length)};}
         static int wrap(int d, int length) {return (d + length) % length;}
     };
-}
-
-WeightedDistribution1D hist::detail::lattice::self_correlation(const grid::exv::GridExcludedVolume& exv, double inv_bin_width, int bin_count) {
-    assert(exv.interior_sites.size() == exv.interior.size() && "lattice::self_correlation: every interior position needs a lattice site");
-    assert((exv.interior_sites.empty() || 0 < exv.spacing) && "lattice::self_correlation: the lattice spacing is not set");
-    return self_correlation(exv.interior_sites, {exv.spacing, exv.spacing, exv.spacing}, inv_bin_width, bin_count);
 }
 
 WeightedDistribution1D hist::detail::lattice::self_correlation(

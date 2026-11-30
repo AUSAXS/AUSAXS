@@ -7,7 +7,7 @@
 #include <grid/exv/RawGridExv.h>
 #include <hist/detail/BinEstimate.h>
 #include <hist/detail/CompactCoordinatesFactory.h>
-#include <hist/detail/GridExvFFT.h>
+#include <hist/detail/LatticeFFT.h>
 #include <hist/distance_calculator/Calculator.h>
 #include <hist/distance_calculator/HistogramStore.h>
 #include <hist/histogram_manager/detail/GridExvHelpers.h>
@@ -15,6 +15,8 @@
 #include <hist/scattering_model/ScatteringModelAverage.h>
 #include <hist/scattering_model/ScatteringModelGrid.h>  // IWYU pragma: keep
 #include <utility/Logging.h>
+
+#include <cassert>
 
 using namespace ausaxs;
 using namespace ausaxs::hist;
@@ -57,8 +59,9 @@ std::unique_ptr<IScatteringModel> HistogramManagerMTFFGrid::calculate_all() {
 
 #if defined(POCKETFFT_AVAILABLE)
     // use the more efficient lattice transform for the self-correlation. it runs on the calling thread, overlapping with the jobs above.
+    assert(exv.interior_sites.size() == exv.interior.size() && "HistogramManagerMTFFGrid::calculate_all: every interior position needs a lattice site");
     WeightedDistribution1D p_xx_generic = detail::lattice::self_correlation(
-        exv, detail::inv_bin_width(), bin_count
+        exv.interior_sites, {exv.spacing, exv.spacing, exv.spacing}, detail::inv_bin_width(), bin_count
     );
     p_xx_generic.add_index(0, detail::WeightedEntry(data_x.size(), data_x.size(), 0)); // self-correlations
     calculator.run();
