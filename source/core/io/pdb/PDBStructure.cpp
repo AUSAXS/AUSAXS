@@ -321,7 +321,7 @@ namespace {
         if (neutron) {
             console::print_warning(
                 "PDBStructure::reduced_representation: Implicit hydrogens lose the orientation of each hydrogen, which neutrons resolve, "
-                "so the results may have a non-negligible error even at relatively small q. "
+                "so the results may have a non-negligible error even at relatively small q (see https://ausaxs.github.io/applications/sans-hydrogens/). "
                 "For accurate results, add explicit hydrogens to the structure file (in D2O, deuterium on the exchangeable sites) and keep them with 'hydrogens --keep'."
             );
         }
