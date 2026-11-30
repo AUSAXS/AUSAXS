@@ -39,7 +39,6 @@ namespace {
     int run_fitter(int argc, char const* const* argv, Radiation radiation) {
         const bool neutron = radiation == Radiation::Neutron;
         const std::string probe_name = neutron ? "SANS" : "SAXS";
-        const std::string tool_name = neutron ? "sans_fitter" : "saxs_fitter";
 
         io::ExistingFile pdb, mfile, exv_ref_file;
         cli::ConfigOptions config;
@@ -51,7 +50,7 @@ namespace {
         auto* input_m = app.add_option("input_measurement", mfile, "Path to the measured " + probe_name + " data.")->check(CLI::ExistingFile);
         cli::add_general_options(app, "output/" + std::string(neutron ? "sans" : "saxs") + "/");
         cli::add_structure_options(app);
-        cli::add_config_subcommand(app, config, neutron ? "sans" : "fit", tool_name);
+        cli::add_config_subcommand(app, config, neutron ? "sans" : "fit");
         cli::add_data_subcommand(app, probe_name);
         cli::add_molecule_subcommand(app);
 

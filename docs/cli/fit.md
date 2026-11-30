@@ -77,9 +77,9 @@ As an example, `ausaxs fit <pdb> <data> exv --model grid --fit solv --keep data 
 |`--save`            | Save settings              | Write the current settings to `config.fit.conf` in the current directory. If no input files are given, the program exits after writing it. |
 |`--log`             | Enable logging             | Write a log file. |
 
-If no settings file is given, the program looks for `config.fit.conf` in the same folder as the SAXS data file, and otherwise for one named `settings.txt`, `setting.txt`, `setup.txt`, or `config.txt`, and uses it automatically if found. 
+If no settings file is given, the program looks for `config.fit.conf` in the same folder as the SAXS data file, and uses it automatically if found. 
 
-Each tool saves its settings to its own file, `config.<tool>.conf`, which records the tool that wrote it. A settings file saved by another tool, such as `ausaxs debye`, is therefore never applied: it is refused with `config --file`, and skipped when looking for a file. A hand-written file without this record applies to every tool.
+Each tool saves its settings to its own file, `config.<tool>.conf`, and only reads its own. The settings file of another tool, such as `config.debye.conf`, is never applied: it is not looked for, and refused with `config --file`. A file with any other name is used only when given with `config --file`.
 
 > [!TIP]
 > To create a settings file, run e.g. `ausaxs fit exv --model fraser config --save` and then edit the resulting `config.fit.conf`. 

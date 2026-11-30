@@ -9,10 +9,16 @@
 #include <gpu/GPUInstaller.h>
 #include <settings/All.h>
 #include <utility/Console.h>
+#include <utility/Exceptions.h>
 #include <utility/Logging.h>
 #include <utility/StringUtils.h>
 
 using namespace ausaxs;
+
+namespace {
+    // the name of the settings file of a tool, which is what ties the file to the tool
+    std::string settings_file(const std::string& tool) {return "config." + tool + ".conf";}
+}
 
 void cli::add_general_options(CLI::App& app, const std::string& default_output) {
     app.add_option("--output,-o", settings::general::output.value, "Output folder to write the results to.")->default_val(default_output)->group("General options");
@@ -36,13 +42,13 @@ void cli::add_structure_options(CLI::App& app) {
         ->default_val(settings::general::offline.value);
 }
 
-void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool, const std::string& log_name) {
+void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool) {
     config.tool = tool;
     auto* sub_config = app.add_subcommand("config", "See and set additional options for the configuration.");
     config.file_option = sub_config->add_option("--file,-f", config.file, "The configuration file to use.")->check(CLI::ExistingFile);
-    sub_config->add_flag("--save", config.save, "Save the settings to " + settings::file_name(tool) + " in the current directory.");
-    sub_config->add_flag_callback("--log", [log_name] () { // the command line is parsed more than once, and a restart would truncate the log
-        if (!logging::logging_enabled()) {logging::start(log_name);}
+    sub_config->add_flag("--save", config.save, "Save the settings to " + settings_file(tool) + " in the current directory.");
+    sub_config->add_flag_callback("--log", [tool] () { // the command line is parsed more than once, and a restart would truncate the log
+        if (!logging::logging_enabled()) {logging::start(tool);}
     }, "Enable logging to a file.");
 }
 
@@ -118,15 +124,19 @@ std::optional<int> cli::parse(
 
     if (tool_defaults) {tool_defaults();}
     if (config.file_option->count() != 0) { // a settings file was given
-        settings::read(config.file, config.tool);
+        auto name = config.file.filename();
+        if (name.starts_with("config.") && name.ends_with(".conf") && name != settings_file(config.tool)) {
+            throw except::invalid_argument("\"" + config.file.str() + "\" is the settings file of another tool, not of \"ausaxs " + config.tool + "\".");
+        }
+        settings::read(config.file);
     } else if (discover_dir) {
-        settings::discover(discover_dir(), config.tool);
+        if (io::File file(discover_dir().str() + "/" + settings_file(config.tool)); file.exists()) {settings::read(file);}
     }
     if (auto code = parse_once()) {return code;} // the command line takes priority over the defaults and the file
 
     if (config.save) {
-        auto file = settings::file_name(config.tool);
-        settings::write(file, config.tool);
+        auto file = settings_file(config.tool);
+        settings::write(file);
         console::print_info("Settings saved to " + file + " in the current directory.");
     }
     return std::nullopt;

@@ -8,12 +8,7 @@
 #include <settings/SettingRef.h>
 #include <settings/SettingsIO.h>
 
-#include <io/File.h>
-#include <io/Folder.h>
 #include <support/temp_file.h>
-
-#include <filesystem>
-#include <string>
 
 using namespace ausaxs;
 
@@ -94,64 +89,4 @@ TEST_CASE("settings: deprecated options are ignored, unknown options throw") {
         test::TempFile file(".txt", "not_a_setting true\n");
         CHECK_THROWS(settings::read(file));
     }
-}
-
-// A saved settings file includes the defaults of the tool that wrote it, so it must not leak into another tool.
-TEST_CASE("settings: a settings file belongs to the tool that wrote it") {
-    settings::general::output = "debye_output";
-    test::TempFile file(".conf");
-    settings::write(file, "debye");
-
-    SECTION("the owner reads it") {
-        settings::general::output = "";
-        CHECK_NOTHROW(settings::read(file, "debye"));
-        CHECK(settings::general::output == "debye_output");
-    }
-
-    SECTION("another tool is refused without changing any setting") {
-        settings::general::output = "";
-        CHECK_THROWS(settings::read(file, "fit"));
-        CHECK(settings::general::output == "");
-    }
-
-    SECTION("no owner check without a tool") {
-        settings::general::output = "";
-        CHECK_NOTHROW(settings::read(file));
-        CHECK(settings::general::output == "debye_output");
-    }
-}
-
-TEST_CASE("settings: a hand-written file without an owner applies to every tool") {
-    test::TempFile file(".txt", "output hand_written\n");
-    settings::general::output = "";
-    CHECK_NOTHROW(settings::read(file, "fit"));
-    CHECK(settings::general::output == "hand_written");
-}
-
-TEST_CASE("settings: discover prefers the tool's own file and skips files of other tools") {
-    io::Folder folder("temp/ausaxs_test_" + test::detail::unique_tag());
-    folder.create();
-    auto write_file = [&] (const std::string& name, const std::string& contents) {io::File(folder.str() + "/" + name).create(contents);};
-
-    SECTION("a generic file of another tool is skipped") {
-        write_file("settings.txt", "tool debye\noutput debye_output\n");
-        settings::general::output = "";
-        CHECK_FALSE(settings::discover(folder, "fit"));
-        CHECK(settings::general::output == "");
-    }
-
-    SECTION("a generic file without an owner is used") {
-        write_file("settings.txt", "output generic\n");
-        CHECK(settings::discover(folder, "fit"));
-        CHECK(settings::general::output == "generic");
-    }
-
-    SECTION("the tool's own file wins over a generic one") {
-        write_file("settings.txt", "output generic\n");
-        write_file(settings::file_name("fit"), "tool fit\noutput own\n");
-        CHECK(settings::discover(folder, "fit"));
-        CHECK(settings::general::output == "own");
-    }
-
-    std::filesystem::remove_all(folder.str());
 }

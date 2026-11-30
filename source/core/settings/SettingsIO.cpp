@@ -8,9 +8,7 @@
 #include <utility/StringUtils.h>
 
 #include <fstream>
-#include <string_view>
 #include <unordered_map>
-#include <utility>
 
 using namespace ausaxs;
 
@@ -49,62 +47,34 @@ bool settings::detail::is_comment_char(char c) {
     }
 }
 
-namespace {
-    // the line naming the tool a settings file was written for, e.g. "tool debye"
-    constexpr std::string_view owner_key = "tool";
+void settings::read(const ::io::ExistingFile& path) {
+    console::print_info("Reading settings from file: \"" + path.str() + "\"");
 
-    struct SettingsFile {
-        std::string owner; // empty if the file names no tool
-        std::vector<std::pair<std::string, std::vector<std::string>>> options;
-    };
+    std::ifstream input(path);
+    if (!input.is_open()) {throw ausaxs::except::io_error("settings::read: Could not open setup file.");}
 
-    // read the whole file before applying anything, so a file owned by another tool changes no setting
-    SettingsFile parse_file(const ::io::ExistingFile& path) {
-        std::ifstream input(path);
-        if (!input.is_open()) {throw ausaxs::except::io_error("settings::read: Could not open setup file.");}
+    std::string line; 
+    while (getline(input, line)) {
+        if (line.empty()) {continue;}                       // skip empty lines
+        if (detail::is_comment_char(line[0])) {continue;}   // skip comments
 
-        SettingsFile file;
-        std::string line;
-        while (getline(input, line)) {
-            if (line.empty()) {continue;}                                 // skip empty lines
-            if (settings::detail::is_comment_char(line[0])) {continue;}   // skip comments
-
-            auto tokens = utility::split_quoted(line, " \t");
-            if (tokens.size() == 1) {
-                console::print_text_minor("\tsettings::read: Skipping line: \"" + line + "\" as no value could be found.");
-                continue;
-            }
-            std::string name = tokens[0];
-            tokens.erase(tokens.begin());
-            if (name == owner_key) {file.owner = tokens[0]; continue;}
-            file.options.emplace_back(std::move(name), std::move(tokens));
+        auto tokens = utility::split_quoted(line, " \t");
+        if (tokens.size() == 1) {
+            console::print_text_minor("\tsettings::read: Skipping line: \"" + line + "\" as no value could be found.");
+            continue;
         }
-        return file;
-    }
-
-    void apply(const ::io::File& path, const SettingsFile& file) {
-        console::print_info("Reading settings from file: \"" + path.str() + "\"");
-        for (const auto& [name, value] : file.options) {settings::detail::parse_option(name, value);}
+        std::string name = tokens[0];
+        tokens.erase(tokens.begin());
+        detail::parse_option(name, tokens);
     }
 }
 
-void settings::read(const ::io::ExistingFile& path, const std::string& tool) {
-    auto file = parse_file(path);
-    if (!tool.empty() && !file.owner.empty() && file.owner != tool) {
-        throw ausaxs::except::invalid_argument(
-            "settings::read: \"" + path.str() + "\" is a settings file of \"ausaxs " + file.owner + "\", not of \"ausaxs " + tool + "\"."
-        );
-    }
-    apply(path, file);
-}
-
-void settings::write(const ::io::File& path, const std::string& tool) {
+void settings::write(const ::io::File& path) {
     path.directory().create();
     std::ofstream output(path);
     if (!output.is_open()) {throw ausaxs::except::io_error("settings::write: Could not open setup file.");}
 
     output << "### Auto-generated settings file ###\n";
-    if (!tool.empty()) {output << owner_key << " " << tool << "\n";}
     for (const auto& section : settings::io::SettingSection::get_sections()) {
         output << "\n[   " << section->name << "   ]\n";
         for (const auto& setting : section->settings) {
@@ -113,29 +83,4 @@ void settings::write(const ::io::File& path, const std::string& tool) {
             output << setting->names.front() << " " << value << std::endl;
         }
     }
-}
-
-std::string settings::file_name(const std::string& tool) {
-    return "config." + tool + ".conf";
-}
-
-bool settings::discover(const ::io::Folder& path, const std::string& tool) {
-    if (::io::File own(path, "config." + tool, ".conf"); own.exists()) { // file_name(tool)
-        read(own, tool);
-        return true;
-    }
-
-    static const std::vector<std::string> generic_names = {"settings", "setting", "setup", "config"};
-    for (const auto& name : generic_names) {
-        ::io::File file(path, name, ".txt");
-        if (!file.exists()) {continue;}
-        auto contents = parse_file(file);
-        if (!contents.owner.empty() && contents.owner != tool) {
-            console::print_text("Ignoring the settings file \"" + file.str() + "\" of \"ausaxs " + contents.owner + "\".");
-            continue;
-        }
-        apply(file, contents);
-        return true;
-    }
-    return false;
 }

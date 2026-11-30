@@ -83,7 +83,7 @@ int cli_debye(int argc, char const *argv[]) {
     auto* p_wavelength = app.add_option("--wavelength", wavelength, "Add a column with the scattering angle 2θ in degrees for this wavelength in Å to the output.")->check(CLI::PositiveNumber);
     app.add_flag_callback("--neutron", [] () {settings::scattering::radiation = settings::scattering::Radiation::Neutron;},
         "Use neutron scattering lengths instead of X-ray form factors.");
-    cli::add_config_subcommand(app, config, "debye", "debye");
+    cli::add_config_subcommand(app, config, "debye");
     cli::add_molecule_subcommand(app);
     cli::add_hydrogens_subcommand(app);
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));

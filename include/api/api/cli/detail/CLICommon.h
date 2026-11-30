@@ -24,7 +24,7 @@ namespace ausaxs::cli {
         io::ExistingFile file;
         bool save = false;
         CLI::Option* file_option = nullptr;
-        std::string tool; // the tool name of the settings files, e.g. "debye" for config.debye.conf
+        std::string tool; // set by add_config_subcommand
     };
 
     /**
@@ -41,10 +41,10 @@ namespace ausaxs::cli {
     /**
      * @brief Register the config subcommand: --file, --save and --log.
      *
-     * @param tool The name of the tool on the command line, e.g. "fit". It owns the settings files the tool writes.
-     * @param log_name The name of the log file.
+     * @param tool The name of the tool on the command line, e.g. "fit". It names the tool's settings file, config.<tool>.conf,
+     *             and its log file.
      */
-    void add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool, const std::string& log_name);
+    void add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool);
 
     /**
      * @brief Register the data subcommand for a measurement file: --qmin, --qmax, --unit, --skip, --rebin and --weighted-bins.
@@ -83,9 +83,12 @@ namespace ausaxs::cli {
     /**
      * @brief Parse the command line and apply the settings in order of priority: the tool's defaults, then a settings file if one
      *        was given with config --file or is discovered, and finally the command line again. With config --save, the result
-     *        is written to the tool's settings file (see settings::file_name) in the current directory.
+     *        is written to the tool's settings file, config.<tool>.conf, in the current directory.
      *
-     * @param discover_dir The folder to look for a settings file in when none was given. Called after the first parse.
+     *        A settings file belongs to the tool its name says, so the file of another tool is refused. Other names are only
+     *        read when given explicitly with config --file.
+     *
+     * @param discover_dir The folder to look for the tool's settings file in when none was given. Called after the first parse.
      *                     If empty, no settings file is looked for.
      * @param tool_defaults Sets the settings this tool defaults differently from the other tools. Called after the first parse, so it
      *                      may overwrite the command line, which is parsed again afterwards.

@@ -30,7 +30,7 @@ int cli_rigidbody(int argc, char const *argv[]) {
     auto* p_script = app.add_option("input_script", script, "Path to the rigid-body configuration script.")->check(CLI::ExistingFile);
     cli::add_general_options(app, "output/rigidbody/");
     cli::add_structure_options(app);
-    cli::add_config_subcommand(app, config, "rigidbody", "rigidbody");
+    cli::add_config_subcommand(app, config, "rigidbody");
     cli::add_data_subcommand(app, "SAXS");
     cli::add_molecule_subcommand(app);
     cli::add_hydrogens_subcommand(app);
