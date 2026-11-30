@@ -4,7 +4,6 @@
 #include <hist/scattering_model/ScatteringModelExvBase.h>
 
 #include <form_factor/FormFactorType.h>
-#include <form_factor/lookup/FormFactorLookupFwd.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <settings/HistogramSettings.h>
 #include <utility/Exceptions.h>

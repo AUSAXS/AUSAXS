@@ -1,6 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <hist/distribution/Distribution2D.h>
 #include <hist/distribution/WeightedDistribution2D.h>
 
 using namespace ausaxs;
