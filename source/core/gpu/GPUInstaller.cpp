@@ -398,6 +398,7 @@ namespace {
      * @return Why it was not set, or empty if it was. @a tuning is then unchanged.
      */
     std::string set_tuning(abi::Tuning& tuning, std::string_view key, std::string_view value) {
+        // NOLINTNEXTLINE(readability-qualified-auto): a pointer only in libstdc++; MSVC's std::array iterator is a class
         const auto entry = std::ranges::find(tuning_keys, key, &TuningKey::name);
         if (entry == tuning_keys.end()) {return "there is no GPU setting called \"" + std::string(key) + "\"";}
 
