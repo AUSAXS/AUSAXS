@@ -5,7 +5,7 @@
 
 #include <mini/detail/Evaluation.h>
 #include <mini/detail/Parameter.h>
-#include <settings/GeneralSettings.h>
+#include <utility/Console.h>
 #include <utility/Exceptions.h>
 
 #include <functional>
@@ -113,7 +113,7 @@ mini::Landscape Minimizer::landscape(int bins) {
 
         // sanity check
         if (std::isnan(fval) || std::isinf(fval)) {
-            if (settings::general::verbose) {std::cout << "Warning in Minimizer::landscape: Function value is nan or inf and will be skipped." << std::endl;}
+            console::print_warning("Warning in Minimizer::landscape: Function value is nan or inf and will be skipped.");
             l.evals.pop_back();
             continue;
         }

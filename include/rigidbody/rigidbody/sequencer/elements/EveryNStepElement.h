@@ -16,10 +16,8 @@ namespace ausaxs::rigidbody::sequencer {
 
             void run() override;
 
-            /**
-             * @brief Get the number of iterations of the surrounding loop between each run of this block.
-             */
-            int _get_step_size() const;
+            // the contents only run on every nth iteration of the surrounding loop
+            int _count_optimization_steps(int multiplier, int depth) const override;
 
             static std::vector<std::string> _valid_arguments();
             static InlineSignature _valid_inline_arguments();

@@ -108,14 +108,15 @@ namespace {
 
 io::pdb::PDBStructure io::detail::pdb::read(const io::File& path) {
     console::print_info("Reading PDB file from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
 
     io::pdb::PDBStructure res;
     if (path.append("_part1").exists()) {
         console::print_text("File is split into multiple parts.");
+        console::increment_indent guard;
         int i = 1;
         while (path.append("_part" + std::to_string(i)).exists()) {
-            console::print_text("\tParsed file " + path.append("_part" + std::to_string(i)).str());
+            console::print_text("Parsed file " + path.append("_part" + std::to_string(i)).str());
             parse_single_file(path.append("_part" + std::to_string(i)), res);
             i++;
         }
@@ -127,7 +128,9 @@ io::pdb::PDBStructure io::detail::pdb::read(const io::File& path) {
     int n_ha = static_cast<int>(res.waters.size());
 
     console::print_text("Successfully read " + std::to_string(n_pa + n_ha) + " atomic records.");
-    if (n_ha != 0) {console::print_text("\t" + std::to_string(res.waters.size()) + " of these are hydration atoms.");}
-    console::unindent();
+    if (n_ha != 0) {
+        console::increment_indent guard;
+        console::print_text(std::to_string(res.waters.size()) + " of these are hydration atoms.");
+    }
     return res;
 }

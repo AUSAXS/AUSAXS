@@ -180,7 +180,6 @@ namespace {
                 console::print_text("Warning: CIF file missing required label \"group_PDB\". Assuming all atoms are standard ATOM records.");
                 default_to_ATOM = "ATOM";
             } if (!has_residue_name) {                  // residue name
-                console::print_text("Warning: CIF file missing required label \"" + s_residue_name + "\". Skipping implicit hydrogens for this structure.");
                 collection.supports_implicit_hydrogens = false;
                 default_to_UNK = "UNK";
             } if (!labels.contains(s_coords_x)) {        // x-coordinate
@@ -240,10 +239,7 @@ namespace {
         if (!optional_data) {
             console::print_text("CIFReader::parse_atom_site_section: Missing optional labels in \"_atom_site\" section. Loading whatever is available.");
         }
-        if (!has_atom_name) {
-            console::print_warning("\tWarning: CIF file missing label \"" + s_atom_name + "\". Skipping implicit hydrogens for this structure.");
-            collection.supports_implicit_hydrogens = false;
-        }
+        if (!has_atom_name) {collection.supports_implicit_hydrogens = false;}
 
         int i_id = 0, i_label_atom_id = 0, i_label_alt_id = 0, i_label_asym_id = 0, i_label_seq_id = 0,
             i_PDB_ins_code = 0, i_occupancy = 0, i_B_iso_or_equiv = 0, i_pdbx_formal_charge = 0
@@ -292,8 +288,9 @@ namespace {
                 if (has_occupancy   && !data[i_occupancy].starts_with('.'))     {occupancy  = std::stod(data[i_occupancy]);}
                 if (has_temp_factor && !data[i_B_iso_or_equiv].starts_with('.')) {tempFactor = std::stod(data[i_B_iso_or_equiv]);}
             } catch (const std::exception&) {
+                console::print_warning("CIFReader::parse_atom_site_section: Invalid field values in line:");
                 console::print_warning(
-                    "CIFReader::parse_atom_site_section: Invalid field values in line: \n\"" + 
+                    "\"" + 
                     std::accumulate(
                         data.begin(), data.end(), std::string(), 
                         [] (const std::string& a, const std::string& b) {return a + " " + b;}
@@ -450,11 +447,13 @@ std::vector<residue::detail::Residue> io::detail::cif::read_residue(const io::Fi
     std::string line;
     CIFSection chem_comp_atom, chem_comp_bond;
     while(getline(input, line)) {
-        if (line.find("_chem_comp_atom") != std::string::npos) {
+        // match the label prefix only; categories such as "_pdbx_chem_comp_atom_coordination" contain the pattern further in
+        line = utility::remove_leading(utility::remove_all(line, "\n\r"), " ");
+        if (line.starts_with("_chem_comp_atom")) {
             chem_comp_atom = extract_section("_chem_comp_atom", line, input);
         }
 
-        if (line.find("_chem_comp_bond") != std::string::npos) {
+        if (line.starts_with("_chem_comp_bond")) {
             chem_comp_bond = extract_section("_chem_comp_bond", line, input);
         }
     }
@@ -478,8 +477,10 @@ namespace {
         int n_ha = static_cast<int>(file.waters.size());
 
         console::print_text("Successfully read " + std::to_string(n_pa + n_ha) + " atomic records.");
-        if (n_ha != 0) {console::print_text("\t" + std::to_string(file.waters.size()) + " of these are hydration atoms.");}
-        console::unindent();
+        if (n_ha != 0) {
+            console::increment_indent guard;
+            console::print_text(std::to_string(file.waters.size()) + " of these are hydration atoms.");
+        }
         return file;
     }
 
@@ -521,7 +522,7 @@ namespace {
 
 io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
     console::print_info("Reading CIF file from \"" + path.str() + "\"");
-    console::indent();
+    console::increment_indent guard;
 
     std::ifstream input(path);
     if (!input.is_open()) {throw except::io_error("CIFReader::read: Could not open file \"" + path.str() + "\"");}

@@ -43,7 +43,7 @@ namespace {
         for (int i = 0; i < static_cast<int>(q.size()); ++i) {
             double s = q[i]*wavelength/(4*std::numbers::pi);
             if (1 < s) {
-                console::print_text("\tq > " + std::to_string(4*std::numbers::pi/wavelength) + " Å^-1 cannot be reached at a wavelength of " + std::to_string(wavelength) + " Å, so its 2θ is written as -1.");
+                console::print_text("q > " + std::to_string(4*std::numbers::pi/wavelength) + " Å^-1 cannot be reached at a wavelength of " + std::to_string(wavelength) + " Å, so its 2θ is written as -1.");
                 break;
             }
             angles[i] = 2*std::asin(s)*180/std::numbers::pi;
@@ -85,9 +85,11 @@ int cli_debye(int argc, char const *argv[]) {
         "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
     cli::add_molecule_subcommand(app);
-    cli::add_hydrogens_subcommand(app);
+    // crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    cli::add_hydrogens_subcommand(app)->add_flag_callback("--implicit", [] () {settings::molecule::implicit_hydrogens = true;},
+        "Add the implicit hydrogens of residues with standard naming to their parent atoms.");
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));
-    cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable hydrogens take their isotope composition from. Only used with --neutron."));
+    cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable implicit hydrogens take their isotope composition from. Only used with --neutron and hydrogens --implicit."));
 
     app.final_callback([&] () {
         if (config.save) {return;} // cli::parse saves the settings, and the program exits afterwards if there is no input
@@ -105,6 +107,7 @@ int cli_debye(int argc, char const *argv[]) {
             settings::scattering::radiation = settings::scattering::Radiation::XRay;
             settings::exv::exv_method = settings::exv::ExvMethod::Vacuum;
             settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
+            settings::molecule::implicit_hydrogens = false;
             settings::axes::bin_width = default_bin_width;
         };
         auto discover_dir = [&] () {return input_m->count() != 0 ? mfile.directory() : structure.directory();};
@@ -128,7 +131,7 @@ int cli_debye(int argc, char const *argv[]) {
         if (neutron) {cli::print_neutron_solvent();}
         data::Molecule molecule(structure);
         if (molecule.size_water() != 0) {
-            console::print_text("\tDiscarding " + std::to_string(molecule.size_water()) + " water molecules from the structure file.");
+            console::print_text("Discarding " + std::to_string(molecule.size_water()) + " water molecules from the structure file.");
             molecule.clear_hydration();
         }
 
@@ -153,7 +156,7 @@ int cli_debye(int argc, char const *argv[]) {
                 p_qmax->count() != 0 ? qmax : std::numeric_limits<double>::infinity()
             );
             if (measurement.size() < 3) {throw except::invalid_argument("The measurement \"" + mfile.str() + "\" has fewer than three q values in the requested range.");}
-            if (p_count->count() != 0) {console::print_text("\tIgnoring --count, since the q values are taken from the measurement.");}
+            if (p_count->count() != 0) {console::print_text("Ignoring --count, since the q values are taken from the measurement.");}
             settings::general::output += mfile.stem() + "/";
 
             // the model is evaluated directly at the measured q values, which may lie outside the predefined q-axis the SmartFitter works on

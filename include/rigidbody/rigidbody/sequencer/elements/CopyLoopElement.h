@@ -19,7 +19,8 @@ namespace ausaxs::rigidbody::sequencer {
 
             void run() override;
 
-            observer_ptr<LoopElement> _get_target() const;
+            // runs its target in-place, so it contributes exactly what the target would here
+            int _count_optimization_steps(int multiplier, int depth) const override;
 
         private:
             observer_ptr<LoopElement> owner;
