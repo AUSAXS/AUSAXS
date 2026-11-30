@@ -178,6 +178,15 @@ TEST_CASE("ExvFormFactorSet::constructor") {
         CHECK(set.get(form_factor_t::H).is_initialized());
         CHECK(set.get(form_factor_t::C).is_initialized());
     }
+
+    SECTION("deuterium displaces the volume of hydrogen") {
+        for (const auto& volumes : {
+            constants::exv::Traube, constants::exv::Voronoi_implicit_H, constants::exv::MinimumFluctuation_implicit_H,
+            constants::exv::Voronoi_explicit_H, constants::exv::MinimumFluctuation_explicit_H, constants::exv::vdw
+        }) {
+            CHECK(volumes.get(form_factor_t::D) == volumes.get(form_factor_t::H));
+        }
+    }
 }
 
 TEST_CASE("ExvFormFactorSet::get") {

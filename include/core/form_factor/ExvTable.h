@@ -111,6 +111,9 @@ namespace ausaxs::constants::exv {
                 }
                 set.volumes[static_cast<int>(row.type)] = row.*column;
             }
+
+            // the displaced volume does not depend on the isotope
+            set.volumes[static_cast<int>(ff_t::D)] = set.volumes[static_cast<int>(ff_t::H)];
             return set;
         }
     }
