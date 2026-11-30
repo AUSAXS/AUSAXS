@@ -151,8 +151,9 @@ namespace ausaxs::hist::detail::xyzw {
      *
      * Bins are rounded to nearest, ties to even (std::nearbyint), as the cvtps2dq of the SSE2, AVX2 and AVX-512 kernels does.
      * std::round, which rounds ties away from zero, has no WebAssembly instruction: it becomes a roundf call per pair, which also
-     * keeps clang from vectorizing this loop for WebAssembly SIMD. That build has no hand-written kernels, and relies on clang
-     * vectorizing this loop; it is forced inline, as are the evaluators in Evaluators.h, which clang otherwise keeps out of line.
+     * keeps clang from vectorizing this loop for WebAssembly SIMD. The WebAssembly and Apple builds have no hand-written kernels,
+     * and rely on clang vectorizing this loop; it is forced inline, as are the evaluators in Evaluators.h, which clang otherwise
+     * keeps out of line.
      */
     template<int N, int W = 0, bool unit_weights = false>
     [[gnu::always_inline]] inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {

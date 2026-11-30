@@ -47,8 +47,9 @@ namespace ausaxs::hist::detail {
         }
     }
 
-    // The evaluators are forced inline into the pair loops of CPUKernel.h. Where the distances come from the auto-vectorized
-    // xyzw::evaluate_N_scalar (WebAssembly SIMD), clang otherwise keeps evaluate16 out of line, and the profile takes 2.4x as long.
+    // The evaluators are forced inline into the pair loops of CPUKernel.h. clang decides on inlining before it vectorizes, so it
+    // sees xyzw::evaluate_N_scalar fully unrolled into 16 scalar copies, and keeps evaluate16 out of line as too costly. That is
+    // the kernel of the WebAssembly and Apple builds; in the WebAssembly build, the profile took 2.4x as long. gcc inlines it.
     template<int factor, bool unit_weights = false, BinEntry Entry>
     [[gnu::always_inline]] inline void evaluate16(std::span<Entry> p, const CompactCoordinates& data_i, const CompactCoordinates& data_j, int i, int j, float inv_width) {
         if constexpr (std::is_same_v<Entry, WeightedEntry>) {
