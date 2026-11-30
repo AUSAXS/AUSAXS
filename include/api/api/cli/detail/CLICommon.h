@@ -85,8 +85,8 @@ namespace ausaxs::cli {
      *        was given with config --file or is discovered, and finally the command line again. With config --save, the result
      *        is written to the tool's settings file, config.<tool>.conf, in the current directory.
      *
-     *        A settings file belongs to the tool its name says, so the file of another tool is refused. Other names are only
-     *        read when given explicitly with config --file.
+     *        Only the tool's own settings file is discovered. A file given with config --file is always read, with a warning
+     *        if its name says it belongs to another tool.
      *
      * @param discover_dir The folder to look for the tool's settings file in when none was given. Called after the first parse.
      *                     If empty, no settings file is looked for.

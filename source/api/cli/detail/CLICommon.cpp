@@ -9,7 +9,6 @@
 #include <gpu/GPUInstaller.h>
 #include <settings/All.h>
 #include <utility/Console.h>
-#include <utility/Exceptions.h>
 #include <utility/Logging.h>
 #include <utility/StringUtils.h>
 
@@ -126,7 +125,7 @@ std::optional<int> cli::parse(
     if (config.file_option->count() != 0) { // a settings file was given
         auto name = config.file.filename();
         if (name.starts_with("config.") && name.ends_with(".conf") && name != settings_file(config.tool)) {
-            throw except::invalid_argument("\"" + config.file.str() + "\" is the settings file of another tool, not of \"ausaxs " + config.tool + "\".");
+            console::print_warning("\"" + config.file.str() + "\" looks like the settings file of another tool, not of \"ausaxs " + config.tool + "\". Its values may include that tool's defaults.");
         }
         settings::read(config.file);
     } else if (discover_dir) {
