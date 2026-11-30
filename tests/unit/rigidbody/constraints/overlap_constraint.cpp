@@ -68,9 +68,6 @@ TEST_CASE_METHOD(fixture, "OverlapConstraint::evaluate") {
     }
 }
 
-// Under the rigid-body settings the molecule uses a partial form-factor manager, whose composite model weights each pair by its
-// form factors. The target must be taken from the same raw total that every later evaluation reads, or the penalty is offset from
-// zero at the start and its change no longer measures new overlap.
 TEST_CASE("OverlapConstraint: zero at the start of a rigid-body run") {
     settings::general::verbose = false;
     Rigidbody rigidbody(rigidbody::BodySplitter::split("tests/files/2epe.pdb", {20, 40, 60, 80, 100}));
