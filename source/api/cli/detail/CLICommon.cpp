@@ -5,8 +5,12 @@
 
 #include <constants/ConstantsAxes.h>
 #include <constants/Version.h>
+#include <data/Body.h>
+#include <data/Molecule.h>
 #include <form_factor/neutron/NeutronSolvent.h>
 #include <gpu/GPUInstaller.h>
+#include <io/Reader.h>
+#include <io/pdb/PDBStructure.h>
 #include <settings/All.h>
 #include <utility/Console.h>
 #include <utility/Logging.h>
@@ -80,7 +84,12 @@ CLI::App* cli::add_molecule_subcommand(CLI::App& app) {
 
 CLI::App* cli::add_hydrogens_subcommand(CLI::App& app) {
     auto* sub_hydrogen = app.add_subcommand("hydrogens", "See and set additional options for the handling of hydrogen atoms.");
-    sub_hydrogen->add_flag("--keep,!--discard", settings::general::keep_hydrogens.value, "Keep or discard hydrogens from the structure file.")->default_val(settings::general::keep_hydrogens.value);
+    // the two settings are one choice: the hydrogens of the file, or implicit ones in their place
+    sub_hydrogen->add_flag_function("--keep,!--discard", [] (std::int64_t count) {
+            settings::general::keep_hydrogens = 0 < count;
+            settings::molecule::implicit_hydrogens = count < 0;
+        }, "Keep the hydrogens of the structure file, or discard them and add implicit hydrogens instead."
+    )->default_str(settings::general::keep_hydrogens ? "true" : "false");
     sub_hydrogen->add_flag("--force-field-names", settings::molecule::force_field_residue_names.value,
         "Parse forcefield residue names (protonation states HID, HSE, CYX, ...; water SOL) by their forcefield meaning instead of their usual CCD definitions.")
         ->default_val(settings::molecule::force_field_residue_names.value);
@@ -95,6 +104,11 @@ void cli::add_neutron_solvent_options(CLI::App* sub) {
     sub->add_option_function<double>("--exchange", [] (double x) {settings::scattering::neutron::exchange_efficiency = x;},
         "The fraction of the exchangeable implicit hydrogens (bound to N, O or S) that takes the isotope composition of the solvent, from 0 to 1. The default is 1, full exchange.")
         ->check(CLI::Range(0., 1.));
+}
+
+void cli::set_explicit_hydrogen_defaults() {
+    settings::general::keep_hydrogens = true;
+    settings::molecule::implicit_hydrogens = false;
 }
 
 std::optional<int> cli::parse(
@@ -139,4 +153,19 @@ void cli::print_neutron_solvent() {
         "(" + utility::round_double(density, 4) + " fm/A^3), exchange efficiency "
         + utility::round_double(100*settings::scattering::neutron::exchange_efficiency, 1) + "%."
     );
+}
+
+data::Molecule cli::load_molecule(const io::File& path) {
+    auto structure = io::Reader::read(path);
+
+    // the displaced volume tables differ for explicit and implicit hydrogens, so the choice is made before the molecule is built
+    if (settings::general::keep_hydrogens && !structure.has_explicit_hydrogens) {
+        console::print_text("No explicit hydrogens found. Using implicit hydrogens instead.");
+        settings::general::keep_hydrogens = false;
+        settings::molecule::implicit_hydrogens = true;
+    }
+
+    std::vector<data::Body> bodies;
+    bodies.emplace_back(structure);
+    return data::Molecule(std::move(bodies));
 }

@@ -83,9 +83,11 @@ int cli_debye(int argc, char const *argv[]) {
     app.add_flag("--neutron", neutron, "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
     cli::add_molecule_subcommand(app);
-    // crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    // the structure is calculated as given, and crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    cli::set_explicit_hydrogen_defaults();
     cli::add_hydrogens_subcommand(app)->add_flag("--implicit", implicit_hydrogens,
-        "Add the implicit hydrogens of residues with standard naming to their parent atoms.")->default_val(implicit_hydrogens);
+        "Discard the hydrogens of the structure file, and add the implicit hydrogens of residues with standard naming to their parent atoms instead.")
+        ->default_val(implicit_hydrogens);
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));
     cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable implicit hydrogens take their isotope composition from. Only used with --neutron and hydrogens --implicit."));
 
@@ -111,6 +113,7 @@ int cli_debye(int argc, char const *argv[]) {
         settings::exv::exv_method = points ? settings::exv::ExvMethod::None : settings::exv::ExvMethod::Vacuum;
         settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
         settings::molecule::implicit_hydrogens = implicit_hydrogens;
+        if (implicit_hydrogens) {settings::general::keep_hydrogens = false;} // they replace the hydrogens of the file
         if (p_bin_width->count() == 0) {settings::axes::bin_width = default_bin_width;}
         settings::validate_settings();
 
