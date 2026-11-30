@@ -50,7 +50,7 @@ namespace {
         auto* input_m = app.add_option("input_measurement", mfile, "Path to the measured " + probe_name + " data.")->check(CLI::ExistingFile);
         cli::add_general_options(app, "output/" + std::string(neutron ? "sans" : "saxs") + "/");
         cli::add_structure_options(app);
-        cli::add_config_subcommand(app, config, neutron ? "sans" : "fit");
+        cli::add_config_subcommand(app, config, neutron ? "sans" : "saxs");
         cli::add_data_subcommand(app, probe_name);
         cli::add_molecule_subcommand(app);
 

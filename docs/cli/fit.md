@@ -73,16 +73,14 @@ As an example, `ausaxs fit <pdb> <data> exv --model grid --fit solv --keep data 
 ### `config` group
 | Argument           | Name                       | Description |
 |--------------------|----------------------------|-------------|
-|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. Options given on the command line take precedence over the file. A file saved by another tool is read with a warning. |
-|`--save`            | Save settings              | Write the current settings to `config.fit.conf` in the current directory. If no input files are given, the program exits after writing it. |
+|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. Options given on the command line take precedence over the file. |
+|`--save`            | Save settings              | Write the current settings to `config.saxs.conf` in the current directory. If no input files are given, the program exits after writing it. |
 |`--log`             | Enable logging             | Write a log file. |
 
-If no settings file is given, the program looks for `config.fit.conf` in the same folder as the SAXS data file, and uses it automatically if found. 
-
-Each tool saves its settings to its own file, `config.<tool>.conf`, and only looks for its own. The settings file of another tool, such as `config.debye.conf`, can still be used with `config --file`, but a warning is printed, since it holds the defaults of that tool. A file with any other name is used only when given with `config --file`.
+If no settings file is given, the program looks for `config.saxs.conf` in the same folder as the SAXS data file, and uses it automatically if found. 
 
 > [!TIP]
-> To create a settings file, run e.g. `ausaxs fit exv --model fraser config --save` and then edit the resulting `config.fit.conf`. 
+> To create a settings file, run e.g. `ausaxs fit exv --model fraser config --save` and then edit the resulting `config.saxs.conf`. 
 
 ### `data` group
 | Argument           | Name                       | Description |

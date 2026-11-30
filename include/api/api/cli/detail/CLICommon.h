@@ -41,7 +41,7 @@ namespace ausaxs::cli {
     /**
      * @brief Register the config subcommand: --file, --save and --log.
      *
-     * @param tool The name of the tool on the command line, e.g. "fit". It names the tool's settings file, config.<tool>.conf,
+     * @param tool The name of the tool on the command line, e.g. "saxs". It names the tool's settings file, config.<tool>.conf,
      *             and its log file.
      */
     void add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool);

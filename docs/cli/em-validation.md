@@ -58,7 +58,7 @@ As for the [SAXS fitter](fit.md#argument-groups), most arguments are sorted into
 ### `config` group
 | Argument           | Name                       | Description |
 |--------------------|----------------------------|-------------|
-|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. A file saved by another tool is read with a warning. |
+|`-f`, `--file`      | Set settings file          | Read a settings file. This file can be used to easily set new default values for most arguments. |
 |`--save`            | Save settings              | Write the current settings to `config.em.conf` in the current directory. |
 |`--log`             | Enable logging             | Write a log file. |
 
@@ -88,7 +88,7 @@ As for the [SAXS fitter](fit.md#argument-groups), most arguments are sorted into
 | `--verbose`, `--quiet` | Toggle progress information | With `--quiet`, no optional progress information will be printed to the console. |
 
 ### Settings file
-The settings file is a handy tool for setting new default values. All arguments (and even some additional options) can be set in this file, and then automatically be used in future runs. The settings file can either be manually set using the `config --file` argument, or by placing a file named `config.em.conf` in the same folder as the SAXS datafile, in which case it will be automatically found and used. The settings files of other tools are not looked for, as described for [`ausaxs fit`](fit.md#config-group). Options from the command line take precedence over the settings file. To get a template, run `ausaxs em config --save`. 
+The settings file is a handy tool for setting new default values. All arguments (and even some additional options) can be set in this file, and then automatically be used in future runs. The settings file can either be manually set using the `config --file` argument, or by placing a file named `config.em.conf` in the same folder as the SAXS datafile, in which case it will be automatically found and used. Options from the command line take precedence over the settings file. To get a template, run `ausaxs em config --save`. 
 
 The most useful option beyond the arguments from the argument list is `format`, which sets the format of the outputted figures. 
 
