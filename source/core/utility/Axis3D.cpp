@@ -59,9 +59,9 @@ void Axis3D::rebin(double width) noexcept {
 
 double Axis3D::width() const {
     assert(x.bins != 0 && y.bins != 0 && z.bins != 0 && "Axis3D::width(): Cannot calculate width of an empty axis.");
-    auto xw = x.width();
-    [[maybe_unused]] auto yw = y.width();
-    [[maybe_unused]] auto zw = z.width();
-    assert(xw == yw && xw == zw && "Axis3D::width(): Cannot calculate width of an axis with non-uniform bin widths.");
-    return xw;
+    assert([&] () {
+        auto xw = x.width();
+        return xw == y.width() && xw == z.width();
+    }() && "Axis3D::width(): Cannot calculate width of an axis with non-uniform bin widths.");
+    return x.width();
 }

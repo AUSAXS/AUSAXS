@@ -258,26 +258,25 @@ void SmartFitter::set_guess(const std::vector<mini::Parameter>& guess) {
             if (!enabled_fit_parameters.hydration) {throw except::invalid_argument("SmartFitter::set_guess: Cannot set hydration scaling factor when hydration is disabled.");}
             order.emplace_back(0, i);
         } else if (guess[i].name == constants::fit::to_string(constants::fit::Parameters::SCALING_EXV)) {
-            assert(enabled_fit_parameters.excluded_volume && "SmartFitter::set_guess: Cannot set excluded volume scaling factor when excluded volume is disabled.");
+            if (!enabled_fit_parameters.excluded_volume) {throw except::invalid_argument("SmartFitter::set_guess: Cannot set excluded volume scaling factor when excluded volume is disabled.");}
             order.emplace_back(1, i);
         } else if (guess[i].name == constants::fit::to_string(constants::fit::Parameters::SCALING_RHO)) {
-            assert(enabled_fit_parameters.solvent_density && "SmartFitter::set_guess: Cannot set solvent density scaling factor when solvent density is disabled.");
+            if (!enabled_fit_parameters.solvent_density) {throw except::invalid_argument("SmartFitter::set_guess: Cannot set solvent density scaling factor when solvent density is disabled.");}
             order.emplace_back(2, i);
         } else if (guess[i].name == constants::fit::to_string(constants::fit::Parameters::DEBYE_WALLER_ATOMIC)) {
-            assert(enabled_fit_parameters.atomic_debye_waller && "SmartFitter::set_guess: Cannot set atomic Debye-Waller factor when atomic Debye-Waller is disabled.");
+            if (!enabled_fit_parameters.atomic_debye_waller) {throw except::invalid_argument("SmartFitter::set_guess: Cannot set atomic Debye-Waller factor when atomic Debye-Waller is disabled.");}
             order.emplace_back(3, i);
         } else if (guess[i].name == constants::fit::to_string(constants::fit::Parameters::DEBYE_WALLER_EXV)) {
-            assert(enabled_fit_parameters.exv_debye_waller && "SmartFitter::set_guess: Cannot set excluded volume Debye-Waller factor when excluded volume Debye-Waller is disabled.");
+            if (!enabled_fit_parameters.exv_debye_waller) {throw except::invalid_argument("SmartFitter::set_guess: Cannot set excluded volume Debye-Waller factor when excluded volume Debye-Waller is disabled.");}
             order.emplace_back(4, i);
         } else {
-            assert(false && "SmartFitter::set_guess: Unknown parameter name.");
+            throw except::invalid_argument("SmartFitter::set_guess: Unknown parameter name: \"" + guess[i].name + "\"");
         }
     }
     std::ranges::sort(order);
-    assert(
-        std::ranges::adjacent_find(order, [] (const auto& a, const auto& b) {return a.first == b.first;}) == order.end()
-        && "SmartFitter::set_guess: The same parameter was supplied more than once."
-    );
+    if (std::ranges::adjacent_find(order, [] (const auto& a, const auto& b) {return a.first == b.first;}) != order.end()) {
+        throw except::invalid_argument("SmartFitter::set_guess: The same parameter was supplied more than once.");
+    }
 
     this->guess.clear();
     this->guess.reserve(order.size());

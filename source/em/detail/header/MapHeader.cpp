@@ -66,6 +66,7 @@ template Axis3D em::detail::header::make_axes<MRCData>(const MRCData&) noexcept;
 template Axis3D em::detail::header::make_axes<RECData>(const RECData&) noexcept;
 
 int IMapHeader::get_byte_size() const {
+    // unknown or unsupported modes from a map file already throw in get_data_type; every type it returns has a byte size
     assert(byte_sizes.contains(get_data_type()) && "MRCHeader::get_byte_size: Unknown data type.");
     return static_cast<int>(byte_sizes.at(get_data_type()));
 }
