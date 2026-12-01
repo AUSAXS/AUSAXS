@@ -82,7 +82,6 @@ int cli_debye(int argc, char const *argv[]) {
     auto* p_wavelength = app.add_option("--wavelength", wavelength, "Add a column with the scattering angle 2θ in degrees for this wavelength in Å to the output.")->check(CLI::PositiveNumber);
     app.add_flag("--neutron", neutron, "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
-    cli::add_molecule_subcommand(app);
     // the structure is calculated as given, and crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
     cli::set_explicit_hydrogen_defaults();
     cli::add_hydrogens_subcommand(app)->add_flag("--implicit", implicit_hydrogens,

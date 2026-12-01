@@ -144,22 +144,47 @@ void PDBStructure::update(std::vector<PDBAtom>& patoms, std::vector<PDBWater>& h
     waters = hatoms;
 }
 
+namespace {
+    /**
+     * @brief Append an atom, keeping a single conformer of its residue: the more occupied one, the one already present on ties.
+     *
+     * The conformers of a residue are listed together, so only the atoms of its residue at the end of the vector need to be searched. These hold at most
+     * one altLoc, since every addition enforces it. The occupancy of a conformer is the same for all its atoms, so the first atom of a new conformer
+     * decides between the two.
+     */
+    template<typename T>
+    void add_one_conformer(std::vector<T>& atoms, T&& a) {
+        if (!a.altLoc.empty()) {
+            auto residue = std::find_if_not(atoms.rbegin(), atoms.rend(), [&a] (const T& b) {
+                return b.chainID == a.chainID && b.resSeq == a.resSeq && b.iCode == a.iCode;
+            }).base();
+            auto kept = std::find_if(residue, atoms.end(), [&a] (const T& b) {return !b.altLoc.empty() && b.altLoc != a.altLoc;});
+            if (kept != atoms.end()) {
+                if (a.occupancy <= kept->occupancy) {return;}
+                std::string discarded = kept->altLoc;
+                atoms.erase(std::remove_if(kept, atoms.end(), [&discarded] (const T& b) {return b.altLoc == discarded;}), atoms.end());
+            }
+        }
+        atoms.push_back(std::forward<T>(a));
+    }
+}
+
 void PDBStructure::add(const PDBAtom& a) {
     has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
-    atoms.push_back(a);
+    add_one_conformer(atoms, PDBAtom(a));
 }
 
 void PDBStructure::add(PDBAtom&& a) {
     has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
-    atoms.push_back(std::move(a));
+    add_one_conformer(atoms, std::move(a));
 }
 
 void PDBStructure::add(const PDBWater& w) {
-    waters.push_back(w);
+    add_one_conformer(waters, PDBWater(w));
 }
 
 void PDBStructure::add(PDBWater&& w) {
-    waters.push_back(std::move(w));
+    add_one_conformer(waters, std::move(w));
 }
 
 void PDBStructure::add(const Terminate& ter) {
