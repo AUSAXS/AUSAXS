@@ -116,7 +116,7 @@ namespace {
         try {
             auto set_probe = [radiation] () {settings::scattering::radiation = radiation;}; // also before saving the settings
             if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();}, set_probe)) {return *code;}
-            if (config.save && (!input_s->count() || !input_m->count())) {return 0;}
+            if (config.save && (input_s->count() == 0 || input_m->count() == 0)) {return 0;}
             set_probe(); // the tool decides the probe, also over a settings file
             settings::validate_settings();
 

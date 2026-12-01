@@ -65,7 +65,7 @@ int cli_em_fitter(int argc, char const *argv[]) {
     //###################//
     try {
         if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();})) {return *code;}
-        if (config.save && (!input_map->count() || !input_saxs->count())) {return 0;}
+        if (config.save && (input_map->count() == 0 || input_saxs->count() == 0)) {return 0;}
 
         bool simulate = input_saxs->count() == 0u; // no SAXS measurement -> output a raw profile instead of fitting
 
