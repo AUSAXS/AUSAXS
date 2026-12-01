@@ -69,9 +69,35 @@ jobs:
             --filter 'source/' \
             --filter 'include/' \
             --exclude '.*_deps/.*' \
+            --exclude-throw-branches \
+            --exclude-unreachable-branches \
             --cobertura-pretty \
             --output coverage.xml \
             build-asan-coverage
+
+      # TEMPORARY (comparison for the branch-counting change): the same report without the two branch filters.
+      - name: Generate unfiltered coverage report
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
+        run: |
+          gcovr --root . \
+            --object-directory build-asan-coverage \
+            --exclude-directories '.*/_deps$' \
+            --filter 'source/' \
+            --filter 'include/' \
+            --exclude '.*_deps/.*' \
+            --cobertura-pretty \
+            --output coverage-unfiltered.xml \
+            build-asan-coverage
+
+      - name: Upload coverage reports
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: |
+            coverage.xml
+            coverage-unfiltered.xml
+          retention-days: 14
 
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
