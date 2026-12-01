@@ -3,7 +3,6 @@
 #include <data/Body.h>
 #include <data/Molecule.h>
 #include <grid/Grid.h>
-#include <grid/detail/GridSurfaceDetection.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGrid.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGridScalableExv.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGridSurface.h>
