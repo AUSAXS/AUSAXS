@@ -4,10 +4,10 @@
 
 #include <data/Body.h>
 #include <data/Molecule.h>
-#include <rigidbody/constraints/OverlapConstraint.h>
+#include <hist/scattering_model/IScatteringModel.h>  // IWYU pragma: keep
 #include <rigidbody/BodySplitter.h>
 #include <rigidbody/Rigidbody.h>
-#include <hist/scattering_model/IScatteringModel.h>
+#include <rigidbody/constraints/OverlapConstraint.h>
 #include <settings/All.h>
 
 using namespace ausaxs;

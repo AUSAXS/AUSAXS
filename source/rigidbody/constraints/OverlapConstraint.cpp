@@ -5,7 +5,6 @@
 
 #include <data/Molecule.h>
 #include <hist/scattering_model/DistanceHistogram.h>
-#include <hist/scattering_model/IScatteringModel.h>
 #include <utility/Console.h>
 #include <utility/Logging.h>
 
