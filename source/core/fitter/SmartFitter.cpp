@@ -212,6 +212,7 @@ std::vector<double> SmartFitter::fit_params_only() {
     enabled_fit_parameters = EnabledFitParameters::initialize_from_settings();
     enabled_fit_parameters.validate_model(model.get());
     if (guess.empty()) {guess = get_default_guess();}
+    if (enabled_fit_parameters.get_enabled_pars_count() == 0) {return {};} // only the inner linear fit remains
 
     auto mini = mini::create_minimizer(algorithm, [this] (const std::vector<double>& params) {return get_residuals(params);}, guess);
     return mini->minimize().get_parameter_values();

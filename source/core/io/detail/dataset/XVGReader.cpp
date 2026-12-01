@@ -21,6 +21,7 @@ namespace {
         const std::vector<std::string>& header, const std::vector<int>& col_number, std::vector<std::vector<double>>& row_data, 
         const io::ExistingFile& path, int expected_cols
     ) {
+        if (row_data.empty()) {throw except::io_error("XVGReader::parse_data: No data could be read from the file.");}
         int mode = stats::mode(col_number);
 
         // sanity check: comparing the detected number of columns with the header
