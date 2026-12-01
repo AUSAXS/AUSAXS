@@ -134,6 +134,11 @@ function(setup_compile_commands)
 
         endif()
 
+        # needed for gcc, which otherwise does not inline exported functions
+        if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            list(APPEND CompilerFlags -fno-semantic-interposition)
+        endif()
+
         list(APPEND CompilerFlags ${MARCH_FLAG})
     endif()
 
