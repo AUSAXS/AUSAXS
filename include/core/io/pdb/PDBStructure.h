@@ -126,5 +126,8 @@ namespace ausaxs::io::pdb {
             std::vector<PDBAtom> atoms;
             std::vector<PDBWater> waters;
             bool supports_implicit_hydrogens = true;
+
+            // Whether the atoms include hydrogens.
+            bool has_explicit_hydrogens = false;
     };
 }

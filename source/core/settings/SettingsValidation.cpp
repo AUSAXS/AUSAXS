@@ -71,7 +71,13 @@ void settings::validate_settings() {
         }
     }
 
-    {   // if the user wants to keep hydrogens, they should be treated explicitly
+    {   // kept hydrogens are explicit, so none are added implicitly on top of them
         if (settings::general::keep_hydrogens) {settings::molecule::implicit_hydrogens = false;}
+        else if (!settings::molecule::implicit_hydrogens) { // used as given, but rarely intended
+            console::print_warning(
+                "Warning: Hydrogens are neither kept from the structure file nor added implicitly, so the molecule has none. "
+                "Use 'hydrogens --keep' to include those of the structure file."
+            );
+        }
     }
 }

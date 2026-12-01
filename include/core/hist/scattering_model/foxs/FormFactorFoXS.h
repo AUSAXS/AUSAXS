@@ -39,6 +39,7 @@ namespace ausaxs::form_factor::foxs {
             static FormFactorFoXS get_form_factor(form_factor_t type) {
                 switch (type) {
                     case form_factor_t::WATER:              [[fallthrough]];
+                    case form_factor_t::D:                  [[fallthrough]]; // the same electrons as hydrogen
                     case form_factor_t::H:                  return {0.999953};
                     case form_factor_t::C:                  return {5.9992};
                     case form_factor_t::N:                  return {6.9946};
@@ -96,6 +97,7 @@ namespace ausaxs::form_factor::foxs {
             static FormFactorFoXS get_form_factor(form_factor_t type) {
                 switch (type) {
                     case form_factor_t::WATER:  [[fallthrough]];
+                    case form_factor_t::D:      [[fallthrough]]; // the same displaced volume as hydrogen
                     case form_factor_t::H:      return {1.7201};
                     case form_factor_t::C:      return {5.49096};
                     case form_factor_t::N:      return {0.83166};

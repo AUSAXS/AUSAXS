@@ -56,7 +56,7 @@ io::pdb::PDBStructure io::detail::xyz::read(const io::File& path) {
         atom.coordinates().x() = std::stod(tokens[1]);
         atom.coordinates().y() = std::stod(tokens[2]);
         atom.coordinates().z() = std::stod(tokens[3]);
-        res.atoms.emplace_back(std::move(atom));
+        res.add(std::move(atom));
     }
 
     // only single-frame files: anything but blank lines after the atoms is either another frame or a wrong atom count

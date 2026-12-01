@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <data/DataFwd.h>
 #include <io/ExistingFile.h>
 #include <io/Folder.h>
 
@@ -72,6 +73,13 @@ namespace ausaxs::cli {
     void add_grid_width_option(CLI::App* sub);
 
     /**
+     * @brief Make the hydrogens of the structure file the default, instead of implicit ones. Used by the tools whose results depend on
+     *        where each hydrogen is, such as those using neutrons. A settings file and the command line both take priority over it.
+     *        Called before the options are registered, so that --help shows it.
+     */
+    void set_explicit_hydrogen_defaults();
+
+    /**
      * @brief Parse the command line, read a settings file if one was given with config --file or is discovered, and then parse
      *        the command line again so that it takes priority over the file.
      *
@@ -87,4 +95,9 @@ namespace ausaxs::cli {
      * @brief Print the neutron solvent and the exchange efficiency the calculation assumes.
      */
     void print_neutron_solvent();
+
+    /**
+     * @brief Load a structure file. Under 'hydrogens --keep', a file without hydrogens gets implicit hydrogens instead.
+     */
+    data::Molecule load_molecule(const io::File& path);
 }

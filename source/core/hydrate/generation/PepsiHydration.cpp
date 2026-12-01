@@ -32,7 +32,7 @@ PepsiHydration::~PepsiHydration() = default;
 namespace {
     auto get_shell_width(double Rg) {
         double a = (5. - 3.)/(20.-15.);
-        return std::clamp(a*Rg, 3., 5.);
+        return std::clamp(3. + a*(Rg - 15.), 3., 5.);
     }
 }
 

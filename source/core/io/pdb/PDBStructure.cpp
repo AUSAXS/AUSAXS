@@ -8,10 +8,11 @@
 #include <data/Molecule.h>
 #include <io/pdb/PDBAtom.h>
 #include <io/pdb/PDBWater.h>
+#include <settings/GeneralSettings.h>
 #include <settings/MoleculeSettings.h>
+#include <settings/ScatteringSettings.h>
 #include <utility/Console.h>
 
-#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <string>
@@ -25,11 +26,18 @@ PDBStructure::PDBStructure() = default;
 
 PDBStructure::~PDBStructure() = default;
 
-PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters) : atoms(atoms), waters(waters) {}
+PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters) : waters(waters) {
+    this->atoms.reserve(atoms.size());
+    for (const auto& a : atoms) {add(a);} // the copy also records whether there are hydrogens
+}
 
 PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters, Header header, Footer footer, Terminate terminate)
-    : header(std::move(header)), footer(std::move(footer)), terminate(std::move(terminate)), atoms(atoms), waters(waters) 
-{}
+    : PDBStructure(atoms, waters)
+{
+    this->header = std::move(header);
+    this->footer = std::move(footer);
+    this->terminate = std::move(terminate);
+}
 
 // A PDB chain identifier is a single character, so the writer cannot simply count upwards. The available identifiers are cycled instead, which keeps the
 // output well-formed for structures with more chains than there are letters. Such a structure cannot be written without ambiguity anyway.
@@ -46,7 +54,7 @@ namespace {
         return i == std::string_view::npos ? 0 : static_cast<int>(i);
     }
 
-    auto add_single_body = [] (std::vector<PDBAtom>& atoms, std::vector<PDBWater>& waters, const data::Body& body, int& serial, int& residue_serial, int& chain) {
+    auto add_single_body = [] (std::vector<PDBAtom>& atoms, std::vector<PDBWater>& waters, bool& has_hydrogens, const data::Body& body, int& serial, int& residue_serial, int& chain) {
         auto b = body.symmetry().explicit_structure();
         auto asize = body.size_atom();
         auto batoms = b.atoms;
@@ -90,6 +98,7 @@ namespace {
 
             // elements without a form factor type of their own (Po, M, dummy, ...) share OTHER, which maps back to argon, so the source element must be preferred
             constants::atom_t element = (elem && (*elem)[midx] != constants::atom_t::unknown) ? (*elem)[midx] : form_factor::to_atom_type(a.form_factor_type());
+            has_hydrogens |= constants::symbols::is_hydrogen(element);
 
             atoms.emplace_back(
                 ++serial, name, "", resName, chain_identifier(chain), resSeq, "", a.coordinates(), occupancy, 1, element, ""
@@ -111,7 +120,7 @@ PDBStructure::PDBStructure(const data::Body& body) {
     int chain = -1; // add_single_body advances to the first identifier before using it
     atoms.reserve(body.size_atom()*(body.size_symmetry()+1));
     waters.reserve(body.symmetry().size_water_total());
-    add_single_body(this->atoms, this->waters, body, serial, residue_serial, chain);
+    add_single_body(this->atoms, this->waters, this->has_explicit_hydrogens, body, serial, residue_serial, chain);
     refresh();
 }
 
@@ -122,13 +131,16 @@ PDBStructure::PDBStructure(const data::Molecule& molecule) {
     atoms.reserve(molecule.size_atom());
     waters.reserve(molecule.size_water());
     for (const auto& body : molecule.get_bodies()) {
-        add_single_body(this->atoms, this->waters, body, serial, residue_serial, chain);
+        add_single_body(this->atoms, this->waters, this->has_explicit_hydrogens, body, serial, residue_serial, chain);
     }
     refresh();
 }
 
 void PDBStructure::update(std::vector<PDBAtom>& patoms, std::vector<PDBWater>& hatoms) {
-    atoms = patoms;
+    atoms.clear();
+    atoms.reserve(patoms.size());
+    has_explicit_hydrogens = false;
+    for (const auto& a : patoms) {add(a);} // the copy also records whether there are hydrogens
     waters = hatoms;
 }
 
@@ -158,10 +170,12 @@ namespace {
 }
 
 void PDBStructure::add(const PDBAtom& a) {
+    has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
     add_one_conformer(atoms, PDBAtom(a));
 }
 
 void PDBStructure::add(PDBAtom&& a) {
+    has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
     add_one_conformer(atoms, std::move(a));
 }
 
@@ -303,20 +317,38 @@ namespace {
 
         // a sub-step of loading the structure, so its messages nest under the reader output
         console::increment_indent guard;
-        if (!structure.supports_implicit_hydrogens) {
-            console::print_text("PDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+
+        // hydrogens kept from the file are used as they are; only a structure without any gets them implicitly
+        if (structure.has_explicit_hydrogens) {
+            if (!settings::general::keep_hydrogens) {
+                console::print_warning("PDBStructure::reduced_representation: The molecule already contains explicit hydrogen atoms. Skipping implicit addition.");
+            }
             return hydrogens;
         }
 
-        // sanity check: if the structure already contains hydrogens, don't implicitly add more
-        if (std::ranges::any_of(structure.atoms, [] (const PDBAtom& a) {return constants::symbols::is_hydrogen(a.element);})) {
-            console::print_warning("PDBStructure::reduced_representation: The molecule already contains explicit hydrogen atoms. Skipping implicit addition.");
+        const bool neutron = settings::scattering::radiation == settings::scattering::Radiation::Neutron;
+        if (!structure.supports_implicit_hydrogens) {
+            if (neutron) {
+                console::print_warning(
+                    "PDBStructure::reduced_representation: This structure has no hydrogens, and lacks the residue and atom naming required to add them implicitly. "
+                    "If the molecule has hydrogens, add them to the structure file: they dominate neutron scattering."
+                );
+            } else {
+                console::print_text("PDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+            }
             return hydrogens;
         }
 
         int unknown_res_count = 0;
         console::print_text("Adding implicit hydrogens to the molecule.");
         console::increment_indent guard_step; // unknown residues are reported while looking them up
+        if (neutron) {
+            console::print_warning(
+                "PDBStructure::reduced_representation: Implicit hydrogens lose the orientation of each hydrogen, which neutrons resolve, "
+                "so the results may have a non-negligible error even at relatively small q (see https://ausaxs.github.io/applications/sans-hydrogens/). "
+                "For accurate results, add explicit hydrogens to the structure file (in D2O, deuterium on the exchangeable sites) and keep them with 'hydrogens --keep'."
+            );
+        }
         for (int i = 0; i < static_cast<int>(structure.atoms.size()); ++i) {
             const auto& a = structure.atoms[i];
 
