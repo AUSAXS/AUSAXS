@@ -4,7 +4,6 @@
 #pragma once
 
 #include <hydrate/generation/GridBasedHydration.h>
-#include <math/MathFwd.h>
 
 namespace ausaxs::hydrate {
     /**
@@ -26,12 +25,5 @@ namespace ausaxs::hydrate {
 
         private:
             void initialize() override;
-
-            /**
-            * @brief Check if a water molecule can be placed at the given location. 
-            * @param loc the location to be checked. 
-            * @return True if this is an acceptable location, false otherwise.
-            */
-            bool collision_check(const Vector3<int>& loc, double ra) const;
     };
 }
