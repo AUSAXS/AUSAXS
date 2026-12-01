@@ -25,9 +25,9 @@ TEST_CASE("Distribution1D::Distribution1D") {
 
     SECTION("from WeightedDistribution1D") {
         hist::WeightedDistribution1D wdist(10);
-        wdist.set_content(0, 1);
-        wdist.set_content(1, 2);
-        wdist.set_content(2, 3);
+        wdist.index(0).value = 1;
+        wdist.index(1).value = 2;
+        wdist.index(2).value = 3;
 
         hist::Distribution1D dist(wdist);
         CHECK(dist.size() == 10);
