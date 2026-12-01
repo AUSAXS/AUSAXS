@@ -85,9 +85,13 @@ int cli_debye(int argc, char const *argv[]) {
         "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
     cli::add_molecule_subcommand(app);
-    // crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
-    cli::add_hydrogens_subcommand(app)->add_flag_callback("--implicit", [] () {settings::molecule::implicit_hydrogens = true;},
-        "Add the implicit hydrogens of residues with standard naming to their parent atoms.");
+    // the structure is calculated as given, and crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    cli::set_explicit_hydrogen_defaults();
+    cli::add_hydrogens_subcommand(app)->add_flag_callback("--implicit", [] () {
+            settings::molecule::implicit_hydrogens = true;
+            settings::general::keep_hydrogens = false; // they replace the hydrogens of the file
+        },
+        "Discard the hydrogens of the structure file, and add the implicit hydrogens of residues with standard naming to their parent atoms instead.");
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));
     cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable implicit hydrogens take their isotope composition from. Only used with --neutron and hydrogens --implicit."));
 
@@ -107,7 +111,7 @@ int cli_debye(int argc, char const *argv[]) {
             settings::scattering::radiation = settings::scattering::Radiation::XRay;
             settings::exv::exv_method = settings::exv::ExvMethod::Vacuum;
             settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
-            settings::molecule::implicit_hydrogens = false;
+            cli::set_explicit_hydrogen_defaults(); // the structure is calculated as given
             settings::axes::bin_width = default_bin_width;
         };
         auto discover_dir = [&] () {return input_m->count() != 0 ? mfile.directory() : structure.directory();};

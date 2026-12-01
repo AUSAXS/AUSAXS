@@ -4,7 +4,6 @@
 #include <hist/scattering_model/ScatteringModelExvBase.h>
 
 #include <form_factor/FormFactorType.h>
-#include <form_factor/lookup/FormFactorLookupFwd.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <settings/HistogramSettings.h>
 #include <utility/Exceptions.h>
@@ -177,48 +176,6 @@ const std::vector<double>& ScatteringModelExvBase::get_aa_self_weights() const {
 
 double ScatteringModelExvBase::get_ww_self_weight() const {
     return self_weights.ww;
-}
-
-const Distribution3D<hist::Shape::Triangular>& ScatteringModelExvBase::get_aa_counts_by_ff() const {
-    static Distribution3D<hist::Shape::Triangular> ret;
-    ret = distance_profiles.aa;
-    for (int ff1 = form_factor::start_index_for_explicit_exv(); ff1 < form_factor::get_active_count(); ++ff1) {
-        for (int ff2 = ff1; ff2 < form_factor::get_active_count(); ++ff2) {
-            double weight = get_ff_table().index(ff1, ff2).evaluate(0);
-            std::transform(ret.begin(ff1, ff2), ret.end(ff1, ff2), ret.begin(ff1, ff2), [weight](auto val) { return val*weight; });
-        }
-    }
-    return ret;
-}
-
-Distribution3D<hist::Shape::Triangular>& ScatteringModelExvBase::get_aa_counts_by_ff() {
-    return const_cast<Distribution3D<hist::Shape::Triangular>&>(const_cast<const ScatteringModelExvBase*>(this)->get_aa_counts_by_ff());
-}
-
-const Distribution2D& ScatteringModelExvBase::get_aw_counts_by_ff() const {
-    static Distribution2D ret;
-    ret = distance_profiles.aw;
-    for (int ff1 = form_factor::start_index_for_explicit_exv(); ff1 < form_factor::get_active_count(); ++ff1) {
-        double weight = 2 * free_params.cw * get_ff_table().index(ff1, form_factor::water_bin).evaluate(0);
-        std::transform(ret.begin(ff1), ret.end(ff1), ret.begin(ff1), [weight](auto val) { return val*weight; });
-    }
-    return ret;
-}
-
-Distribution2D& ScatteringModelExvBase::get_aw_counts_by_ff() {
-    return const_cast<Distribution2D&>(const_cast<const ScatteringModelExvBase*>(this)->get_aw_counts_by_ff());
-}
-
-const Distribution1D& ScatteringModelExvBase::get_ww_counts_by_ff() const {
-    static Distribution1D ret;
-    ret = distance_profiles.ww;
-    double weight = free_params.cw * free_params.cw * get_ff_table().index(form_factor::water_bin, form_factor::water_bin).evaluate(0);
-    std::ranges::transform(ret, ret.begin(), [weight](auto val) { return val*weight; });
-    return ret;
-}
-
-Distribution1D& ScatteringModelExvBase::get_ww_counts_by_ff() {
-    return const_cast<Distribution1D&>(const_cast<const ScatteringModelExvBase*>(this)->get_ww_counts_by_ff());
 }
 
 void ScatteringModelExvBase::apply_water_scaling_factor(double k) {
