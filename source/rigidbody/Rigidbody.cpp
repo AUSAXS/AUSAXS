@@ -14,10 +14,8 @@
 #include <rigidbody/selection/SymmetryTargets.h>
 #include <rigidbody/transform/TransformFactory.h>
 #include <settings/ExvSettings.h>
-#include <settings/FitSettings.h>
 #include <settings/HistogramSettings.h>
 #include <settings/InternalState.h>
-#include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
 #include <utility/Logging.h>
 
@@ -40,12 +38,6 @@ Rigidbody::Rigidbody(data::Molecule&& _molecule) : molecule(std::move(_molecule)
             );
             settings::exv::exv_method = settings::exv::ExvMethod::Simple;
         }
-        settings::fit::fit_hydration = true;
-        settings::fit::fit_excluded_volume = false;
-        settings::fit::fit_solvent_density = false;
-        settings::fit::fit_atomic_debye_waller = false;
-        settings::fit::fit_exv_debye_waller = false;
-        settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
     }
 
     molecule.reset_histogram_manager();

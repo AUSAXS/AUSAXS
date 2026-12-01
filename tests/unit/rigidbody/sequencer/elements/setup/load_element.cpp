@@ -97,3 +97,17 @@ TEST_CASE_METHOD(PathResolutionFixture, "SequenceParser::LoadElement resolves pa
         ));
     }
 }
+
+TEST_CASE_METHOD(PathResolutionFixture, "SequenceParser::LoadElement keeps the settings given before it") {
+    auto seq = parse(
+        "settings hydration_strategy none\n"
+        "settings hydration false\n"
+        "load {\n"
+        "    pdb tests/files/SASDJG5_single.pdb\n"
+        "    saxs tests/files/SASDJG5.dat\n"
+        "}\n"
+    );
+    REQUIRE(seq != nullptr);
+    CHECK(settings::hydrate::hydration_strategy == settings::hydrate::HydrationStrategy::NoStrategy);
+    CHECK(settings::fit::fit_hydration == false);
+}

@@ -69,6 +69,8 @@ std::unique_ptr<Dataset> io::detail::dataset::DATReader::construct(const io::Exi
         col_number.push_back(static_cast<int>(vals.size()));
     }
 
+    if (row_data.empty()) {throw except::io_error("DATReader::construct: No data could be read from the file.");}
+
     // determine the most common number of columns, since that will likely be the data
     int mode = stats::mode(col_number);
 
