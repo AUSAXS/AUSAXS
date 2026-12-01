@@ -62,7 +62,7 @@ void ff_get_current_exv_volume(
     int* status
 ) {execute_with_catch([&]() {
     form_factor::form_factor_t type = from_string(element);
-    auto table = ExvTableManager::get_current_exv_table();
+    const auto* table = ExvTableManager::get_current_exv_table();
     if (!table->contains(type)) {
         throw except::invalid_argument("ff_get_current_exv_volume: The current excluded volume table has no volume for \"" + std::string(element) + "\".");
     }

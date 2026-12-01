@@ -6,6 +6,7 @@
 #include <form_factor/FormFactorType.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <form_factor/lookup/FormFactorProduct.h>
+
 #include <cassert>
 #include <cmath>
 #include <utility>

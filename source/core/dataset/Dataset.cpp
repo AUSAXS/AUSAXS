@@ -14,7 +14,7 @@
 #include <algorithm>
 #include <cassert>
 #include <iomanip>
-#include <numeric>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -206,7 +206,7 @@ void Dataset::append(const Dataset& other) {
 void Dataset::sort(int col_i) {
     Matrix<double> newdata(data.N, data.M);
     std::vector<int> indices(data.N);
-    std::iota(indices.begin(), indices.end(), 0);
+    std::ranges::copy(std::views::iota(0, data.N), indices.begin());
     auto c = col(col_i);
     std::ranges::sort(indices, [&c] (int i, int j) {return c[i] < c[j];});
     for (int i = 0; i < data.N; i++) {
