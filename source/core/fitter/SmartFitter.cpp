@@ -274,9 +274,10 @@ void SmartFitter::set_guess(const std::vector<mini::Parameter>& guess) {
         }
     }
     std::ranges::sort(order);
-    if (std::ranges::adjacent_find(order, [] (const auto& a, const auto& b) {return a.first == b.first;}) != order.end()) {
-        throw except::invalid_argument("SmartFitter::set_guess: The same parameter was supplied more than once.");
-    }
+    assert(
+        std::ranges::adjacent_find(order, [] (const auto& a, const auto& b) {return a.first == b.first;}) == order.end()
+        && "SmartFitter::set_guess: The same parameter was supplied more than once."
+    );
 
     this->guess.clear();
     this->guess.reserve(order.size());

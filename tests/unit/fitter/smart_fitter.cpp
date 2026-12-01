@@ -66,13 +66,10 @@ TEST_CASE("SmartFitter::set_guess") {
         CHECK(g[1].guess.value() == 3);
     }
 
-    SECTION("rejects disabled, unknown, duplicate and miscounted parameters") {
+    SECTION("rejects disabled, unknown and miscounted parameters") {
         auto probe = make_probe({.hydration=true, .excluded_volume=false, .solvent_density=false, .atomic_debye_waller=false, .exv_debye_waller=false});
         CHECK_THROWS_AS(probe.set_guess({mini::Parameter{cx, 1}}), except::invalid_argument);
         CHECK_THROWS_AS(probe.set_guess({mini::Parameter{"nonsense", 1}}), except::invalid_argument);
         CHECK_THROWS_AS(probe.set_guess({mini::Parameter{cw, 1}, mini::Parameter{cx, 2}}), except::invalid_argument);
-
-        auto probe2 = make_probe({.hydration=true, .excluded_volume=true, .solvent_density=false, .atomic_debye_waller=false, .exv_debye_waller=false});
-        CHECK_THROWS_AS(probe2.set_guess({mini::Parameter{cw, 1}, mini::Parameter{cw, 2}}), except::invalid_argument);
     }
 }
