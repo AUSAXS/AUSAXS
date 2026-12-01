@@ -71,6 +71,7 @@ jobs:
             --exclude '.*_deps/.*' \
             --exclude-throw-branches \
             --exclude-unreachable-branches \
+            --exclude-branches-by-pattern '.*\bassert\s*\(' \
             --cobertura-pretty \
             --output coverage.xml \
             build-asan-coverage
