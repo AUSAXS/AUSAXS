@@ -57,8 +57,7 @@ namespace {
         return flat;
     }
 
-    // Run the script's elements as execute() does, minus its hydration and fits: these cases only inspect the selection
-    // strategy a select element installs, and the fits would make up most of their runtime.
+    // Run the script's elements as execute() does, minus its hydration and fits.
     void run_elements(Sequencer& seq) {
         for (auto& e : seq._get_elements()) {e->run();}
     }
