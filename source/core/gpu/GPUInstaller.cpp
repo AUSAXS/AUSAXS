@@ -15,9 +15,15 @@
 #endif
 
 #include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 using namespace ausaxs;
@@ -28,12 +34,16 @@ namespace {
     constexpr const char* release_url = "https://github.com/AUSAXS/AUSAXS-GPU/releases/";
 
     // Written last, once the backend has loaded. Its absence marks an installation that did not finish, which the loader then ignores.
-    // Holds the source on the first line, and the identifier of the chosen GPU on the second, which is empty if none was found.
-    constexpr const char* marker_name = "installed.txt";
+    // Holds the installation's settings; see installer::settings().
+    constexpr const char* settings_name = "settings.txt";
 
-    io::File marker_file(const io::Folder& folder) {
-        return {folder.path() + "/" + marker_name};
+    io::File settings_file(const io::Folder& folder) {
+        return {folder.path() + "/" + settings_name};
     }
+
+    // the settings that belong to the installation itself; every other one is the backend's
+    constexpr std::string_view source_key = "source";
+    constexpr std::string_view device_key = "device";
 
     io::File library_file(const io::Folder& folder) {
         return {folder.path() + "/" + std::string(GPULoader::library_name())};
@@ -234,14 +244,28 @@ io::Folder installer::folder() {
 io::File installer::installed_library() {
     io::Folder folder = installer::folder();
     io::File library = library_file(folder);
-    if (!marker_file(folder).exists() || !library.exists()) {return {};}
+    if (!settings_file(folder).exists() || !library.exists()) {return {};}
     return library;
 }
 
 namespace {
-    // Marks the installation in @a folder complete, which must only be done once its backend has loaded.
-    void write_marker(const io::Folder& folder, const std::string& source, const std::string& device) {
-        marker_file(folder).create(source + "\n" + device + "\n");
+    /**
+     * @brief Marks the installation in @a folder complete, which must only be done once its backend has loaded.
+     *
+     * Any tuning constants are dropped, since they were chosen for the backend and device this replaces.
+     */
+    void write_settings(const io::Folder& folder, const std::string& source, const std::string& device) {
+        std::string contents = std::string(source_key) + " " + source + "\n";
+        if (!device.empty()) {contents += std::string(device_key) + " " + device + "\n";}
+        settings_file(folder).create(contents);
+    }
+
+    // The value of @a key in the settings of a complete installation, or empty if there is none.
+    std::string setting(std::string_view key) {
+        for (const auto& [k, value] : installer::settings()) {
+            if (k == key) {return value;}
+        }
+        return {};
     }
 
     // Report the outcome of testing a backend that loaded. @a what starts the message, e.g. "Installed the GPU backend".
@@ -261,17 +285,6 @@ namespace {
         if (!installer::enabled()) {
             console::print_text("The GPU is not used by default. Choose a usable one with \"ausaxs gpu install\" in a terminal, or pass --gpu.");
         }
-    }
-
-    // Line @a index of the marker of a complete installation, or empty if there is none.
-    std::string marker_line(int index) {
-        if (installer::installed_library().empty()) {return {};}
-        std::ifstream in(marker_file(installer::folder()).path());
-        std::string line;
-        for (int i = 0; i <= index; ++i) {
-            if (!std::getline(in, line)) {return {};}
-        }
-        return line;
     }
 
     /**
@@ -301,7 +314,7 @@ namespace {
         io::Folder folder = installer::folder();
         io::File record = record_file(folder);
         std::vector<fs::path> previous = read_record(record);
-        std::vector<fs::path> entries{fs::path(GPULoader::library_name()), fs::path(marker_name)};
+        std::vector<fs::path> entries{fs::path(GPULoader::library_name()), fs::path(settings_name)};
         check_replaceable(folder, entries, previous);
 
         std::string target = fs::absolute(library.path()).string();
@@ -328,18 +341,109 @@ namespace {
                 #endif
             );
         }
-        write_marker(folder, target, probe.chosen ? probe.selected : "");
+        write_settings(folder, target, probe.chosen ? probe.selected : "");
         installer::set_enabled(probe.chosen && probe.available); // only a GPU someone chose, since the first may be integrated graphics
         report("Linked the GPU backend to " + target, probe);
     }
 }
 
+io::File installer::settings_path() {
+    return settings_file(folder());
+}
+
+std::vector<std::pair<std::string, std::string>> installer::settings() {
+    std::vector<std::pair<std::string, std::string>> result;
+    if (installed_library().empty()) {return result;}
+
+    constexpr std::string_view whitespace = " \t\r";
+    std::ifstream in(settings_file(folder()).path());
+    for (std::string line; std::getline(in, line);) {
+        const auto first = line.find_first_not_of(whitespace);
+        if (first == std::string::npos || line[first] == '#') {continue;}
+        line.erase(line.find_last_not_of(whitespace) + 1);
+
+        const auto key_end = std::min(line.find_first_of(whitespace, first), line.size());
+        const auto value_start = std::min(line.find_first_not_of(whitespace, key_end), line.size());
+        result.emplace_back(line.substr(first, key_end - first), line.substr(value_start));
+    }
+    return result;
+}
+
 std::string installer::installed_source() {
-    return marker_line(0);
+    return setting(source_key);
 }
 
 std::string installer::installed_device() {
-    return marker_line(1);
+    return setting(device_key);
+}
+
+namespace {
+    // The settings-file key of each tuning constant, and the member it sets: a whole number, or true or false.
+    struct TuningKey {
+        std::string_view name;
+        std::int32_t abi::Tuning::* number = nullptr;
+        bool abi::Tuning::* flag = nullptr;
+    };
+    constexpr std::array tuning_keys{
+        TuningKey{.name="tile_columns", .number=&abi::Tuning::tile_columns},
+        TuningKey{.name="tiles_per_compute_unit", .number=&abi::Tuning::tiles_per_compute_unit},
+        TuningKey{.name="kernel_queues", .number=&abi::Tuning::kernel_queues},
+        TuningKey{.name="histogram_replicas", .number=&abi::Tuning::histogram_replicas},
+        TuningKey{.name="low_priority", .flag=&abi::Tuning::low_priority}
+    };
+
+    /**
+     * @brief Set the constant @a key names in @a tuning to @a value.
+     *
+     * @return Why it was not set, or empty if it was. @a tuning is then unchanged.
+     */
+    std::string set_tuning(abi::Tuning& tuning, std::string_view key, std::string_view value) {
+        // NOLINTNEXTLINE(readability-qualified-auto): a pointer only in libstdc++; MSVC's std::array iterator is a class
+        const auto entry = std::ranges::find(tuning_keys, key, &TuningKey::name);
+        if (entry == tuning_keys.end()) {return "there is no GPU setting called \"" + std::string(key) + "\"";}
+
+        abi::Tuning changed = tuning;
+        if (entry->number != nullptr) {
+            std::int32_t number = 0;
+            const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), number);
+            if (ec != std::errc{} || end != value.data() + value.size()) {return "\"" + std::string(value) + "\" is not a whole number";}
+            changed.*entry->number = number;
+        } else {
+            if (value != "true" && value != "false") {return "\"" + std::string(value) + "\" is neither true nor false";}
+            changed.*entry->flag = value == "true";
+        }
+        if (const char* error = abi::tuning_error(changed)) {return error;}
+        tuning = changed;
+        return {};
+    }
+}
+
+abi::Tuning installer::tuning() {
+    static std::unordered_set<std::string> warned; // e.g. "ausaxs gpu status" reads the tuning both to list it and to load the backend
+    abi::Tuning result;
+    for (const auto& [key, value] : settings()) {
+        if (key == source_key || key == device_key) {continue;}
+        if (auto error = set_tuning(result, key, value); !error.empty()) {
+            auto message = "ignoring \"" + key + " " + value + "\" in " + settings_path().path() + ": " + error;
+            if (warned.insert(message).second) {console::print_warning(message);}
+        }
+    }
+    return result;
+}
+
+std::vector<std::string> installer::tuning_lines(const abi::Tuning& tuning) {
+    constexpr abi::Tuning defaults;
+    std::vector<std::string> lines;
+    for (const auto& entry : tuning_keys) {
+        if (entry.number != nullptr) {
+            if (tuning.*entry.number == defaults.*entry.number) {continue;}
+            lines.push_back(std::string(entry.name) + " " + std::to_string(tuning.*entry.number));
+        } else {
+            if (tuning.*entry.flag == defaults.*entry.flag) {continue;}
+            lines.push_back(std::string(entry.name) + " " + (tuning.*entry.flag ? "true" : "false"));
+        }
+    }
+    return lines;
 }
 
 void installer::install(const std::string& source, const GPULoader::DeviceChooser& choose) {
@@ -388,7 +492,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
                 );
             }
             entries = list_contents(staging);
-            entries.emplace_back(marker_name);
+            entries.emplace_back(settings_name);
             check_replaceable(folder, entries, previous);
         } catch (...) {
             discard(staging);
@@ -412,7 +516,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
         try {
             folder.create();
             for (const auto& entry : entries) {
-                if (entry.has_parent_path() || entry == marker_name) {continue;}
+                if (entry.has_parent_path() || entry == settings_name) {continue;}
                 fs::rename(fs::path(staging.path())/entry, fs::path(folder.path())/entry);
             }
         } catch (const fs::filesystem_error& e) {
@@ -428,7 +532,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
         GPULoader::DeviceChooser keep_then_choose;
         if (choose) {
             keep_then_choose = [&] (const std::vector<std::string>& devices) {
-                write_marker(folder, source, "");
+                write_settings(folder, source, "");
                 return choose(devices);
             };
         }
@@ -440,7 +544,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
                 "\nSee " + std::string(GPULoader::troubleshooting_url) + " for common fixes."
             );
         }
-        write_marker(folder, source, probe.chosen ? probe.selected : "");
+        write_settings(folder, source, probe.chosen ? probe.selected : "");
         set_enabled(probe.chosen && probe.available); // only a GPU someone chose, since the first may be integrated graphics
         report("Installed the GPU backend", probe);
     #endif
@@ -458,7 +562,8 @@ bool installer::select_device(const GPULoader::DeviceChooser& choose) {
         return false;
     }
     if (probe.chosen) { // otherwise the earlier choice stands
-        write_marker(folder(), source, probe.selected); // empty if none was chosen
+        // the tuning constants were chosen for the old device, so they only survive if it is chosen again
+        if (probe.selected != installed_device()) {write_settings(folder(), source, probe.selected);} // empty if none was chosen
         set_enabled(probe.available);
     }
     report(probe.chosen ? "Chose the GPU" : "Tested the installed GPU backend", probe);
