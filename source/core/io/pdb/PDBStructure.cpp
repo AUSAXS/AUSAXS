@@ -41,8 +41,6 @@ PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<
 
 // A PDB chain identifier is a single character, so the writer cannot simply count upwards. The available identifiers are cycled instead, which keeps the
 // output well-formed for structures with more chains than there are letters. Such a structure cannot be written without ambiguity anyway.
-static constexpr std::string_view chain_identifiers = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-
 namespace {
     char chain_identifier(int index) {
         return chain_identifiers[index % chain_identifiers.size()];
