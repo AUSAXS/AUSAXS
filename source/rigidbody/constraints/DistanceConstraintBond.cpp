@@ -82,6 +82,7 @@ namespace {
         if (first1 == -1 || first2 == -1) {
             return {.failure = BondSearch::Failure::NoTerminalCalpha};
         }
+        assert(last1 != -1 && last2 != -1 && "find_bond: a body with a first C-alpha also has a last one.");
         const std::array<std::pair<int, int>, 4> candidates = {{ {first1, first2}, {first1, last2}, {last1, first2}, {last1, last2} }};
 
         // A backbone bond joins two residues of the same chain that are neighbours in sequence. Deposited models routinely omit
