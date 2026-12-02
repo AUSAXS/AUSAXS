@@ -16,6 +16,7 @@
 #include <cassert>
 #include <fstream>
 #include <set>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::io::pdb;
@@ -38,7 +39,7 @@ namespace {
             auto record_type = Record::find_type(type);
 
             // programs add their own record types; skip them rather than refusing the whole file, and report them once at the end
-            if (!record_type) {unknown_records.insert(type); continue;}
+            if (!record_type) {unknown_records.insert(std::move(type)); continue;}
 
             switch(*record_type) {
                 case RecordType::ATOM: {
