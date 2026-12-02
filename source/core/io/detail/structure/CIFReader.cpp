@@ -477,7 +477,11 @@ namespace {
         return file;
     }
 
-    io::pdb::PDBStructure read_crystal(CIFSection&& cell_, CIFSection&& atom_site, const std::string& /*unused*/) { // NOLINT
+    io::pdb::PDBStructure read_crystal(CIFSection&& cell_, CIFSection&& symops, CIFSection&& atom_site, const std::string& path) { // NOLINT
+        // the listed sites are expanded neither by the symmetry operators nor through a non-orthogonal cell, so only P1 with an orthogonal cell is read correctly
+        if (1 < symops.data.size()) {
+            throw except::io_error("CIFReader::read_crystal: \"" + path + "\" lists " + std::to_string(symops.data.size()) + " symmetry operators. Only P1 crystals (a single identity operator, all atoms listed explicitly) are supported.");
+        }
         io::pdb::PDBStructure file;
 
         double a, b, c;
@@ -500,7 +504,7 @@ namespace {
         }
 
         if (alpha != 90 || beta != 90 || gamma != 90) {
-            console::print_warning("CIFReader::read_crystal: Non-orthogonal unit cells are currently not supported.");
+            throw except::io_error("CIFReader::read_crystal: \"" + path + "\" has a non-orthogonal unit cell, which is not supported.");
         }
         parse_atom_site_section(atom_site, file, true);
         for (auto& atom : file.atoms) {
@@ -521,7 +525,7 @@ io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
     if (!input.is_open()) {throw except::io_error("CIFReader::read: Could not open file \"" + path.str() + "\"");}
 
     std::string line;
-    CIFSection chem_comp_atom, chem_comp_bond, atom_site, cell_;
+    CIFSection chem_comp_atom, chem_comp_bond, atom_site, cell_, symops;
     while(getline(input, line)) {
         line = utility::remove_leading(utility::remove_all(line, "\n\r"), " ");
         if (line.starts_with("_chem_comp_atom")) {
@@ -544,10 +548,17 @@ io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
         if (line.starts_with("_cell")) {
             cell_ = extract_section("_cell", line, input);
         }
+
+        // current and legacy names of the symmetry operator loop
+        if (line.starts_with("_space_group_symop")) {
+            symops = extract_section("_space_group_symop", line, input);
+        } else if (line.starts_with("_symmetry_equiv_pos")) {
+            symops = extract_section("_symmetry_equiv_pos", line, input);
+        }
     }
     if (!cell_.empty() && chem_comp_atom.empty() && chem_comp_bond.empty()) {
         // this is likely a crystal structure file
-        return read_crystal(std::move(cell_), std::move(atom_site), path.str());
+        return read_crystal(std::move(cell_), std::move(symops), std::move(atom_site), path.str());
     }
     return read_pdbx(std::move(chem_comp_atom), std::move(chem_comp_bond), std::move(atom_site), path.str());
 }
