@@ -189,8 +189,8 @@ namespace {
         backend.finish_weighted = reinterpret_cast<abi::finish_weighted_fn>(find_symbol(handle, abi::symbol_finish_weighted));
         if (
             (backend.available != nullptr) && (backend.device_name != nullptr) && (backend.last_error != nullptr) && 
-            (backend.device_count != nullptr) && (backend.device_id != nullptr) && (backend.select_device != nullptr) && (backend.begin != nullptr) && 
-            (backend.submit != nullptr) && (backend.finish_unweighted != nullptr) && (backend.finish_weighted != nullptr)) 
+            (backend.device_count != nullptr) && (backend.device_id != nullptr) && (backend.select_device != nullptr) && (backend.begin != nullptr) &&
+            (backend.submit != nullptr) && (backend.finish_unweighted != nullptr) && (backend.finish_weighted != nullptr))
         {
             return true;
         }
@@ -251,17 +251,27 @@ namespace {
     }
 
     /**
-     * @brief Point @a backend at the device chosen when it was installed, if it is the installed one and a device was chosen.
+     * @brief Point @a backend at the device chosen when it was installed, with the installation's tuning constants, if it is the installed
+     *        one and a device was chosen.
      *
      * @return False if the chosen device could not be selected, in which case a warning has been printed.
      */
     bool select_installed_device(const GPULoader::Backend& backend) {
         auto installed = installer::installed_library();
         if (installed.empty() || loaded_path != installed.path()) {return true;}
+        const abi::Tuning tuning = installer::tuning(); // always valid, so the only reason to refuse it is a missing device
         auto device = installer::installed_device();
-        if (device.empty()) {return true;}
+        if (device.empty()) {
+            if (tuning != abi::Tuning{}) {
+                console::print_warning(
+                    "ignoring the GPU tuning in " + installer::settings_path().path() + ", since it applies to the chosen GPU and none has "
+                    "been chosen. Choose one with \"ausaxs gpu install\"."
+                );
+            }
+            return true;
+        }
 
-        if (backend.select_device(device.c_str()) == abi::Status::ok) {return true;}
+        if (backend.select_device(device.c_str(), &tuning) == abi::Status::ok) {return true;}
         auto found = list_devices(backend);
         console::print_warning(
             "the GPU chosen when the backend was installed (" + device + ") is not present, so the GPU is not used. "
@@ -342,7 +352,8 @@ GPULoader::Probe GPULoader::probe(const std::string& path, const DeviceChooser& 
             index = *choice;
         }
         result.selected = result.devices[index];
-        if (backend.select_device(result.selected.c_str()) != abi::Status::ok) {
+        // tested with the default tuning, which choosing a different GPU resets the installation to anyway
+        if (backend.select_device(result.selected.c_str(), nullptr) != abi::Status::ok) {
             result.error = backend.last_error();
             return result;
         }

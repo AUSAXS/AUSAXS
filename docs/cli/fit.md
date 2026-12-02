@@ -10,6 +10,9 @@ The order of the two files does not matter. If you leave out the SAXS data file,
 > [!TIP]
 > `ausaxs saxs` is an alias of `ausaxs fit`.
 
+> [!NOTE]
+> Atomic occupancies are not used. Of a residue with alternate locations, only the conformer holding its most occupied atom is read, the first one on ties.
+
 [`ausaxs sans`](sans.md) and [`ausaxs debye`](debye.md) are built on this tool, and take most of the arguments described here. Their own pages only list where they differ.
 
 ## Output
@@ -96,11 +99,6 @@ The `q`-range must lie within $[10^{-4},\ 1]\ Å^{-1}$.
 
 #### Unit detection
 Without `--unit`, a `[A]` or `[nm]` at the start of a header line decides the unit. Without either, data extending past $q = 1$ is read as nm⁻¹, and anything else as Å⁻¹. Every tool uses the same rule, and the terminal states which unit was assumed. Wide-angle data in Å⁻¹ past $q = 1$ therefore needs `--unit A`.
-
-### `molecule` group
-| Argument           | Name                       | Description |
-|--------------------|----------------------------|-------------|
-|`--use-occupancy`, `--ignore-occupancy` | Use occupancy information  | Decide whether the occupancy field in the `PDB` file is used to scale the scattering contribution of each atom. |
 
 ### `exv` group
 | Argument           | Name                       | Description |

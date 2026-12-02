@@ -162,6 +162,7 @@ TEST_CASE("fitter: correct dof") {
         REQUIRE(fitter.dof() == size-2);
         auto res = fitter.fit();
         REQUIRE(res->dof == size-2);
+        CHECK(fitter.fit_chi2_only() == res->fval);
     }
 
     SECTION("SmartFitter") {

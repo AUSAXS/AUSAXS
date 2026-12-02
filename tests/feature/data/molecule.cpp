@@ -102,7 +102,7 @@ TEST_CASE_METHOD(fixture, "Molecule::Molecule") {
             CHECK(atoms[0].coordinates().y() == 3.2);
             CHECK(atoms[0].coordinates().z() == 4.3);
             CHECK(atoms[0].form_factor_type() == form_factor::form_factor_t::C);
-            CHECK(atoms[0].weight() == 0.5*constants::charge::get_ff_charge(atoms[0].form_factor_type()));
+            CHECK(atoms[0].weight() == constants::charge::get_ff_charge(atoms[0].form_factor_type())); // the occupancy does not enter the weight
 
             REQUIRE(protein.size_water() == 2);
             auto waters = protein.get_waters();

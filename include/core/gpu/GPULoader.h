@@ -46,6 +46,7 @@ namespace ausaxs::gpu {
              * 
              * If the backend is the one `ausaxs gpu install` installed, the device chosen during the installation is used. If that device is no
              * longer present, the GPU is not used at all, rather than silently replaced by another one, which may well be slower than the CPU.
+             * It is run with the installation's tuning constants (see installer::tuning).
              */
             static const Backend& get();
 

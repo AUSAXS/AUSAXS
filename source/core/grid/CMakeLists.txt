@@ -4,7 +4,6 @@ target_sources(ausaxs_core PRIVATE
 	"detail/GridExcludedVolume.cpp"
 	"detail/GridMember.cpp"
 	"detail/GridObj.cpp"
-	"detail/GridSurfaceDetection.cpp"
 	"detail/RadialLineGenerator.cpp"
 
 	"exv/ExvVolume.cpp"

@@ -13,7 +13,6 @@
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 
-#include <algorithm>
 #include <fstream>
 #include <numeric>
 #include <unordered_map>
@@ -256,6 +255,8 @@ namespace {
 
         int hydrogens_found = 0;
         int deuterium_found = 0;
+        int added = 0; // the structure keeps only one conformer of each residue, so it may store fewer atoms than this
+        const std::size_t stored_before = collection.atoms.size() + collection.waters.size();
         for (auto& data : atom.data) {
             auto& group_PDB = default_to_ATOM.empty() ? data[i_group_PDB] : default_to_ATOM;
             if (io::pdb::Record::get_type(group_PDB) != io::pdb::RecordType::ATOM) {
@@ -279,7 +280,7 @@ namespace {
                     std::stod(data[i_coord_z]),
                 };
                 element = constants::symbols::parse_element_string(data[i_type_symbol]);
-                if (has_alt_loc)     {altLoc   = data[i_label_alt_id];}
+                if (has_alt_loc && data[i_label_alt_id] != "." && data[i_label_alt_id] != "?") {altLoc = data[i_label_alt_id];} // a missing altLoc is stored as empty
                 if (has_chainID)     {chainID  = data[i_label_asym_id][0];}
                 if (has_ins_code)    {iCode    = data[i_PDB_ins_code];}
                 if (has_charge)      {charge   = data[i_pdbx_formal_charge];}
@@ -310,17 +311,11 @@ namespace {
             // check if this is a water molecule
             if (a.is_water()) {collection.add(io::pdb::PDBWater(std::move(a)));} 
             else {collection.add(std::move(a));}
+            ++added;
         }
 
-        // ensure that the occupancy column is not zeroed out, CHARMM likes to do this
-        if (!collection.atoms.empty() && std::ranges::all_of(collection.atoms, [] (const auto& a) {return a.occupancy == 0;})) {
-            console::print_warning("CIFReader::read: All atoms have zero occupancy. The occupancy column is assumed unused and is ignored.");
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
-            for (auto& w : collection.waters) {w.occupancy = 1.0;}
-        }
-
-        if (!settings::molecule::use_occupancy) {
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
+        if (int discarded = added - static_cast<int>(collection.atoms.size() + collection.waters.size() - stored_before); discarded != 0) {
+            console::print_text("Discarded " + std::to_string(discarded) + " atoms of alternate conformations.");
         }
 
         if (!settings::general::keep_hydrogens) {

@@ -21,7 +21,7 @@
 # Features
 - **[SAXS fitting](https://ausaxs.github.io/documentation/cli/fit/)** and **[SANS fitting](https://ausaxs.github.io/documentation/cli/sans/)** with explicit hydration shell and excluded volume
 - **[EM map validation](https://ausaxs.github.io/documentation/cli/em-validation/)** against SAXS data
-- **[Rigid-body refinement](https://ausaxs.github.io/documentation/cli/rigidbody/)** _(in development)_
+- **[Rigid-body refinement](https://ausaxs.github.io/documentation/cli/rigidbody/)** of multi-domain proteins and complexes against SAXS data
 - **[Debye scattering](https://ausaxs.github.io/documentation/cli/debye/)** of crystals and arbitrary point scatterers through the [Python package](https://github.com/AUSAXS/pyAUSAXS)
 - **[GPU acceleration](https://ausaxs.github.io/getting-started/gpu/)** for NVIDIA and AMD cards
 

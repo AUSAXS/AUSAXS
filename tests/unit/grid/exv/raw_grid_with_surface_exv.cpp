@@ -34,9 +34,9 @@ class GridDebug : public grid::Grid {
         double ra = 0, rh = 0;
 };
 
-// Check that the GridSurfaceDetection::detect_atoms function works as expected.
+// Check the interior and surface cells RawGridWithSurfaceExv::create finds around small atom clusters.
 // The targets of this section have been manually verified by visual inspection.
-TEST_CASE("GridSurfaceDetection::detect_atoms") {
+TEST_CASE("RawGridWithSurfaceExv::create") {
     settings::molecule::implicit_hydrogens = false;
 
     SECTION("Single with radius") {
@@ -197,37 +197,9 @@ TEST_CASE("GridSurfaceDetection::detect_atoms") {
     // }
 }
 
-// TEST_CASE("GridSurfaceDetection::detect_voxels") {
-//     settings::molecule::use_effective_charge = false;
-//     settings::molecule::implicit_hydrogens = false;
-
-//     settings::grid::save_exv = true;
-//     settings::general::output = "temp/tests/grid/";
-
-//     settings::grid::rvol = 2.5;
-//     std::vector<Atom> atoms = {
-//         Atom({-4,  0,  0}, 1, constants::atom_t::dummy, "C", 1),
-//         Atom({ 4,  0,  0}, 1, constants::atom_t::dummy, "C", 1),
-//         Atom({ 0, -4,  0}, 1, constants::atom_t::dummy, "C", 1),
-//         Atom({ 0,  4,  0}, 1, constants::atom_t::dummy, "C", 1),
-//         Atom({ 0,  0,  4}, 1, constants::atom_t::dummy, "C", 1),
-//         Atom({ 0,  0, -4}, 1, constants::atom_t::dummy, "C", 1)
-//     };
-
-//     Molecule protein(atoms);
-//     GridDebug::generate_debug_grid(protein);
-//     static_cast<GridDebug*>(protein.get_grid())->set_hydration_radius(3);
-//     protein.generate_new_hydration();
-//     auto vol = protein.get_grid()->generate_excluded_volume(true);
-//     protein.get_grid()->save("temp/tests/grid/exv_full.pdb");
-
-//     CHECK(vol.interior.size() == 21);
-//     CHECK(vol.surface.size() == 92);
-// }
-
 // Check that we can vary the surface thickness of the excluded volume. 
 // The targets of this section have been manually verified by visual inspection.
-TEST_CASE("GridSurfaceDetection: thickness") {
+TEST_CASE("RawGridWithSurfaceExv::create: surface thickness") {
     settings::molecule::implicit_hydrogens = false;
     settings::grid::exv::surface_thickness = 2;
 

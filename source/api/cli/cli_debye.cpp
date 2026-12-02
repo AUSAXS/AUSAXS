@@ -84,7 +84,6 @@ int cli_debye(int argc, char const *argv[]) {
     app.add_flag_callback("--neutron", [] () {settings::scattering::radiation = settings::scattering::Radiation::Neutron;},
         "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
-    cli::add_molecule_subcommand(app);
     // the structure is calculated as given, and crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
     cli::set_explicit_hydrogen_defaults();
     cli::add_hydrogens_subcommand(app)->add_flag_callback("--implicit", [] () {

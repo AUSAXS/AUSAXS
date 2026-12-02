@@ -7,7 +7,6 @@ add_library(ausaxs_em OBJECT
 	"detail/ImageStackBase.cpp"
 	"detail/EMFitResult.cpp"
 	"detail/EMGrid.cpp"
-	"detail/header/DummyHeader.cpp"
 	"detail/header/HeaderFactory.cpp"
 	"detail/header/MapHeader.cpp"
 	"detail/header/MRCHeader.cpp"
@@ -20,8 +19,6 @@ add_library(ausaxs_em OBJECT
 	"manager/ProteinManagerFactory.cpp"
 	"manager/SimpleProteinManager.cpp"
 	"manager/SmartProteinManager.cpp"
-
-	"plots/PlotImage.cpp"
 )
 
 target_include_directories(ausaxs_em PUBLIC "${CMAKE_SOURCE_DIR}/include/em")

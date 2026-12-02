@@ -73,6 +73,7 @@ void PDBAtom::parse_pdb(const std::string& str) {
     // remove any spaces from the numbers
     serial = utility::remove_all(serial, " ");
     name = utility::remove_all(space1+name, " "); // we add space1 since some programs (gromacs) uses it for the name.
+    altLoc = utility::remove_all(altLoc, " ");
     if (space2[0] != ' ') {resName += space2;} // CHARMM and NAMD write four-character residue names (TIP3, POPC) into column 21
     resName = utility::remove_all(resName, " ");
     resSeq = utility::remove_all(resSeq, " ");
