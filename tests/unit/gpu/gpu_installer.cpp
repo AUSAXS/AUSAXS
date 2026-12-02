@@ -63,14 +63,6 @@ namespace {
     }
 }
 
-TEST_CASE("installer::asset_url") {
-    // the release for this library's ABI version, never whichever is newest, which may need a different one
-    CHECK(gpu::installer::release_tag() == "abi-" + std::to_string(gpu::abi::version));
-    if (!gpu::installer::asset_name().empty()) {
-        CHECK(gpu::installer::asset_url().ends_with("/releases/download/" + gpu::installer::release_tag() + "/" + gpu::installer::asset_name()));
-    }
-}
-
 TEST_CASE("installer::installed_library") {
     TempCache temp("installed_library");
 

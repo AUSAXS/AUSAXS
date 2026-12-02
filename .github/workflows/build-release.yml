@@ -51,10 +51,7 @@ jobs:
             echo "Version number has been incremented."
           fi
 
-      # `ausaxs gpu install` downloads its backend from the AUSAXS-GPU release for its ABI version (gpu::installer::release_tag), so a release
-      # of AUSAXS whose ABI version has none could not install a backend at all. They are published by gpu-backend-release.yml. The asset
-      # names are those of gpu::installer::asset_name. macOS is not required: its backend cannot yet run on an Apple GPU, so it is not built
-      # (see gpu-backend-macos.yml). A draft release is invisible to this token, so only a published release counts.
+      # `ausaxs gpu install` needs a published AUSAXS-GPU release abi-<version> for this ABI version (see gpu-backend-release.yml)
       - name: Check that GPU backends are released for this ABI version
         env:
           GH_TOKEN: ${{ github.token }}
