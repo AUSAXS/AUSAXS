@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -40,17 +41,9 @@ void shape_debye_rectangular_userq(
     throw except::disabled("shape_debye_rectangular_userq: this build has no lattice transform. Configure with -DPOCKETFFT=ON.");
 #else
     if (n_cells <= 0) {throw except::invalid_argument("shape_debye_rectangular_userq: the shape has no cells.");}
-    if (n_q <= 0) {throw except::invalid_argument("shape_debye_rectangular_userq: no q values were supplied.");}
+    assert(0 < n_q && "shape_debye_rectangular_userq: no q values were supplied");
+    assert(0 < spacing_x && 0 < spacing_y && 0 < spacing_z && "shape_debye_rectangular_userq: the lattice spacings must be positive");
     std::array<double, 3> spacing = {spacing_x, spacing_y, spacing_z};
-    for (double step : spacing) {
-        if (!std::isfinite(step) || step <= 0) {
-            throw except::invalid_argument("shape_debye_rectangular_userq: each lattice spacing must be finite and positive.");
-        }
-    }
-    double V = spacing[0]*spacing[1]*spacing[2];
-    if (!std::isfinite(V) || V == 0) {
-        throw except::invalid_argument("shape_debye_rectangular_userq: cell volume is not representable.");
-    }
 
     // snap the centres to integer lattice sites relative to the first cell, so the lattice may have any origin; anything off it is a caller error
     std::array<const double*, 3> coords = {x, y, z};
@@ -58,11 +51,8 @@ void shape_debye_rectangular_userq(
     for (int i = 0; i < n_cells; ++i) {
         for (int k = 0; k < 3; ++k) {
             double s = (coords[k][i] - coords[k][0])/spacing[k];
-            // Leave room for shifting negative sites and padding the resulting extent.
-            constexpr double max_site = std::numeric_limits<int>::max()/4 - 1;
-            if (!std::isfinite(s) || std::abs(s) > max_site) {
-                throw except::invalid_argument("shape_debye_rectangular_userq: lattice coordinates are not finite or are too large.");
-            }
+            // leave room for shifting negative sites and padding the resulting extent
+            assert(std::abs(s) < std::numeric_limits<int>::max()/4 && "shape_debye_rectangular_userq: the lattice coordinates are too large");
             double site = std::round(s);
             if (1e-3 < std::abs(s - site)) {
                 throw except::invalid_argument(
@@ -86,9 +76,7 @@ void shape_debye_rectangular_userq(
 
     double inv_width = settings::internal_state::inv_bin_width;
     double max_distance = std::hypot(extent.x()*spacing[0], extent.y()*spacing[1], extent.z()*spacing[2]);
-    if (!std::isfinite(max_distance*inv_width) || max_distance*inv_width > std::numeric_limits<int>::max() - 2.) {
-        throw except::invalid_argument("shape_debye_rectangular_userq: distance histogram is too large.");
-    }
+    assert(max_distance*inv_width < std::numeric_limits<int>::max() - 2. && "shape_debye_rectangular_userq: the distance histogram is too large");
     int bin_count = static_cast<int>(std::ceil(max_distance*inv_width)) + 2;
     auto p = hist::detail::lattice::self_correlation(sites, spacing, inv_width, bin_count);
     p.add_index(0, hist::detail::WeightedEntry(n_cells, n_cells, 0)); // self-pairs
@@ -96,7 +84,7 @@ void shape_debye_rectangular_userq(
     // every cell scatters with the Gaussian form factor of its volume, as in the Grid excluded volume model
     std::vector<double> q_vals(q, q + n_q);
     auto debye_I = hist::ScatteringModelPoint(std::move(p)).debye_transform(q_vals);
-    form_factor::detail::ExvFormFactor ff(V, 1); // unit contrast: only the shape is modelled
+    form_factor::detail::ExvFormFactor ff(spacing[0]*spacing[1]*spacing[2], 1); // unit contrast: only the shape is modelled
     for (int j = 0; j < n_q; ++j) {
         double f = ff.evaluate(q[j]);
         I[j] = debye_I.y(j)*f*f;
