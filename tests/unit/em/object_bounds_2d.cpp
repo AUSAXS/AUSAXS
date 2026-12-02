@@ -25,18 +25,12 @@ TEST_CASE("ObjectBounds2D::set_min") {
     em::ObjectBounds2D bounds = em::ObjectBounds2D(2, 2);
     bounds.set_min(0, 1);
     CHECK(bounds[0] == Limit(1, 2));
-
-    CHECK_THROWS(bounds.set_min(2, 0));
-    CHECK_THROWS(bounds.set_min(0, 3));
 }
 
 TEST_CASE("ObjectBounds2D::set_max") {
     em::ObjectBounds2D bounds = em::ObjectBounds2D(2, 2);
     bounds.set_max(0, 1);
     CHECK(bounds[0] == Limit(0, 1));
-
-    CHECK_THROWS(bounds.set_max(2, 0));
-    CHECK_THROWS(bounds.set_max(0, 3));
 }
 
 TEST_CASE("ObjectBounds2D::set_bounds") {
@@ -49,9 +43,6 @@ TEST_CASE("ObjectBounds2D::set_bounds") {
 
         bounds.set_bounds(1, Limit(0, 2));
         CHECK(bounds[1] == Limit(0, 2));
-
-        CHECK_THROWS(bounds.set_bounds(2, Limit(0, 1)));
-        CHECK_THROWS(bounds.set_bounds(0, Limit(1, 3)));
     }
 
     SECTION("int, int, int") {
@@ -63,9 +54,6 @@ TEST_CASE("ObjectBounds2D::set_bounds") {
 
         bounds.set_bounds(1, 0, 2);
         CHECK(bounds[1] == Limit(0, 2));
-
-        CHECK_THROWS(bounds.set_bounds(2, 0, 1));
-        CHECK_THROWS(bounds.set_bounds(0, 1, 3));
     }
 }
 

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <string>
 #include <string_view>
 
@@ -157,11 +158,10 @@ namespace ausaxs::form_factor {
 
     /**
      * @brief Get the descriptor of a form factor type.
+     *        Requires a tabulated type, i.e. neither COUNT nor UNKNOWN.
      */
     constexpr const FormFactorInfo& get_info(form_factor_t type) {
-        if (!detail::is_tabulated(type)) {
-            throw ausaxs::except::runtime_error("form_factor::get_info: Invalid form factor type (enum " + std::to_string(static_cast<int>(type)) + ")");
-        }
+        assert(detail::is_tabulated(type) && "form_factor::get_info: Invalid form factor type.");
         return detail::ff_info_table[static_cast<int>(type)];
     }
 
@@ -231,6 +231,9 @@ namespace ausaxs::constants::mass {
     constexpr double get_mass(ausaxs::form_factor::form_factor_t type) {
         using ausaxs::form_factor::form_factor_t;
         if (type == form_factor_t::COUNT || type == form_factor_t::EXCLUDED_VOLUME) {return 0;}
+        if (type == form_factor_t::UNKNOWN) { // atoms built from bare coordinates (Python, SasView) carry no element
+            throw ausaxs::except::invalid_argument("constants::mass::get_mass: The mass of an atom without element information is unknown.");
+        }
         const auto& info = ausaxs::form_factor::get_info(type);
         return get_mass(info.element) + info.geometry.hydrogens*get_mass(atom_t::H);
     }
@@ -240,9 +243,7 @@ namespace ausaxs::constants::radius {
     inline double get_vdw_radius(ausaxs::form_factor::form_factor_t type) {
         using ausaxs::form_factor::form_factor_t;
         if (type == form_factor_t::UNKNOWN) {return get_vdw_radius(constants::atom_t::C);} // ensure unknown atoms still occupy space in the grid
-        if (!ausaxs::form_factor::detail::is_tabulated(type) || type == form_factor_t::EXCLUDED_VOLUME) {
-            throw ausaxs::except::runtime_error("constants::radius::get_vdw_radius: Unknown form factor type \"" + ausaxs::form_factor::to_string(type) + "\"");
-        }
+        assert(ausaxs::form_factor::detail::is_tabulated(type) && type != form_factor_t::EXCLUDED_VOLUME && "constants::radius::get_vdw_radius: Unknown form factor type.");
         return get_vdw_radius(ausaxs::form_factor::get_info(type).element);
     }
 }

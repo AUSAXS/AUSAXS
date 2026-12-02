@@ -9,10 +9,10 @@
 #include <hist/detail/CompactCoordinates.h>
 #include <hist/detail/CompactCoordinatesFactory.h>
 #include <settings/GeneralSettings.h>
-#include <utility/Exceptions.h>
 #include <utility/MultiThreading.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 
 using namespace ausaxs;
@@ -47,7 +47,7 @@ namespace {
 }
 
 std::vector<Vector3<double>> hist::debye_raw_vjp(const data::Molecule& molecule, const std::vector<double>& q, const std::vector<double>& v) {
-    if (q.size() != v.size()) {throw except::size_error("debye_raw_vjp: q and v must have the same length.");}
+    assert(q.size() == v.size() && "debye_raw_vjp: q and v must have the same length.");
 
     // the same representation the binned calculation reads, so the weights are guaranteed to agree with it
     auto data = hist::detail::factory::construct_from_atoms<false>(&molecule);

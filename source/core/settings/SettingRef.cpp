@@ -9,8 +9,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -56,7 +58,8 @@ template<> std::string settings::io::detail::SettingRef<settings::hist::Weighted
         case settings::hist::WeightedBins::Value::False: return "false";
         case settings::hist::WeightedBins::Value::Auto: return "auto";
     }
-    throw except::parse_error("Settings::get_weighted_bins: invalid value.");
+    assert(false && "Settings::get_weighted_bins: invalid value.");
+    std::unreachable();
 }
 template<> std::string settings::io::detail::SettingRef<Limit>::get() const {return to_exact_string(settingref.min) + " " + to_exact_string(settingref.max);}
 template<> std::string settings::io::detail::SettingRef<std::vector<std::string>>::get() const {

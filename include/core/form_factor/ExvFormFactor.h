@@ -10,6 +10,7 @@
 #include <settings/InternalState.h>
 
 #include <array>
+#include <cassert>
 #include <numbers>
 #include <optional>
 
@@ -80,9 +81,7 @@ namespace ausaxs::form_factor {
             }
 
             constexpr ExvFormFactor get(form_factor_t type) const {
-                if (!contains(type)) {
-                    throw ausaxs::except::runtime_error("form_factor::detail::ExvFormFactorSet::get: Invalid form factor type (enum " + std::to_string(static_cast<int>(type)) + ")");
-                }
+                assert(contains(type) && "form_factor::detail::ExvFormFactorSet::get: Invalid form factor type.");
                 return *form_factors[static_cast<int>(type)]; // NOLINT(bugprone-unchecked-optional-access)
             }
 

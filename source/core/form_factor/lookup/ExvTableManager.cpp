@@ -10,6 +10,9 @@
 #include <settings/InternalState.h>
 #include <utility/Exceptions.h>
 
+#include <cassert>
+#include <utility>
+
 using namespace ausaxs;
 using namespace ausaxs::form_factor; 
 
@@ -50,11 +53,9 @@ observer_ptr<const constants::exv::detail::ExvSet> ExvTableManager::get_current_
             assert(custom_exv_tables && "Custom excluded volume tables must be set before they can be used.");
             return custom_exv_tables.get();
         }
-        default: 
-            throw ausaxs::except::runtime_error(
-                "constants::displaced_volume::get_exv_set: Invalid displaced volume set" 
-                "(enum " + std::to_string(static_cast<int>(set)) + ")"
-            );
+        default:
+            assert(false && "constants::displaced_volume::get_exv_set: Invalid displaced volume set.");
+            std::unreachable();
     }
 }
 

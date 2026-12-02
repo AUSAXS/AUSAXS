@@ -3,9 +3,9 @@
 
 #include <plots/PlotOptions.h>
 
-#include <utility/Exceptions.h>
-
 #include <algorithm>
+#include <cassert>
+#include <iostream>
 #include <sstream>
 #include <typeindex>
 
@@ -51,7 +51,10 @@ void PlotOptions::parse(const std::string& key, const std::any& val) {
             }
         }
     }
-    throw except::parse_error("PlotOptions::parse: Unknown option \"" + key + "\".");
+    assert([&]() -> bool {
+        std::cerr << "PlotOptions::parse: Unknown option \"" << key << "\"." << std::endl;
+        return false;
+    }() && "PlotOptions::parse: Unknown option.");
 }
 
 template<>
@@ -64,21 +67,20 @@ void PlotOptions::SmartOption<ausaxs::Limit>::parse(const std::any& val) {
     // handle double list initializer like {1.5, 2.5}
     else if (std::type_index{typeid(std::vector<double>)} == val.type()) {
         auto vals(std::any_cast<std::vector<double>>(val));
-        if (vals.size() != 2) {throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must contain two values. Received \"" + std::to_string(vals.size()) + "\".");}
+        assert(vals.size() == 2 && "PlotOptions::set: Option must contain two values.");
         value = Limit(vals[0], vals[1]);
     } 
     
     // handle integer list initializer like {1, 2}
     else if (std::type_index{typeid(std::vector<int>)} == val.type()) {
         auto vals(std::any_cast<std::vector<int>>(val));
-        if (vals.size() != 2) {throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must contain two values. Received \"" + std::to_string(vals.size()) + "\".");}
+        assert(vals.size() == 2 && "PlotOptions::set: Option must contain two values.");
         value = Limit(vals[0], vals[1]);
     } 
     
-    // otherwise throw
+    // otherwise the option was given a value of the wrong type
     else {
-        const auto& t = val.type();
-        throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must be a pair of two values. Received \"" + std::string(typeid(t).name()) + "\".");
+        assert(false && "PlotOptions::set: Option must be a pair of two values.");
     }
 }
 
@@ -95,8 +97,7 @@ void PlotOptions::SmartOption<std::string>::parse(const std::any& val) {
     } else if (std::type_index{typeid(style::DrawStyle)} == val.type()) {
         value = std::any_cast<style::DrawStyle>(val);
     } else {
-        const auto& t = val.type();
-        throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must be a string. Received \"" + std::string(typeid(t).name()) + "\".");
+        assert(false && "PlotOptions::set: Option must be a string.");
     }
 }
 
@@ -105,8 +106,7 @@ void PlotOptions::SmartOption<bool>::parse(const std::any& val) {
     if (std::type_index{typeid(bool)} == val.type()) {
         value = std::any_cast<bool>(val);
     } else {
-        const auto& t = val.type();
-        throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must be a boolean. Received \"" + std::string(typeid(t).name()) + "\".");
+        assert(false && "PlotOptions::set: Option must be a boolean.");
     }
 }
 
@@ -115,8 +115,7 @@ void PlotOptions::SmartOption<int>::parse(const std::any& val) {
     if (std::type_index{typeid(int)} == val.type()) {
         value = std::any_cast<int>(val);
     } else {
-        const auto& t = val.type();
-        throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must be an integer. Received \"" + std::string(typeid(t).name()) + "\".");
+        assert(false && "PlotOptions::set: Option must be an integer.");
     }
 }
 
@@ -127,8 +126,7 @@ void PlotOptions::SmartOption<double>::parse(const std::any& val) {
     } else if (std::type_index{typeid(int)} == val.type()) {
         value = std::any_cast<int>(val);
     } else {
-        const auto& t = val.type();
-        throw except::invalid_argument("PlotOptions::set: Option \"" + aliases[0] + "\" must be a double. Received \"" + std::string(typeid(t).name()) + "\".");
+        assert(false && "PlotOptions::set: Option must be a double.");
     }
 }
 

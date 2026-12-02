@@ -6,7 +6,9 @@
 #include <rigidbody/constraints/generation/BackboneConstraints.h>
 #include <rigidbody/constraints/generation/NoConstraints.h>
 #include <settings/RigidBodySettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace rigidbody::constraints;
@@ -20,6 +22,7 @@ std::unique_ptr<ConstraintGenerationStrategy> rigidbody::factory::generate_const
         case settings::rigidbody::ConstraintGenerationStrategyChoice::None:
             return std::make_unique<NoConstraints>(manager);
         default: 
-            throw except::unexpected("rigidbody::factory::generate_constraints: Unknown constraint generation strategy choice. Did you forget to add it to the switch statement?");
+            assert(false && "rigidbody::factory::generate_constraints: Unknown constraint generation strategy choice. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }

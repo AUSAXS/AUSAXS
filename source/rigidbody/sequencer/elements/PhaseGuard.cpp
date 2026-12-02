@@ -6,6 +6,9 @@
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
 
+#include <cassert>
+#include <utility>
+
 using namespace ausaxs::rigidbody::sequencer;
 
 namespace {
@@ -29,7 +32,8 @@ namespace {
             case Phase::Run:
                 return "It must come before " + describe(closer) + ", which starts the optimization. The setup cannot be changed afterwards.";
             default:
-                throw ausaxs::except::unexpected("PhaseGuard: unknown phase.");
+                assert(false && "PhaseGuard: unknown phase.");
+                std::unreachable();
         }
     }
 }

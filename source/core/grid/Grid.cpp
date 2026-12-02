@@ -16,6 +16,7 @@
 #include <settings/GridSettings.h>
 #include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
+#include <utility/Exceptions.h>
 
 #include <algorithm>
 #include <array>
@@ -554,7 +555,8 @@ const grid::detail::State& Grid::index(int i, int j, int k) const {
 }
 
 std::vector<AtomFF> Grid::get_surface_atoms() {
-    throw except::not_implemented("Grid::get_surface_atoms: Not implemented.");
+    assert(false && "Grid::get_surface_atoms: Not implemented.");
+    std::unreachable();
 }
 
 Vector3<double> Grid::to_xyz(int i, int j, int k) const {

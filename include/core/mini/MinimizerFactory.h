@@ -11,7 +11,9 @@
 #include <mini/detail/Parameter.h>
 
 #include <algorithm>
+#include <cassert>
 #include <memory>
+#include <utility>
 
 namespace ausaxs::mini {
     namespace detail {
@@ -28,7 +30,8 @@ namespace ausaxs::mini {
                 case algorithm::LEVENBERG_MARQUARDT:
                     return std::make_unique<LevenbergMarquardt>();
                 default:
-                    throw ausaxs::except::invalid_argument("all::create_minimizer: Unknown minimizer type.");
+                    assert(false && "all::create_minimizer: Unknown minimizer type.");
+                    std::unreachable();
             }
         }
 

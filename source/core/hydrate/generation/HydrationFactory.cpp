@@ -10,7 +10,9 @@
 #include <hydrate/generation/PepsiHydration.h>
 #include <hydrate/generation/RadialHydration.h>
 #include <settings/MoleculeSettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::hydrate;
@@ -37,7 +39,8 @@ std::unique_ptr<HydrationStrategy> factory::construct_hydration_generator(
             return std::make_unique<NoHydration>();
         case settings::hydrate::HydrationStrategy::PepsiStrategy:
             return std::make_unique<PepsiHydration>(protein, factory::construct_culling_strategy(protein, culling_strategy));
-        default: 
-            throw except::unknown_argument("hydrate::factory::construct_hydration_generator: Unkown HydrationStrategy. Did you forget to add it to the switch statement?");
+        default:
+            assert(false && "hydrate::factory::construct_hydration_generator: Unkown HydrationStrategy. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }

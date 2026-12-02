@@ -192,12 +192,11 @@ void PDBStructure::add(const Terminate& ter) {
 }
 
 void PDBStructure::add(const RecordType& type, const std::string& s) {
+    assert((type == RecordType::HEADER || type == RecordType::FOOTER) && R"(PDBStructure::add: Type is not "HEADER" or "FOOTER"!)");
     if (type == RecordType::HEADER) {
         header.add(s);
     } else if (type == RecordType::FOOTER) {
         footer.add(s);
-    } else {
-        throw except::invalid_argument(R"(PDBStructure::add: Type is not "HEADER" or "FOOTER"!)");
     }
 }
 

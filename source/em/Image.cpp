@@ -8,6 +8,8 @@
 #include <settings/EMSettings.h>
 #include <utility/Axis3D.h>
 
+#include <cassert>
+
 using namespace ausaxs;
 using namespace ausaxs::em;
 
@@ -29,7 +31,7 @@ float Image::index(int x, int y) const {return data.index(x, y);}
 float& Image::index(int x, int y) {return data.index(x, y);}
 
 std::list<data::EMAtom> Image::generate_atoms(double cutoff) const {
-    if (header == nullptr) [[unlikely]] {throw except::invalid_operation("Image::generate_atoms: Header must be initialized to use this method.");}
+    assert(header != nullptr && "Image::generate_atoms: Header must be initialized to use this method.");
     std::list<data::EMAtom> atoms;
     auto map_axes = header->get_axes();
 
@@ -79,7 +81,7 @@ double Image::squared_sum() const {
 }
 
 hist::Histogram2D Image::as_hist() const {
-    if (header == nullptr) [[unlikely]] {throw except::invalid_operation("Image::as_hist: Header must be initialized to use this method.");}
+    assert(header != nullptr && "Image::as_hist: Header must be initialized to use this method.");
     auto map_axes = header->get_axes();
     hist::Histogram2D hist(map_axes.x, map_axes.y);
 

@@ -25,6 +25,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::em;
@@ -38,7 +39,7 @@ ImageStackBase::ImageStackBase(const std::vector<Image>& images)
 {
     settings::grid::cell_width = em_cell_width;
     for (int z = 0; z < size_z; ++z) {
-        if (image(z).N != size_x || image(z).M != size_y) {throw except::invalid_argument("ImageStackBase::ImageStackBase: All images must have the same dimensions.");}
+        assert(image(z).N == size_x && image(z).M == size_y && "ImageStackBase::ImageStackBase: All images must have the same dimensions.");
         image(z).set_z(z);
     }
     phm = factory::create_manager(this);
@@ -117,9 +118,13 @@ namespace {
             case em::detail::header::DataType::int16: return read_helper<int16_t>;
             case em::detail::header::DataType::uint8: return read_helper<uint8_t>;
             case em::detail::header::DataType::uint16: return read_helper<uint16_t>;
-            case em::detail::header::DataType::float16: throw except::invalid_argument("ImageStackBase::get_read_function: float16 is not supported");
+            case em::detail::header::DataType::float16: // the headers reject unsupported modes when the data type is read
+                assert(false && "ImageStackBase::get_read_function: float16 is not supported");
+                std::unreachable();
             case em::detail::header::DataType::float32: return read_helper<float>;
-            default: throw except::invalid_argument("ImageStackBase::get_read_function: Invalid data type");
+            default:
+                assert(false && "ImageStackBase::get_read_function: Invalid data type");
+                std::unreachable();
         }
     }
 }

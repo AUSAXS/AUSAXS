@@ -9,6 +9,7 @@
 #include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
+#include <cassert>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -39,10 +40,8 @@ void Terminate::parse_pdb(const std::string& s) {
     sscanf(s.c_str(), form, recName.data(), serial.data(), space1.data(), resName.data(), 
         space2.data(), &chainID, resSeq.data(), iCode.data());
 
-    // sanity check
-    if (Record::get_type(recName) != RecordType::TERMINATE) {
-        throw except::parse_error("Terminate::parse_pdb: input string is not \"TER   \" (" + recName + ").");
-    }
+    // sanity check: the reader only dispatches TER records here
+    assert(Record::get_type(recName) == RecordType::TERMINATE && "Terminate::parse_pdb: input string is not \"TER   \".");
 
     // remove any spaces
     if (space2[0] != ' ') {resName += space2;} // CHARMM and NAMD write four-character residue names (TIP3, POPC) into column 21

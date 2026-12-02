@@ -5,6 +5,8 @@
 
 #include <constants/vdwTable.h>
 
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -178,7 +180,9 @@ double constants::radius::get_vdw_radius(atom_t atom) {
         // fake elements
         case atom_t::M: return 0;
         case atom_t::dummy: {return radius::detail::dummy_radius;}
-        default: throw except::runtime_error("constants::radius::get_vdw_radius: Unknown atom type \"" + constants::symbols::to_string(atom) + "\"");
+        default:
+            assert(false && "constants::radius::get_vdw_radius: Unknown atom type.");
+            std::unreachable();
     }
 }
 
@@ -261,7 +265,9 @@ std::string ausaxs::constants::symbols::to_string(atom_t atom) {
 
         case atom_t::M:  return "M";
         case atom_t::dummy: return "#";
-        default: throw except::runtime_error("constants::symbols::to_string: Unknown atom type \"" + std::to_string(static_cast<int>(atom)) + "\"");
+        default:
+            assert(false && "constants::symbols::to_string: Unknown atom type.");
+            std::unreachable();
     }
 }
 
@@ -276,6 +282,8 @@ std::string ausaxs::constants::symbols::to_string(atomic_group_t group) {
         case atomic_group_t::OH: return "OH";
         case atomic_group_t::SH: return "SH";
         case atomic_group_t::unknown: return "unknown";
-        default: throw except::runtime_error("constants::symbols::to_string: Unknown atomic group \"" + std::to_string(static_cast<int>(group)) + "\"");
+        default:
+            assert(false && "constants::symbols::to_string: Unknown atomic group.");
+            std::unreachable();
     }
 }

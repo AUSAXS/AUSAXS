@@ -32,11 +32,6 @@ TEST_CASE("form_factor::get_info") {
             CHECK_THAT(f0, Catch::Matchers::WithinRel(constants::charge::nuclear::get_charge(info.element), 1e-3));
         }
     }
-
-    SECTION("invalid types throw") {
-        CHECK_THROWS(get_info(form_factor_t::COUNT));
-        CHECK_THROWS(get_info(form_factor_t::UNKNOWN));
-    }
 }
 
 TEST_CASE("form_factor::get_type") {
@@ -95,10 +90,5 @@ TEST_CASE("constants::mass::get_mass") {
 TEST_CASE("constants::radius::get_vdw_radius") {
     SECTION("unknown types occupy the space of a carbon") {
         CHECK(constants::radius::get_vdw_radius(form_factor_t::UNKNOWN) == constants::radius::get_vdw_radius(constants::atom_t::C));
-    }
-
-    SECTION("types without an element throw") {
-        CHECK_THROWS(constants::radius::get_vdw_radius(form_factor_t::EXCLUDED_VOLUME));
-        CHECK_THROWS(constants::radius::get_vdw_radius(form_factor_t::COUNT));
     }
 }

@@ -7,6 +7,9 @@
 #include <form_factor/xray/XrayFormFactor.h>
 #include <settings/ScatteringSettings.h>
 
+#include <cassert>
+#include <utility>
+
 using namespace ausaxs::form_factor;
 using Radiation = ausaxs::settings::scattering::Radiation;
 
@@ -38,7 +41,8 @@ double ausaxs::constants::charge::get_ff_charge(form_factor_t type) {
         case Radiation::XRay:    return get_ff_charge<Radiation::XRay>(type);
         case Radiation::Neutron: return get_ff_charge<Radiation::Neutron>(type);
     }
-    throw except::unexpected("constants::charge::get_ff_charge: Unknown radiation type.");
+    assert(false && "constants::charge::get_ff_charge: Unknown radiation type.");
+    std::unreachable();
 }
 
 double ausaxs::constants::charge::get_ff_charge(form_factor_t type, atom_t fallback_element) {
@@ -46,5 +50,6 @@ double ausaxs::constants::charge::get_ff_charge(form_factor_t type, atom_t fallb
         case Radiation::XRay:    return get_ff_charge<Radiation::XRay>(type, fallback_element);
         case Radiation::Neutron: return get_ff_charge<Radiation::Neutron>(type, fallback_element);
     }
-    throw except::unexpected("constants::charge::get_ff_charge: Unknown radiation type.");
+    assert(false && "constants::charge::get_ff_charge: Unknown radiation type.");
+    std::unreachable();
 }

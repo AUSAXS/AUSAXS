@@ -207,11 +207,6 @@ TEST_CASE("ExvFormFactorSet::get") {
         CHECK(set.get(form_factor_t::SH).is_initialized());
         CHECK(set.get(form_factor_t::OTHER).is_initialized());
     }
-
-    SECTION("invalid type throws") {
-        auto set = detail::ExvFormFactorSet(ExvTableManager::get_default_exv_table(), rho_water);
-        CHECK_THROWS(set.get(form_factor_t::EXCLUDED_VOLUME));
-    }
 }
 
 TEST_CASE("ExvTableManager::get_current_exv_form_factor_set") {
@@ -293,18 +288,15 @@ TEST_CASE("constants::exv::detail::ExvSet: optional entries") {
 
     SECTION("the excluded volume type has no entry") {
         CHECK_FALSE(constants::exv::Traube.contains(form_factor_t::EXCLUDED_VOLUME));
-        CHECK_THROWS(constants::exv::Traube.get(form_factor_t::EXCLUDED_VOLUME));
     }
 
     SECTION("missing entries propagate to the form factor set") {
         auto set = constants::exv::Traube;
         set.volumes[static_cast<int>(form_factor_t::NH)].reset();
         CHECK_FALSE(set.contains(form_factor_t::NH));
-        CHECK_THROWS(set.get(form_factor_t::NH));
 
         auto ffset = detail::ExvFormFactorSet(set, rho_water);
         CHECK_FALSE(ffset.contains(form_factor_t::NH));
-        CHECK_THROWS(ffset.get(form_factor_t::NH));
         CHECK(ffset.contains(form_factor_t::N));
     }
 }

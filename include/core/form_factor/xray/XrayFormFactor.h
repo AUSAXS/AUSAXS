@@ -12,6 +12,7 @@
 #include <math/ConstexprMath.h>
 
 #include <array>
+#include <cassert>
 #include <utility>
 
 namespace ausaxs::form_factor::xray {
@@ -97,9 +98,7 @@ namespace ausaxs::form_factor::xray {
                     "This typically occurs when performing species-dependent operations on data without form factor information."
                 );
             }
-            if (!form_factor::detail::is_tabulated(type)) {
-                throw ausaxs::except::runtime_error("form_factor::xray::raw::get: Invalid form factor type (enum " + std::to_string(static_cast<int>(type)) + ")");
-            }
+            assert(form_factor::detail::is_tabulated(type) && "form_factor::xray::raw::get: Invalid form factor type.");
             return detail::table[static_cast<int>(type)];
         }
     }

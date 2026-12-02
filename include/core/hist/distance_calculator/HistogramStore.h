@@ -9,7 +9,6 @@
 #include <hist/distribution/GenericDistribution2D.h>
 #include <hist/distribution/GenericDistribution3D.h>
 #include <hist/distribution/detail/WeightedEntry.h>
-#include <utility/Exceptions.h>
 #include <utility/observer_ptr.h>
 
 #include <algorithm>
@@ -18,7 +17,6 @@
 #include <map>
 #include <memory>
 #include <span>
-#include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -94,13 +92,16 @@ namespace ausaxs::hist::distance_calculator {
 
             /**
              * @brief Call @a f with the result @a id, whichever shape it was allocated with.
-             *        Like get_*(), this throws except::invalid_operation if the result was exported.
+             *        Like get_*(), this requires that the result has not been exported.
              */
             template<typename F>
             decltype(auto) visit(int id, F&& f) const {
                 return std::visit(
-                    [&f, id] <typename T> (const T& result) {
-                        if constexpr (std::is_same_v<T, std::monostate>) {HistogramStore::throw_exported(id);}
+                    [&f] <typename T> (const T& result) {
+                        if constexpr (std::is_same_v<T, std::monostate>) {
+                            assert(false && "HistogramStore: result was exported and can no longer be used.");
+                            std::unreachable();
+                        }
                         else {return f(result);}
                     },
                     results[check_valid_id(id)]
@@ -128,7 +129,7 @@ namespace ausaxs::hist::distance_calculator {
             }
 
             /**
-             * @brief Move the result @a id out of the store. Any later use of @a id throws except::invalid_operation.
+             * @brief Move the result @a id out of the store. @a id must not be used afterwards.
              */
             GenericDistribution1D_t export_1d(int id) {return take<GenericDistribution1D_t>(id);}
             GenericDistribution2D_t export_2d(int id) {return take<GenericDistribution2D_t>(id);} //< @copydoc export_1d
@@ -273,12 +274,8 @@ namespace ausaxs::hist::distance_calculator {
             // @a id, after checking that it is a result of this store which has not been exported
             int check_valid_id(int id) const {
                 assert(0 <= id && id < static_cast<int>(results.size()) && "HistogramStore: unknown result id.");
-                if (std::holds_alternative<std::monostate>(results[id])) [[unlikely]] {throw_exported(id);}
+                assert(!std::holds_alternative<std::monostate>(results[id]) && "HistogramStore: result was exported and can no longer be used.");
                 return id;
-            }
-
-            [[noreturn]] static void throw_exported(int id) {
-                throw except::invalid_operation("HistogramStore: result " + std::to_string(id) + " was exported and can no longer be used.");
             }
 
             // the self-correlation weight held by the first bin of @a row, see assign_diagonal()

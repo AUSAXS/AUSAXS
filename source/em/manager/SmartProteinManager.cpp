@@ -78,9 +78,7 @@ std::unique_ptr<data::Molecule> SmartProteinManager::generate_new_protein(double
         return std::make_unique<data::Molecule>(bodies);
     }
 
-    if (charge_levels.empty()) {
-        throw except::out_of_range("SmartProteinManager::generate_protein: charge_levels is empty.");
-    }
+    assert(!charge_levels.empty() && "SmartProteinManager::generate_protein: charge_levels is empty.");
 
     // sort vector so we can slice it into levels of charge density
     std::ranges::sort(atoms, [] (const EMAtom& atom1, const EMAtom& atom2) {return atom1.charge_density() < atom2.charge_density();});
@@ -133,9 +131,7 @@ void SmartProteinManager::update_protein(double cutoff) {
     }
 
     // sanity check
-    if (charge_levels.empty()) {
-        throw except::unexpected("SmartProteinManager::update_protein: charge_levels is empty.");
-    }
+    assert(!charge_levels.empty() && "SmartProteinManager::update_protein: charge_levels is empty.");
     logging::log("SmartProteinManager::update_protein: cutoff = " + std::to_string(cutoff) + ", previous_cutoff = " + std::to_string(previous_cutoff));
 
     // the idea is to generate a new protein with the new cutoff, and then replace the relevant bodies in the old protein with the new ones

@@ -20,6 +20,7 @@
 #include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <cassert>
 #include <optional>
 #include <string>
 #include <utility>
@@ -241,7 +242,7 @@ void molecule_debye_userq(
     std::vector<double> q_vals(q, q + n_points);
     auto hist = molecule.get_histogram();
     auto debye_I = hist->debye_transform(q_vals);
-    if (debye_I.size() != n_points) {throw except::size_error("Debye transform returned an unexpected number of points.");}
+    assert(debye_I.size() == n_points && "Debye transform returned an unexpected number of points.");
     for (int i = 0; i < n_points; ++i) {
         I[i] = debye_I.y(i);
     }
@@ -333,7 +334,7 @@ void molecule_debye_raw_userq(
 ) {execute_with_catch([&]() {
     std::vector<double> q_vals(q, q + n_points);
     auto debye_I = raw_histogram(molecule_id).debye_transform(q_vals);
-    if (debye_I.size() != n_points) {throw except::size_error("Raw Debye transform returned an unexpected number of points.");}
+    assert(debye_I.size() == n_points && "Raw Debye transform returned an unexpected number of points.");
     for (int i = 0; i < n_points; ++i) {
         I[i] = debye_I.y(i);
     }
@@ -360,7 +361,7 @@ void molecule_debye_exact_userq(
     auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
     std::vector<double> q_vals(q, q + n_points);
     auto Iq = hist::exact_debye_transform(molecule, q_vals);
-    if (static_cast<int>(Iq.size()) != n_points) {throw except::size_error("Exact Debye transform returned an unexpected number of points.");}
+    assert(static_cast<int>(Iq.size()) == n_points && "Exact Debye transform returned an unexpected number of points.");
     for (int i = 0; i < n_points; ++i) {
         I[i] = Iq[i]*std::exp(q_vals[i]*q_vals[i]); // remove form factor added by exact_debye
     }

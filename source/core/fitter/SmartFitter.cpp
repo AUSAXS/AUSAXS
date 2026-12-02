@@ -73,7 +73,7 @@ void SmartFitter::EnabledFitParameters::apply_pars(const std::vector<double>& pa
 }
 
 void SmartFitter::EnabledFitParameters::validate_model(observer_ptr<hist::DistanceHistogram> h) {
-    if (h == nullptr) {throw except::invalid_argument("SmartFitter::EnabledFitParameters::validate_model: Cannot fit without a model.");}
+    assert(h != nullptr && "SmartFitter::EnabledFitParameters::validate_model: Cannot fit without a model.");
     if (hydration && dynamic_cast<hist::IScatteringModel*>(h) == nullptr) {
         console::print_warning("SmartFitter::EnabledFitParameters::validate_model: Hydration shell fitting is enabled, but the model does not support hydration shell operations. Disabling hydration shell fitting.");
         hydration = false;

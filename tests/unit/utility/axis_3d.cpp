@@ -111,7 +111,4 @@ TEST_CASE("Axis3D::width") {
 
     Axis3D axis2(0, 2, 2, 6, 4, 10, 2);
     CHECK(axis2.width() == 2);
-
-    axis2.x = Axis(0, 5, 3);
-    CHECK_THROWS(axis2.width()); // inconsistent widths
 }

@@ -10,11 +10,11 @@
 #include <math/Statistics.h>
 #include <settings/GeneralSettings.h>
 #include <utility/Console.h>
-#include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <cassert>
 #include <iomanip>
-#include <numeric>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -34,10 +34,7 @@ Dataset::Dataset(const io::ExistingFile& path) : Dataset() {
 Dataset::~Dataset() = default;
 
 void Dataset::assign_matrix(Matrix<double>&& m) {
-    if (m.M != data.M) {
-        throw except::invalid_operation("Dataset::operator=: Matrix has wrong number of columns. "
-        "Expected " + std::to_string(data.M) + ", but got " + std::to_string(m.M));
-    }
+    assert(m.M == data.M && "Dataset::operator=: Matrix has wrong number of columns.");
     force_assign_matrix(std::move(m));
 }
 
@@ -81,7 +78,7 @@ ConstRow<double> Dataset::row(int index) const {
 }
 
 Dataset Dataset::select_columns(const std::vector<int>& cols) const {
-    if (cols.empty()) {throw except::invalid_argument("Dataset::select_columns: No columns selected.");}
+    assert(!cols.empty() && "Dataset::select_columns: No columns selected.");
     Dataset data(this->data.N, cols.size());
     for (int i = 0; i < static_cast<int>(cols.size()); i++) {
         data.col(i) = col(cols[i]);
@@ -95,12 +92,7 @@ void Dataset::save(const io::File& path, const std::string& header) const {
 
 void Dataset::load(const io::ExistingFile& path) {
     auto dataset = factory::DatasetFactory::construct(path, data.M);
-    if (dataset->data.M != data.M) {
-        throw except::invalid_operation(
-            "Dataset::load: Number of columns does not match. "
-            "(" + std::to_string(dataset->data.M) + " != " + std::to_string(data.M) + ")"
-        );
-    }
+    assert(dataset->data.M == data.M && "Dataset::load: Number of columns does not match.");
     *this = std::move(*dataset);
 }
 
@@ -202,8 +194,8 @@ double Dataset::interpolate_x(double x, int col_index) const {
 }
 
 void Dataset::append(const Dataset& other) {
-    if (this == &other) {throw except::invalid_argument("Dataset::append: Cannot append to itself.");}
-    if (data.M != other.data.M) {throw except::invalid_argument("Dataset::append: Number of columns does not match.");}
+    assert(this != &other && "Dataset::append: Cannot append to itself.");
+    assert(data.M == other.data.M && "Dataset::append: Number of columns does not match.");
     int n = size();
     data.extend(other.size());
     for (int i = 0; i < other.size(); i++) {
@@ -214,7 +206,7 @@ void Dataset::append(const Dataset& other) {
 void Dataset::sort(int col_i) {
     Matrix<double> newdata(data.N, data.M);
     std::vector<int> indices(data.N);
-    std::iota(indices.begin(), indices.end(), 0);
+    std::ranges::copy(std::views::iota(0, data.N), indices.begin());
     auto c = col(col_i);
     std::ranges::sort(indices, [&c] (int i, int j) {return c[i] < c[j];});
     for (int i = 0; i < data.N; i++) {

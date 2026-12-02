@@ -5,9 +5,9 @@
 
 #include <utility/Limit.h>
 
+#include <cassert>
 #include <functional>
 #include <numeric>
-#include <utility/Exceptions.h>
 
 using namespace ausaxs::em;
 
@@ -16,8 +16,8 @@ ObjectBounds2D::ObjectBounds2D(int size_x, int size_y) : bounds(size_x, Limit(0,
 ObjectBounds2D::~ObjectBounds2D() = default;
 
 void ObjectBounds2D::set_bounds(int x, const Limit& limit) {
-    if (x >= N) {throw except::out_of_range("ObjectBounds2D::set_bounds: index " + std::to_string(x) + " is out of range (" + std::to_string(N) + ")");}
-    if (limit.max > M) {throw except::out_of_range("ObjectBounds2D::set_bounds: limit " + std::to_string(limit.max) + " is out of bounds (" + std::to_string(M) + ")");}
+    assert(x < N && "ObjectBounds2D::set_bounds: index is out of range");
+    assert(limit.max <= M && "ObjectBounds2D::set_bounds: limit is out of bounds");
     bounds[x] = limit;
 }
 
@@ -26,14 +26,14 @@ void ObjectBounds2D::set_bounds(int x, int min, int max) {
 }
 
 void ObjectBounds2D::set_min(int x, int min) {
-    if (x >= N) {throw except::out_of_range("ObjectBounds2D::set_min: index " + std::to_string(x) + " is out of range (" + std::to_string(N) + ")");}
-    if (min > M) {throw except::out_of_range("ObjectBounds2D::set_min: limit " + std::to_string(min) + " is out of bounds (" + std::to_string(M) + ")");}
+    assert(x < N && "ObjectBounds2D::set_min: index is out of range");
+    assert(min <= M && "ObjectBounds2D::set_min: limit is out of bounds");
     bounds[x].min = min;
 }
 
 void ObjectBounds2D::set_max(int x, int max) {
-    if (x >= N) {throw except::out_of_range("ObjectBounds2D::set_max: index " + std::to_string(x) + " is out of range (" + std::to_string(N) + ")");}
-    if (max > M) {throw except::out_of_range("ObjectBounds2D::set_max: limit " + std::to_string(max) + " is out of bounds (" + std::to_string(M) + ")");}
+    assert(x < N && "ObjectBounds2D::set_max: index is out of range");
+    assert(max <= M && "ObjectBounds2D::set_max: limit is out of bounds");
     bounds[x].max = max;
 }
 

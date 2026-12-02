@@ -16,6 +16,9 @@
 #include <settings/GridSettings.h>
 #include <utility/observer_ptr.h>
 
+#include <cassert>
+#include <utility>
+
 double ausaxs::grid::exv::get_volume_exv(observer_ptr<const data::Molecule> m, double d) {
     assert(0 < m->size_atom() && "Molecule::get_volume_exv: Cannot compute excluded volume for an empty molecule.");
     auto fraser_helper = [m] () {
@@ -70,7 +73,8 @@ double ausaxs::grid::exv::get_volume_exv(observer_ptr<const data::Molecule> m, d
             return fraser_helper()*hist::ScatteringModelPepsi::exv_factor(0, d);
         }
 
-        default:
-            throw ausaxs::except::runtime_error("Molecule::get_volume_exv: Unknown excluded volume method. Did you forget to add it to the switch statement?");
+        default: // None and Vacuum have no excluded volume; settings::validate_settings disables exv fitting for them
+            assert(false && "Molecule::get_volume_exv: Unknown excluded volume method. Did you forget to add it to the switch statement?");
+            std::unreachable();
     }
 }

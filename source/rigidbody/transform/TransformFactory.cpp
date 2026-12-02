@@ -6,7 +6,9 @@
 #include <rigidbody/transform/RigidTransform.h>
 #include <rigidbody/transform/SingleTransform.h>
 #include <settings/RigidBodySettings.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::rigidbody;
@@ -20,9 +22,10 @@ std::unique_ptr<rigidbody::transform::TransformStrategy> rigidbody::factory::cre
         case settings::rigidbody::TransformationStrategyChoice::SingleTransform:
             return std::make_unique<transform::SingleTransform>(body);
         default: 
-            throw except::unknown_argument(
+            assert(false && 
                 "rigidbody::factory::create_transform_strategy: Unkown TransformationStrategy. "
                 "Did you forget to add it to the switch statement?"
             );
+            std::unreachable();
     }
 }

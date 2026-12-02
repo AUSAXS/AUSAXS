@@ -7,6 +7,7 @@
 #include <mini/detail/FittedParameter.h>
 #include <utility/Utility.h>
 
+#include <cassert>
 #include <sstream>
 
 using namespace ausaxs;
@@ -25,10 +26,11 @@ void FitResult::add_fit(observer_ptr<FitResult> fit, bool front) noexcept {
 
 void FitResult::set_data_curves(NamedDataset&& curves_) {
     curves = std::move(curves_);
-    if (curves.size_cols() != 5) {throw except::invalid_argument("FitResult::set_data_curves: Invalid number of columns. Expected | q | I | I_err | I_fit | residuals |.");}
-    if (curves.is_named() && curves.get_col_names() != std::vector<std::string>{"q", "I", "I_err", "I_fit", "residuals"}) {
-        throw except::invalid_argument("FitResult::set_data_curves: Invalid column names. Expected | q | I | I_err | I_fit | residuals |.");
-    }
+    assert(curves.size_cols() == 5 && "FitResult::set_data_curves: Invalid number of columns. Expected | q | I | I_err | I_fit | residuals |.");
+    assert(
+        (!curves.is_named() || curves.get_col_names() == std::vector<std::string>{"q", "I", "I_err", "I_fit", "residuals"})
+        && "FitResult::set_data_curves: Invalid column names. Expected | q | I | I_err | I_fit | residuals |."
+    );
     curves.set_col_names({"q", "I", "I_err", "I_fit", "residuals"});
 }
 
