@@ -53,7 +53,8 @@ jobs:
 
       # `ausaxs gpu install` downloads its backend from the AUSAXS-GPU release for its ABI version (gpu::installer::release_tag), so a release
       # of AUSAXS whose ABI version has none could not install a backend at all. They are published by gpu-backend-release.yml. The asset
-      # names are those of gpu::installer::asset_name.
+      # names are those of gpu::installer::asset_name. macOS is not required: its backend cannot yet run on an Apple GPU, so it is not built
+      # (see gpu-backend-macos.yml). A draft release is invisible to this token, so only a published release counts.
       - name: Check that GPU backends are released for this ABI version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,7 +64,7 @@ jobs:
           tag="abi-${abi}"
           assets=$(gh release view "$tag" --repo AUSAXS/AUSAXS-GPU --json assets --jq '.assets[].name' 2>/dev/null || true)
           missing=0
-          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip ausaxs-gpu-macos-arm64.zip; do
+          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip; do
             if ! grep -qx "$asset" <<< "$assets"; then
               echo "::error::AUSAXS-GPU has no ${asset} in the release ${tag}; publish the backends with the GPU backend release build first"
               missing=1

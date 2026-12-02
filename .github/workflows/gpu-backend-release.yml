@@ -2,21 +2,22 @@ name: GPU backend release build
 
 # Builds the backend package for every platform, for a release of AUSAXS-GPU. Always builds, whatever was built before.
 #
-# With publish set, the packages are then released on AUSAXS-GPU under the tag abi-<version>, the ABI version GPUBackendABI.h declares,
-# which is where `ausaxs gpu install` looks for them (gpu::installer::release_tag). Each ABI version has a release of its own, so every
-# version of AUSAXS keeps finding a backend it can load. Publishing a rebuild for an ABI version that already has a release replaces its
-# packages. The release is never marked latest: the latest release is where AUSAXS v1.3.8 and earlier, which predate the abi-<version>
-# releases, download their (ABI version 4) backend from.
+# Run from master, the packages are then released on AUSAXS-GPU under the tag abi-<version>, the ABI version GPUBackendABI.h declares,
+# which is where `ausaxs gpu install` looks for them (gpu::installer::release_tag). Run from any other branch it is a test build of the
+# packages, and nothing is released.
+#
+# A release is never changed once published: every version of AUSAXS with that ABI version downloads it from the same URL, without
+# checking what it gets. Publishing therefore refuses an ABI version that is already released; a backend that has to be released again
+# needs a new ABI version. The release is created as a draft, filled, and only then published, so it is complete the moment it appears,
+# and AUSAXS-GPU is to have immutable releases enabled (Settings > General > Releases), so not even the token below can change it afterwards.
+#
+# The release is never marked latest: the latest release is where AUSAXS v1.3.8 and earlier, which predate the abi-<version> releases,
+# download their (ABI version 4) backend from.
 #
 # Publishing needs the secret AUSAXS_GPU_RELEASE_TOKEN: a token allowed to write the contents of AUSAXS/AUSAXS-GPU, e.g. a fine-grained
 # personal access token limited to that repository with Contents: read and write.
 on:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Release the packages on AUSAXS-GPU, replacing any already released for this ABI version"
-        type: boolean
-        default: false
 
 jobs:
   linux:
@@ -42,8 +43,11 @@ jobs:
   publish:
     name: "Publish to AUSAXS-GPU"
     needs: [linux, windows, macos]
-    if: inputs.publish
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    concurrency: # two runs must never fill the same release
+      group: gpu-backend-publish
+      cancel-in-progress: false
     permissions:
       contents: read
     env:
@@ -59,6 +63,7 @@ jobs:
 
       # Zipped with the backend at the root, as the installer expects. Artifacts do not keep file modes, so the executable bits of the
       # bundled tools are restored first; zip records them, and the installer restores them on unpacking.
+      # The macOS package is optional: its build is disabled (see gpu-backend-macos.yml), since the backend cannot yet run on an Apple GPU.
       - name: Package release assets
         run: |
           set -euo pipefail
@@ -70,9 +75,10 @@ jobs:
             (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/release/$asset" .)
           done
           ls -la release/
-          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip ausaxs-gpu-macos-arm64.zip; do
+          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip; do
             [ -f "release/$asset" ] || { echo "::error::no package for ${asset}"; exit 1; }
           done
+          [ -f release/ausaxs-gpu-macos-arm64.zip ] || echo "::notice::no macOS package; the release will have none"
 
       - name: Release
         env:
@@ -86,12 +92,33 @@ jobs:
 
           abi=$(grep -oE 'version *= *[0-9]+' include/gpu/gpu/GPUBackendABI.h | grep -oE '[0-9]+' | head -1)
           tag="abi-${abi}"
+
+          # drafts are listed too, which looking a release up by its tag would miss
+          existing=$(gh api "repos/${GPU_REPO}/releases" --paginate --jq ".[] | select(.tag_name == \"${tag}\") | \"\(.id) \(.draft)\"")
+          while read -r id draft; do
+            [ -n "$id" ] || continue
+            if [ "$draft" = "true" ]; then
+              # left behind by a run that failed before publishing; never visible to users, so nothing depends on it
+              echo "Deleting the unpublished draft of ${tag} left by an earlier run."
+              gh api -X DELETE "repos/${GPU_REPO}/releases/${id}"
+            else
+              echo "::error::${tag} is already released, and a release is never replaced. A backend that has to be released again needs a new ABI version."
+              exit 1
+            fi
+          done <<< "$existing"
+
           notes="GPU backends for the versions of AUSAXS built with ABI version ${abi}. Built from AUSAXS commit ${GITHUB_SHA} on $(date -u +%F)."
-          if gh release view "$tag" --repo "$GPU_REPO" > /dev/null 2>&1; then
-            gh release upload "$tag" release/*.zip --repo "$GPU_REPO" --clobber
-            gh release edit "$tag" --repo "$GPU_REPO" --notes "$notes"
-            echo "Replaced the packages of ${tag}." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            gh release create "$tag" release/*.zip --repo "$GPU_REPO" --title "ABI version ${abi}" --notes "$notes" --latest=false
-            echo "Created ${tag}." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
+          gh release create "$tag" release/*.zip --repo "$GPU_REPO" --title "ABI version ${abi}" --notes "$notes" --draft
+          # published by id: a draft has no tag yet, so it cannot be looked up by one
+          id=$(gh api "repos/${GPU_REPO}/releases" --paginate --jq ".[] | select(.tag_name == \"${tag}\" and .draft) | .id")
+          [ "$(wc -w <<< "$id")" = 1 ] || { echo "::error::expected exactly one draft of ${tag}, found: ${id}"; exit 1; }
+          gh api -X PATCH "repos/${GPU_REPO}/releases/${id}" -F draft=false -f make_latest=false > /dev/null
+          echo "Released ${tag}: $(cd release && ls | paste -sd ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test-build:
+    name: "Test build, not released"
+    needs: [linux, windows, macos]
+    if: github.ref != 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Test build from ${GITHUB_REF_NAME}; only a run from master releases the packages." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -15,7 +15,7 @@ jobs:
   # false), and the histogram bins are accumulated with them. Until that changes the kernel fails on first
   # submit and the library falls back to the CPU, so this job proves the toolchain and packaging only.
   #
-  # Disabled for that reason. Re-enable by dropping the `false &&` from its condition.
+  # Disabled for that reason. Re-enable by removing its `if: false`, and add its package to the assets build-release.yml requires.
   backend-macos:
     name: "SYCL backend (macOS arm64)"
     runs-on: macos-26
