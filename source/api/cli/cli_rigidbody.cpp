@@ -38,17 +38,12 @@ int cli_rigidbody(int argc, char const *argv[]) {
     auto* sub_grid = app.add_subcommand("grid", "See and set additional options for the grid calculations.");
     cli::add_grid_width_option(sub_grid);
 
-    app.final_callback([&] () {if (config.save) {
-        settings::write("settings.txt");
-        console::print_info("Settings saved to settings.txt in current directory.");
-        if (p_script->count() == 0) {throw CLI::Success();} // gracefully exit if no script is provided
-    }});
-
     //###################//
     //### PARSE INPUT ###//
     //###################//
     try {
         if (auto code = cli::parse(app, argc, argv, config)) {return *code;} // no settings file is looked for next to the script
+        if (config.save && p_script->count() == 0) {return 0;}
         logging::start("rigidbody");
 
         // rigid-body optimization is only available through the sequencer configuration format

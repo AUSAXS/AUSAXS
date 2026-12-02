@@ -7,7 +7,6 @@
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 
-#include <algorithm>
 #include <fstream>
 #include <unordered_map>
 
@@ -85,14 +84,4 @@ void settings::write(const ::io::File& path) {
             output << setting->names.front() << " " << value << std::endl;
         }
     }
-}
-
-bool settings::discover(const ::io::Folder& path) {
-    static const std::vector<std::string> valid_names = {"settings", "setting", "setup", "config"};
-    return std::ranges::any_of(valid_names, [&path] (const std::string& e) {
-        ::io::File file(path, e, ".txt");
-        if (!file.exists()) {return false;}
-        settings::read(file);
-        return true;
-    });
 }

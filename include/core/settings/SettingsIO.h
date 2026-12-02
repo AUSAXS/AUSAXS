@@ -25,12 +25,6 @@ namespace ausaxs::settings {
     void write(const ausaxs::io::File& path);
 
     /**
-     * @brief Check if a settings file exists in the given directory, and read it if so.
-     * @return True if a settings file was found and read.
-     */
-    bool discover(const ausaxs::io::Folder& path);
-
-    /**
      * @brief Restore every registered setting, and the internal_state flags, to their default values.
      */
     void reset();

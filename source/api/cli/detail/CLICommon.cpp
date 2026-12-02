@@ -18,6 +18,11 @@
 
 using namespace ausaxs;
 
+namespace {
+    // the name of the settings file of a tool, which is what ties the file to the tool
+    std::string settings_file(const std::string& tool) {return "config." + tool + ".conf";}
+}
+
 void cli::add_general_options(CLI::App& app, const std::string& default_output) {
     app.add_option("--output,-o", settings::general::output.value, "Output folder to write the results to.")->default_val(default_output)->group("General options");
     app.add_flag_callback("--licence",    [] () {console::print_text(constants::licence); throw CLI::Success();}, "Print the licence.");
@@ -40,11 +45,14 @@ void cli::add_structure_options(CLI::App& app) {
         ->default_val(settings::general::offline.value);
 }
 
-void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& log_name) {
+void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool) {
+    config.tool = tool;
     auto* sub_config = app.add_subcommand("config", "See and set additional options for the configuration.");
     config.file_option = sub_config->add_option("--file,-f", config.file, "The configuration file to use.")->check(CLI::ExistingFile);
-    sub_config->add_flag("--save", config.save, "Save the settings to a file.");
-    sub_config->add_flag_callback("--log", [log_name] () {logging::start(log_name);}, "Enable logging to a file.");
+    sub_config->add_flag("--save", config.save, "Save the settings to " + settings_file(tool) + " in the current directory.");
+    sub_config->add_flag_callback("--log", [tool] () { // the command line is parsed more than once, and a restart would truncate the log
+        if (!logging::logging_enabled()) {logging::start(tool);}
+    }, "Enable logging to a file.");
 }
 
 CLI::App* cli::add_data_subcommand(CLI::App& app, const std::string& data_name) {
@@ -105,7 +113,8 @@ void cli::set_explicit_hydrogen_defaults() {
 }
 
 std::optional<int> cli::parse(
-    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config, const std::function<io::Folder()>& discover_dir
+    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config,
+    const std::function<io::Folder()>& discover_dir, const std::function<void()>& tool_defaults
 ) {
     auto parse_once = [&] () -> std::optional<int> {
         try {
@@ -119,12 +128,22 @@ std::optional<int> cli::parse(
     if (auto code = parse_once()) {return code;}
     console::print_info("Running AUSAXS " + std::string(constants::version));
 
+    if (tool_defaults) {tool_defaults();}
     if (config.file_option->count() != 0) { // a settings file was given
+        auto name = config.file.filename();
+        if (name.starts_with("config.") && name.ends_with(".conf") && name != settings_file(config.tool)) {
+            console::print_warning("\"" + config.file.str() + "\" looks like the settings file of another tool, not of \"ausaxs " + config.tool + "\". Its values may include that tool's defaults.");
+        }
         settings::read(config.file);
-        return parse_once();                // the command line takes priority over the file
+    } else if (discover_dir) {
+        if (io::File file(discover_dir().str() + "/" + settings_file(config.tool)); file.exists()) {settings::read(file);}
     }
-    if (discover_dir && settings::discover(discover_dir())) {
-        return parse_once();
+    if (auto code = parse_once()) {return code;} // the command line takes priority over the defaults and the file
+
+    if (config.save) {
+        auto file = settings_file(config.tool);
+        settings::write(file);
+        console::print_info("Settings saved to " + file + " in the current directory.");
     }
     return std::nullopt;
 }
