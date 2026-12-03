@@ -28,6 +28,8 @@
 #include <settings/InternalState.h>
 #include <utility/Exceptions.h>
 
+#include <cassert>
+
 using namespace ausaxs;
 using namespace ausaxs::hist;
 using namespace ausaxs::hist::detail;
@@ -140,6 +142,7 @@ std::unique_ptr<IScatteringModel> hist::detail::make_average_model(
     ManagerDistributions<wb, true>&& d, observer_ptr<const data::Molecule> protein // NOLINT
 ) {
     // the grid holds every symmetry copy, so its volume is shared among the copies' atoms too
+    assert(protein->symmetry().size_atom_total() != 0 && "make_average_model: the molecule has no atoms.");
     double Z_exv_avg = protein->get_volume_grid()*settings::internal_state::solvent_density()/protein->symmetry().size_atom_total();
     return make_ff_model<ScatteringModelAverage>(std::move(d), Z_exv_avg);
 }

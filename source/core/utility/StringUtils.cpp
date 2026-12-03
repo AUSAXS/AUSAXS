@@ -9,6 +9,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -117,7 +118,7 @@ std::vector<std::string> utility::split_quoted(std::string_view s, std::string_v
         // delimiters only delimit outside quotes
         if (in_quote == 0 && table[c]) {
             if (in_token) {
-                tokens.push_back(current);
+                tokens.push_back(std::move(current));
                 current.clear();
                 in_token = false;
             }
@@ -128,7 +129,7 @@ std::vector<std::string> utility::split_quoted(std::string_view s, std::string_v
         in_token = true;
     }
 
-    if (in_token) {tokens.push_back(current);}
+    if (in_token) {tokens.push_back(std::move(current));}
     return tokens;
 }
 
@@ -138,7 +139,7 @@ std::string utility::quote_if_needed(std::string_view s, std::string_view delimi
     return '"' + std::string(s) + '"';
 }
 
-std::string utility::join(std::vector<std::string> v, std::string_view separator) {
+std::string utility::join(const std::vector<std::string>& v, std::string_view separator) {
     std::string s;
     for (int i = 0; i < static_cast<int>(v.size()); i++) {
         s += v[i];

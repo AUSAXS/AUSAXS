@@ -60,7 +60,7 @@ namespace ausaxs::utility {
     /**
      * @brief Join a vector of strings into a single string. The separator will be inserted after each element except the last.
      */
-    std::string join(std::vector<std::string> v, std::string_view separator);
+    std::string join(const std::vector<std::string>& v, std::string_view separator);
 
     /**
      * @brief Remove all occurrences of the characters in 'remove' from the string. 
