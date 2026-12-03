@@ -14,8 +14,8 @@
 /**
  * @brief Downloading and installing a prebuilt GPU backend.
  *
- * Backends are published as one zip per platform on the AUSAXS-GPU releases page, each holding the backend and the AdaptiveCpp runtime it
- * needs. An installation is unpacked into the gpu/ subfolder of the cache (settings::general::helper::gpu_folder), and marked complete only
+ * Backends are published as one zip per platform on the AUSAXS-GPU releases page, in the release for their ABI version (see release_tag()),
+ * each holding the backend and the AdaptiveCpp runtime it needs. An installation is unpacked into the gpu/ subfolder of the cache (settings::general::helper::gpu_folder), and marked complete only
  * once it has been loaded successfully, so the loader never picks up a half-written or broken one. Every path it unpacks is recorded beside
  * that folder, and only recorded paths are ever replaced or deleted, so anything else in the folder is left alone. The installation's own
  * settings, and any tuning constants for the backend, are kept in a settings file beside it; see settings().
@@ -34,9 +34,17 @@ namespace ausaxs::gpu::installer {
     std::string asset_name();
 
     /**
-     * @brief URL of the release asset for this platform from the latest release.
+     * @brief URL of the release asset for this platform, from the release for the ABI version this library was built with.
      */
     std::string asset_url();
+
+    /**
+     * @brief Tag of the release on the AUSAXS-GPU releases page holding the backends this library can load: "abi-<version>".
+     *
+     * Each ABI version has a release of its own, so a new backend never replaces one an existing version of AUSAXS depends on. A backend
+     * rebuilt without changing the ABI replaces the assets of its release.
+     */
+    std::string release_tag();
 
     /**
      * @brief The folder a backend is installed to.
