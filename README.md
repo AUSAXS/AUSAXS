@@ -6,6 +6,7 @@
 [![release](https://img.shields.io/github/v/release/AUSAXS/AUSAXS)](https://github.com/AUSAXS/AUSAXS/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/pyausaxs)](https://pypi.org/project/pyausaxs/)
 [![coverity](https://scan.coverity.com/projects/30350/badge.svg)](https://scan.coverity.com/projects/ausaxs-ausaxs)
+[![codecov](https://codecov.io/gh/AUSAXS/AUSAXS/graph/badge.svg?token=FCHG9LY1D8)](https://codecov.io/gh/AUSAXS/AUSAXS)
 [![license](https://img.shields.io/github/license/AUSAXS/AUSAXS)](LICENSE)
 
 <div align="center">
