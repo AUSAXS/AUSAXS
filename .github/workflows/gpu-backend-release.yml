@@ -28,7 +28,8 @@ jobs:
   publish:
     name: "Publish to AUSAXS-GPU"
     needs: [linux, windows, macos]
-    if: github.ref == 'refs/heads/master'
+    # a bare `if:` implies success(), which a skipped need (the disabled macOS job) fails; !failure() lets skipped needs through
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     concurrency: # two runs must never fill the same release
       group: gpu-backend-publish
@@ -100,7 +101,7 @@ jobs:
   test-build:
     name: "Test build, not released"
     needs: [linux, windows, macos]
-    if: github.ref != 'refs/heads/master'
+    if: ${{ !cancelled() && !failure() && github.ref != 'refs/heads/master' }}
     runs-on: ubuntu-latest
     steps:
       - run: echo "Test build from ${GITHUB_REF_NAME}; only a run from master releases the packages." | tee -a "$GITHUB_STEP_SUMMARY"
