@@ -90,12 +90,21 @@ void PDBAtom::parse_pdb(const std::string& str) {
 
     // set all of the properties
     try {
-        this->serial = std::stoi(serial);
+        // the serial only numbers written files, which PDBStructure::refresh renumbers, so an unreadable one (VMD writes hexadecimal past 99999, then *****) is harmless
+        this->serial = parse_integer(serial, 5).value_or(0);
         this->name = std::move(name);
         this->altLoc = std::move(altLoc);
         this->resName = std::move(resName);
         this->chainID = chainID;
-        this->resSeq = std::stoi(resSeq);
+        if (auto seq = parse_integer(resSeq, 4)) {this->resSeq = *seq;}
+        else {
+            static bool warned = false;
+            if (!warned) {
+                console::print_warning("Warning in PDBAtom::parse_pdb: Unreadable residue number \"" + resSeq + "\". Such atoms get residue number 0. Further warnings of this type will be suppressed.");
+                warned = true;
+            }
+            this->resSeq = 0;
+        }
         this->iCode = std::move(iCode);
         this->coords = {std::stod(x), std::stod(y), std::stod(z)};
         if (occupancy.empty()) {this->occupancy = 1;} else {this->occupancy = std::stod(occupancy);}
