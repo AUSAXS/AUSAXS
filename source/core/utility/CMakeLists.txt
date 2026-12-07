@@ -2,6 +2,7 @@ target_sources(ausaxs_core PRIVATE
 	"Axis.cpp"
 	"Axis3D.cpp"
 	"Console.cpp"
+	"Download.cpp"
 	"Exceptions.cpp"
 	"Limit.cpp"
 	"Limit2D.cpp"
@@ -13,7 +14,7 @@ target_sources(ausaxs_core PRIVATE
 )
 
 if (EMSCRIPTEN)
-	target_sources(ausaxs_core PRIVATE "CurlUnavailable.cpp" "MultiThreadingUnavailable.cpp")
+	target_sources(ausaxs_core PRIVATE "MultiThreadingUnavailable.cpp")
 else()
 	target_sources(ausaxs_core PRIVATE "Curl.cpp" "MultiThreading.cpp")
 endif()

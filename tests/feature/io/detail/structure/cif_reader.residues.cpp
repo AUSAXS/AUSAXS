@@ -6,7 +6,7 @@
 #include <residue/ResidueStorage.h>
 #include <residue/detail/Residue.h>
 #include <residue/detail/ResidueMap.h>
-#include <utility/Curl.h>
+#include <utility/Download.h>
 
 #include <map>
 #include <string>
@@ -33,7 +33,7 @@ TEST_CASE("ResidueParser: CCD definitions") {
     for (const auto& [name, atoms] : expected) {
         io::File file("temp/residues/" + name + ".cif");
         if (!file.exists()) {
-            REQUIRE(curl::download("files.rcsb.org/ligands/view/" + name + ".cif", file.str()));
+            REQUIRE(net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", file.str()));
         }
 
         auto parsed = io::detail::cif::read_residue(file).front();
