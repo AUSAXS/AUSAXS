@@ -9,7 +9,6 @@
 #include <fstream>
 #include <iterator>
 #include <string>
-#include <utility>
 
 using namespace ausaxs;
 
@@ -19,6 +18,11 @@ namespace {
     std::string read_all(const std::string& path) {
         std::ifstream ifs(path);
         return {std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
+    }
+
+    // the temporary name the download is written under
+    std::string partial(const io::File& file) {
+        return file.append(".part").path();
     }
 
     std::string file_url(const io::File& file) {
@@ -41,7 +45,7 @@ TEST_CASE("Curl::download: a failed transfer leaves no file behind") {
         CHECK_FALSE(curl::download(url, file));
     }
     CHECK_FALSE(file.exists());
-    CHECK_FALSE(std::filesystem::exists(std::as_const(file).append(".part").path()));
+    CHECK_FALSE(std::filesystem::exists(partial(file)));
 }
 
 TEST_CASE("Curl::download: a failed transfer keeps an existing file") {
@@ -49,7 +53,7 @@ TEST_CASE("Curl::download: a failed transfer keeps an existing file") {
     test::TempFile file(".cif", "data_LYS\n");
     CHECK_FALSE(curl::download("http://127.0.0.1:1/LYS.cif", file));
     CHECK(read_all(file.path()) == "data_LYS\n");
-    CHECK_FALSE(std::filesystem::exists(std::as_const(file).append(".part").path()));
+    CHECK_FALSE(std::filesystem::exists(partial(file)));
 }
 
 TEST_CASE("Curl::download: a successful transfer replaces the destination") {
@@ -58,5 +62,5 @@ TEST_CASE("Curl::download: a successful transfer replaces the destination") {
     test::TempFile file(".cif", "stale");
     CHECK(curl::download(file_url(source), file));
     CHECK(read_all(file.path()) == "data_LYS\nnew contents\n");
-    CHECK_FALSE(std::filesystem::exists(std::as_const(file).append(".part").path()));
+    CHECK_FALSE(std::filesystem::exists(partial(file)));
 }

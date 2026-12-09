@@ -6,10 +6,7 @@
 #include <io/File.h>
 #include <settings/GeneralSettings.h>
 #include <utility/Console.h>
-
-#ifndef __EMSCRIPTEN__
-    #include <utility/Curl.h>
-#endif
+#include <utility/Curl.h>
 
 #include <filesystem>
 
@@ -21,9 +18,7 @@ namespace {
     // the handler writes to a temporary name, which is only moved into place once it succeeded, as libcurl does
     bool download_with_handler(const std::string& url, const io::File& path) {
         io::File partial = path.append(".part");
-        if (partial.exists()) {partial.remove();}
-        bool success = handler(url.c_str(), partial.path().c_str());
-        if (!success || !partial.exists()) {
+        if (!handler(url.c_str(), partial.path().c_str())) {
             if (partial.exists()) {partial.remove();}
             console::print_warning("net::download: Failed to download \"" + url + "\".");
             return false;
@@ -47,14 +42,7 @@ bool net::download(const std::string& url, const io::File& path, bool show_progr
         return false;
     }
     if (handler != nullptr) {return download_with_handler(url, path);}
-
-    #ifdef __EMSCRIPTEN__
-        (void)show_progress;
-        console::print_warning("net::download: Downloads are unavailable in this WebAssembly build: \"" + url + "\".");
-        return false;
-    #else
-        return curl::download(url, path, show_progress);
-    #endif
+    return curl::download(url, path, show_progress);
 }
 
 void net::set_download_handler(download_handler new_handler) noexcept {
