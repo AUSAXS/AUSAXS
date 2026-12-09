@@ -30,10 +30,9 @@ namespace ausaxs::io::pdb {
             static std::optional<RecordType> find_type(const std::string& s);
 
             /**
-             * @brief Parse an integer column of the given width: decimal, or hybrid-36 for values too large for it (the PDB convention, e.g. serial A0000 = 100000).
-             *        Nothing if the field is neither.
+             * @brief Parse a decimal integer column. Nothing if the field is not a decimal integer, e.g. the hexadecimal or stars some programs write when a number outgrows its column.
              */
-            static std::optional<int> parse_integer(std::string_view field, int width);
+            static std::optional<int> parse_integer(std::string_view field);
 
             bool operator==(const Record&  /*rhs*/) const = default;
 

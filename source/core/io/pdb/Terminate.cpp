@@ -50,10 +50,10 @@ void Terminate::parse_pdb(const std::string& s) {
     resSeq = utility::remove_all(resSeq, " ");
 
     // set all of the properties; a terminate record is only used when writing, where PDBStructure::refresh rebuilds it, so unreadable numbers are harmless
-    this->serial = parse_integer(serial, 5).value_or(0);
+    this->serial = parse_integer(serial).value_or(0);
     this->resName = std::move(resName);
     this->chainID = chainID;
-    this->resSeq = parse_integer(resSeq, 4).value_or(0);
+    this->resSeq = parse_integer(resSeq).value_or(0);
     this->iCode = std::move(iCode);
 }
 

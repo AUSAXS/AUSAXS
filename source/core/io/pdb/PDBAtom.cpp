@@ -92,12 +92,12 @@ void PDBAtom::parse_pdb(const std::string& str) {
     // set all of the properties
     try {
         // the serial only numbers written files, which PDBStructure::refresh renumbers, so an unreadable one (VMD writes hexadecimal past 99999, then *****) is harmless
-        this->serial = parse_integer(serial, 5).value_or(0);
+        this->serial = parse_integer(serial).value_or(0);
         this->name = std::move(name);
         this->altLoc = std::move(altLoc);
         this->resName = std::move(resName);
         this->chainID = chainID;
-        if (auto seq = parse_integer(resSeq, 4)) {this->resSeq = *seq;}
+        if (auto seq = parse_integer(resSeq)) {this->resSeq = *seq;}
         else {
             static bool warned = false;
             if (!warned) {

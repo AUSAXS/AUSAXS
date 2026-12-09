@@ -119,11 +119,12 @@ TEST_CASE("PDBAtom::parse_pdb") {
     }
 
     SECTION("serial and residue number past the column width") {
-        PDBAtom a; a.parse_pdb("ATOM  A0000  CA  GLY AA000       1.000   2.000   3.000  1.00  0.00           C  ");
-        CHECK(a.serial == 100000);
-        CHECK(a.resSeq == 10000);
+        // VMD writes hexadecimal past 99999 atoms, then stars; the atom is still read
+        PDBAtom a; a.parse_pdb("ATOM  186a0  CA  GLY A****       1.000   2.000   3.000  1.00  0.00           C  ");
+        CHECK(a.coords == Vector3<double>(1, 2, 3));
+        CHECK(a.serial == 0);
+        CHECK(a.resSeq == 0);
 
-        // VMD writes stars once even hexadecimal runs out; the atom is still read
         PDBAtom b; b.parse_pdb("ATOM  *****  OH2 TIP3W****      30.117  29.049  34.879  1.00  0.00           O  ");
         CHECK(b.coords == Vector3<double>(30.117, 29.049, 34.879));
         CHECK(b.resSeq == 0);
