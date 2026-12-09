@@ -13,14 +13,17 @@
 using namespace ausaxs;
 
 void settings::validate_settings() {
-    // check for exv fitting support: the simple models have no separate excluded volume to fit
+    // check for exv fitting support: the simple models have no separate excluded volume to fit, so none of its parameters exist
     switch (settings::exv::exv_method.value) {
         case settings::exv::ExvMethod::None:
         case settings::exv::ExvMethod::Vacuum:
         case settings::exv::ExvMethod::Simple:
-            if (settings::fit::fit_excluded_volume) {
-                console::print_warning("Warning: The chosen excluded volume model does not support excluded volume fitting. Disabling excluded volume fitting.");
+            if (settings::fit::fit_excluded_volume || settings::fit::fit_solvent_density || settings::fit::fit_atomic_debye_waller || settings::fit::fit_exv_debye_waller) {
+                console::print_warning("Warning: The chosen excluded volume model does not support excluded volume fitting. Disabling excluded volume, solvent density and Debye-Waller fitting.");
                 settings::fit::fit_excluded_volume = false;
+                settings::fit::fit_solvent_density = false;
+                settings::fit::fit_atomic_debye_waller = false;
+                settings::fit::fit_exv_debye_waller = false;
             }
             break;
 

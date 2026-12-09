@@ -481,6 +481,12 @@ TEST_CASE_METHOD(multiple_fixture, "Body: equality") {
         REQUIRE(b1.get_atoms().size() == 2);
         REQUIRE(b1.get_atom(0) == a1);
         REQUIRE(b1.get_atom(1) == a2);
+
+        // a dry body replaces the waters too
+        Body wet(std::vector<AtomFF>{a1}, std::vector<Water>{Water({1, 2, 3})});
+        Body dry(std::vector<AtomFF>{a2});
+        wet = dry;
+        CHECK(wet.size_water() == 0);
     }
 
     SECTION("equals_content") {

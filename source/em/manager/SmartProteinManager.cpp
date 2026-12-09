@@ -101,9 +101,7 @@ std::unique_ptr<data::Molecule> SmartProteinManager::generate_new_protein(double
             current_atoms.resize(atoms.size() - atom_index);
 
             // increment the charge level
-            if (charge_index+1 == static_cast<int>(charge_levels.size())) [[unlikely]] {
-                throw except::unexpected("SmartProteinManager::generate_protein: Reached end of charge levels list.");
-            }
+            assert(charge_index+1 < static_cast<int>(charge_levels.size()) && "SmartProteinManager::generate_protein: Reached end of charge levels list.");
             charge = charge_levels[++charge_index];
         }
     }

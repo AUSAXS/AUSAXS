@@ -85,6 +85,12 @@ TEST_CASE("form_factor::to_atom_type") {
 
 TEST_CASE("constants::mass::get_mass") {
     CHECK(constants::mass::get_mass(form_factor_t::COUNT) == 0);
+
+    SECTION("every element has a mass") {
+        for (int i = 0; i <= static_cast<int>(constants::atom_t::Po); ++i) {
+            CHECK(0 < constants::mass::get_mass(static_cast<constants::atom_t>(i)));
+        }
+    }
 }
 
 TEST_CASE("constants::radius::get_vdw_radius") {

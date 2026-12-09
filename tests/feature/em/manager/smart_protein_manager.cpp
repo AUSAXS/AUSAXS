@@ -13,6 +13,8 @@
 
 #include <support/hist_test_helper.h>
 
+#include <limits>
+
 using namespace ausaxs;
 
 struct fixture {
@@ -34,7 +36,11 @@ TEST_CASE_METHOD(fixture, "SmartProteinManager::SmartProteinManager") {
 TEST_CASE_METHOD(fixture, "SmartProteinManager::set_charge_levels") {
     std::vector<double> charge_levels = {1, 2, 3};
     manager->set_charge_levels(charge_levels);
-    CHECK(manager->get_charge_levels() == std::vector<double>{1, 2, 3, 10000});
+    CHECK(manager->get_charge_levels() == std::vector<double>{1, 2, 3, std::numeric_limits<double>::max()});
+
+    // maps in absolute units can have levels far above any fixed sentinel
+    manager->set_charge_levels({1e5, 2e5});
+    CHECK(manager->get_charge_levels().back() == std::numeric_limits<double>::max());
 }
 
 TEST_CASE_METHOD(fixture, "SmartProteinManager::get_protein") {

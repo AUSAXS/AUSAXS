@@ -81,7 +81,21 @@ constexpr double ausaxs::constants::mass::get_mass(atom_t atom) {
         case atom_t::Sb: return 121.76;
         case atom_t::Te: return 127.6;
         case atom_t::I: return 126.904;
+        case atom_t::Xe: return 131.29;
+        case atom_t::Cs: return 132.91;
+        case atom_t::Ba: return 137.33;
+        case atom_t::Hf: return 178.49;
+        case atom_t::Ta: return 180.95;
         case atom_t::W: return 183.84;
+        case atom_t::Re: return 186.21;
+        case atom_t::Os: return 190.23;
+        case atom_t::Ir: return 192.22;
+        case atom_t::Pt: return 195.08;
+        case atom_t::Au: return 196.97;
+        case atom_t::Tl: return 204.38;
+        case atom_t::Pb: return 207.2;
+        case atom_t::Bi: return 208.98;
+        case atom_t::Po: return 209;
         case atom_t::M: return 0;
         case atom_t::dummy: return 1;
         case atom_t::unknown: 
