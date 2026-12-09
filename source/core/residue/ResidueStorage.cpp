@@ -20,7 +20,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -247,9 +246,10 @@ void ResidueStorage::insert_protonation_variants() {
 
 bool ResidueStorage::update_or_download_residue(const std::string& name) {
     const std::string path = settings::general::helper::residue_folder();
-    std::regex regex("[A-Z0-9]{1,3}");
 
-    if (std::regex_match(name, regex)) {
+    // only a CCD identifier (one to three upper-case letters or digits) can be downloaded
+    auto is_alnum_upper = [] (char c) {return ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9');};
+    if (!name.empty() && name.size() <= 3 && std::ranges::all_of(name, is_alnum_upper)) {
         // check if the file already exists. if not, download it.
         if (!std::filesystem::exists(path + name + ".cif")) {
             if (settings::general::offline) {
