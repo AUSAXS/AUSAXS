@@ -5,7 +5,6 @@
 
 #include <dataset/Dataset.h>
 #include <form_factor/ExvFormFactor.h>
-#include <grid/detail/GridExcludedVolume.h>
 #include <hist/detail/LatticeFFT.h>
 #include <hist/distribution/WeightedDistribution1D.h>
 #include <hist/scattering_model/ScatteringModelPoint.h>
@@ -52,7 +51,7 @@ void shape_debye_rectangular_userq(
         for (int k = 0; k < 3; ++k) {
             double s = (coords[k][i] - coords[k][0])/spacing[k];
             // leave room for shifting negative sites and padding the resulting extent
-            assert(std::abs(s) < std::numeric_limits<int>::max()/4 && "shape_debye_rectangular_userq: the lattice coordinates are too large");
+            assert(std::abs(s) < std::numeric_limits<int>::max()/4.0 && "shape_debye_rectangular_userq: the lattice coordinates are too large");
             double site = std::round(s);
             if (1e-3 < std::abs(s - site)) {
                 throw except::invalid_argument(

@@ -177,16 +177,16 @@ namespace {
             // the negative displacements were stored wrapped around to the far end of each axis; wrap() undoes that.
             for (int dx = -(box.extent[0]-1); dx < box.extent[0]; ++dx) {
                 int ix = wrap(dx, static_cast<int>(real_dims[0]));
-                double dxd = static_cast<double>(dx);
+                auto dxd = static_cast<double>(dx);
                 for (int dy = -(box.extent[1]-1); dy < box.extent[1]; ++dy) {
                     int iy = wrap(dy, static_cast<int>(real_dims[1]));
-                    double dyd = static_cast<double>(dy);
+                    auto dyd = static_cast<double>(dy);
                     double dxy2 = dxd*dxd + dyd*dyd;
                     for (int dz = -(box.extent[2]-1); dz < box.extent[2]; ++dz) {
                         double pairs = real.index(ix, iy, wrap(dz, static_cast<int>(real_dims[2])));
                         // the counts are integers up to the round-off of the transform, so this is an exact zero test
                         if (pairs < 0.5) {continue;}
-                        double dzd = static_cast<double>(dz);
+                        auto dzd = static_cast<double>(dz);
                         double d2 = dxy2 + dzd*dzd;
                         if (d2 == 0) {continue;}
                         double distance;
