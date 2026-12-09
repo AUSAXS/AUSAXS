@@ -7,7 +7,7 @@
 #include <io/File.h>
 #include <settings/GeneralSettings.h>
 #include <utility/Console.h>
-#include <utility/Curl.h>
+#include <utility/Download.h>
 #include <utility/Exceptions.h>
 
 #ifdef AUSAXS_GPU_DOWNLOADER
@@ -478,7 +478,7 @@ void installer::install(const std::string& source, const GPULoader::DeviceChoose
             zip = io::File(folder.path() + ".download.zip");
             zip.directory().create();
             console::print_text("Downloading " + source);
-            if (!curl::download(source, zip, true)) {
+            if (!net::download(source, zip, true)) {
                 throw except::runtime_error(
                     "gpu::installer: could not download the GPU backend from \"" + source + "\"" +
                     (source == asset_url() ? 

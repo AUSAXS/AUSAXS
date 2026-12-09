@@ -12,7 +12,7 @@
 #include <settings/GeneralSettings.h>
 #include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
-#include <utility/Curl.h>
+#include <utility/Download.h>
 #include <utility/StringUtils.h>
 
 #include <algorithm>
@@ -257,7 +257,7 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
                 return false;
             }
 
-            bool downloaded = curl::download("files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif"); // download the cif file
+            bool downloaded = net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif"); // download the cif file
             if (!downloaded) {return false;}
         } else {
             console::print_text_minor("Residue " + name + " is already downloaded, but not present in the master list.");
@@ -276,7 +276,7 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
 
             // the cached file is unusable; remove it so a failed redownload does not leave it to fail again on every later run
             io::File(path + name + ".cif").remove();
-            if (!curl::download("files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif")) {return false;}
+            if (!net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif")) {return false;}
             map = Residue::parse(path + name + ".cif").to_map();
         }
         insert_ccd(name, std::move(map));

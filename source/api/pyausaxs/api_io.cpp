@@ -5,6 +5,7 @@
 
 #include <constants/ValidFileExtensions.h>
 #include <io/ExistingFile.h>
+#include <utility/Download.h>
 
 using namespace ausaxs;
 
@@ -34,4 +35,11 @@ API bool io_is_rigidbody_config(
     int* status
 ) {return execute_with_catch([&]() {
     return constants::filetypes::config.check(io::ExistingFile(path));
+}, status);}
+
+API void set_download_handler(
+    bool (*handler)(const char* url, const char* path),
+    int* status
+) {execute_with_catch([&]() {
+    net::set_download_handler(handler);
 }, status);}
