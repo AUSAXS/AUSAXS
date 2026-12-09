@@ -60,6 +60,7 @@ namespace ausaxs::rigidbody::selection {
             bool step_ = false;
     };
 
+    // Alternates between real-rotation and real-translation steps.
     struct SequentialRealMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override {
             step_ = !step_;
@@ -69,10 +70,11 @@ namespace ausaxs::rigidbody::selection {
             bool step_ = false;
     };
 
+    // Alternates between symmetry-translation and symmetry-axis steps.
     struct SequentialSymmetryMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override {
             step_ = !step_;
-            return step_ ? ParameterMask::symmetry_only() : ParameterMask::symmetry_only_axis();
+            return step_ ? ParameterMask::symmetry_only_trans() : ParameterMask::symmetry_only_axis();
         }
         private:
             bool step_ = false;
