@@ -76,15 +76,17 @@ void RelativeHydrationElement::run() {
     if (levels_installed) {return;} // the first element to run installs every declaration; see custom_levels
     levels_installed = true;
 
+    auto generator = dynamic_cast<hydrate::GridBasedHydration*>(owner->_get_molecule()->get_hydration_generator());
+    if (generator == nullptr) {
+        throw ausaxs::except::runtime_error(
+            "relative_hydration: The hydration strategy does not generate a culled hydration shell, so there is nothing to scale. "
+            "Remove relative_hydration, or choose another hydration_strategy."
+        );
+    }
+
     auto culling_strategy = hydrate::factory::construct_culling_strategy(owner->_get_molecule(), settings::hydrate::CullingStrategy::RandomCounterStrategy);
     static_cast<hydrate::BodyCounterCulling*>(culling_strategy.get())->set_body_ratios(_get_ratios());
-
-    assert(
-        dynamic_cast<hydrate::GridBasedHydration*>(owner->_get_molecule()->get_hydration_generator()) != nullptr &&
-        "RelativeHydrationElement::run: owner->_get_rigidbody()->get_hydration_generator() is not a GridBasedHydration"
-    );
-
-    static_cast<hydrate::GridBasedHydration*>(owner->_get_molecule()->get_hydration_generator())->set_culling_strategy(std::move(culling_strategy));
+    generator->set_culling_strategy(std::move(culling_strategy));
     owner->_get_molecule()->generate_new_hydration();
 }
 
