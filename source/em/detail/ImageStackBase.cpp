@@ -21,6 +21,7 @@
 #include <cassert>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <numeric>
@@ -111,8 +112,7 @@ namespace {
         return value;
     }
 
-    using read_function = float(*)(std::ifstream&);
-    read_function get_read_function(em::detail::header::DataType data_type) {
+    std::function<float(std::ifstream&)> get_read_function(em::detail::header::DataType data_type) {
         switch (data_type) {
             case em::detail::header::DataType::int8: return read_helper<int8_t>;
             case em::detail::header::DataType::int16: return read_helper<int16_t>;
