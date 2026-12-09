@@ -13,6 +13,7 @@
 #include <settings/ScatteringSettings.h>
 #include <utility/Console.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <string>
@@ -253,10 +254,11 @@ namespace {
 
     /**
      * @brief Correct the hydrogens of the sites whose protonation depends on the structure rather than on the residue definition:
-     *        chain N-termini are NH3+ at pH 7, and disulfide-bonded cysteines have no thiol hydrogen.
+     *        chain N-termini are NH3+ at pH 7, disulfide-bonded cysteines have no thiol hydrogen,
+     *        and nucleotide O3'/O5' are hydroxyls only at the chain ends, where no phosphate is bonded.
      */
     void update_geometry_dependent_form_factors(const PDBStructure& structure, std::vector<ImplicitHydrogens>& hydrogens) {
-        constexpr auto N = constants::atom_t::N, S = constants::atom_t::S;
+        constexpr auto N = constants::atom_t::N, O = constants::atom_t::O, P = constants::atom_t::P, S = constants::atom_t::S;
         const auto& atoms = structure.atoms;
         const int size = static_cast<int>(atoms.size());
         auto known = [] (const PDBAtom& a) {return constants::hydrogen_atoms::residues.load(a.resName);};
@@ -284,14 +286,19 @@ namespace {
         auto is_sg = [&] (int i) {return atoms[i].element == S && atoms[i].name == "SG" && known(atoms[i]);};
         std::vector<int> sg;
 
-        // single pass: protonate each chain's N-terminus and collect the cysteine SG
-        if (0 < size) {
-            protonate_n_terminus(0);
-            if (is_sg(0)) {sg.emplace_back(0);}
-        }
-        for (int i = 1; i < size; ++i) {
-            if (atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
+        // nucleic-acid sugars: the O3' and O5' hydroxyls, and the phosphorus atoms that may esterify them
+        auto is_sugar_oh = [&] (int i) {
+            const auto& name = atoms[i].name;
+            return atoms[i].element == O && (name == "O3'" || name == "O5'" || name == "O3*" || name == "O5*") && known(atoms[i]);
+        };
+        std::vector<int> sugar_oh, phosphorus;
+
+        // single pass: protonate each chain's N-terminus and collect the cysteine SG, sugar hydroxyls and phosphorus
+        for (int i = 0; i < size; ++i) {
+            if (i == 0 || atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
             if (is_sg(i)) {sg.emplace_back(i);}
+            if (is_sugar_oh(i)) {sugar_oh.emplace_back(i);}
+            if (atoms[i].element == P) {phosphorus.emplace_back(i);}
         }
 
         constexpr double disulfide_cutoff = 2.5; // bonded S-S is ~2.05 Å, non-bonded SG contacts >~3.5 Å
@@ -303,6 +310,13 @@ namespace {
                 set_hydrogens(hydrogens[sg[i]], S, 0);
                 set_hydrogens(hydrogens[sg[j]], S, 0);
             }
+        }
+
+        // a sugar O3' or O5' keeps its hydrogen only where no phosphate is bonded to it: the chain termini
+        constexpr double phosphoester_cutoff = 2.0; // bonded P-O is ~1.6 Å
+        for (int i : sugar_oh) {
+            bool esterified = std::ranges::any_of(phosphorus, [&] (int p) {return atoms[i].coords.distance(atoms[p].coords) < phosphoester_cutoff;});
+            set_hydrogens(hydrogens[i], O, esterified ? 0 : 1);
         }
     }
 

@@ -192,6 +192,38 @@ TEST_CASE("CIFReader::read_residue: metal-coordination CCD files") {
     CHECK(map.get_backing_map().size() == 2); // "O A" adds no entry of its own
 }
 
+TEST_CASE("CIFReader::read_residue: only a backbone N gives up a hydrogen") {
+    settings::general::verbose = false;
+
+    // nitrate has an atom named N, but no peptide bond
+    std::string content =
+        "data_NO3\n"
+        "loop_\n"
+        "_chem_comp_atom.comp_id\n"
+        "_chem_comp_atom.atom_id\n"
+        "_chem_comp_atom.alt_atom_id\n"
+        "_chem_comp_atom.type_symbol\n"
+        "NO3 N  N  N\n"
+        "NO3 O1 O1 O\n"
+        "NO3 O2 O2 O\n"
+        "NO3 O3 O3 O\n"
+        "#\n"
+        "loop_\n"
+        "_chem_comp_bond.comp_id\n"
+        "_chem_comp_bond.atom_id_1\n"
+        "_chem_comp_bond.atom_id_2\n"
+        "_chem_comp_bond.value_order\n"
+        "NO3 N O1 DOUB\n"
+        "NO3 N O2 SING\n"
+        "NO3 N O3 SING\n"
+        "#\n";
+    test::TempFile path(".cif", content);
+
+    auto residues = io::detail::cif::read_residue(path);
+    REQUIRE(residues.size() == 1);
+    CHECK(residues[0].to_map().get("N", constants::atom_t::N) == 0);
+}
+
 TEST_CASE("CIFReader::read: crystal file") {
     settings::general::verbose = false;
 
