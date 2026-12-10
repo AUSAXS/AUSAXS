@@ -5,6 +5,9 @@
 
 #include <api/api_helper.h>
 
+/**
+ * @brief Get the value of a setting as a string, and its type.
+ */
 extern "C" API int get_setting(
     const char* name,
     const char** value,
@@ -12,6 +15,9 @@ extern "C" API int get_setting(
     int* status
 );
 
+/**
+ * @brief Set a setting from a string.
+ */
 extern "C" API void set_setting(
     const char* name,
     const char* value,

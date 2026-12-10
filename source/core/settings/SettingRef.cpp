@@ -8,10 +8,7 @@
 #include <utility/StringUtils.h>
 
 #include <algorithm>
-#include <array>
 #include <cassert>
-#include <cstdio>
-#include <cstdlib>
 #include <utility>
 
 using namespace ausaxs;
@@ -19,20 +16,6 @@ using namespace ausaxs;
 std::unordered_map<std::string, std::shared_ptr<settings::io::detail::ISettingRef>>& settings::io::detail::ISettingRef::get_stored_settings() {
     static std::unordered_map<std::string, std::shared_ptr<settings::io::detail::ISettingRef>> stored_settings;
     return stored_settings;
-}
-
-namespace {
-    // the shortest representation that reads back as the same double; std::to_string's fixed 6 decimals rounds 2.5e-7 to 0
-    // not std::to_chars, as Apple's libc++ only has its floating-point overloads from macOS 13.3
-    std::string to_exact_string(double value) {
-        std::array<char, 32> buf;
-        for (int precision = 1; precision < 17; ++precision) {
-            std::snprintf(buf.data(), buf.size(), "%.*g", precision, value);
-            if (std::strtod(buf.data(), nullptr) == value) {return buf.data();}
-        }
-        std::snprintf(buf.data(), buf.size(), "%.17g", value);
-        return buf.data();
-    }
 }
 
 template<> std::string ausaxs::settings::io::detail::SettingRef<std::string>::type() const {return "string";}
@@ -49,7 +32,7 @@ template<> std::string ausaxs::settings::io::detail::SettingRef<ausaxs::Limit>::
 template<> bool ausaxs::settings::io::detail::SettingRef<std::string>::requires_quoting() const {return true;}
 
 template<> std::string settings::io::detail::SettingRef<std::string>::get() const {return settingref;}
-template<> std::string settings::io::detail::SettingRef<double>::get() const {return to_exact_string(settingref);}
+template<> std::string settings::io::detail::SettingRef<double>::get() const {return utility::to_exact_string(settingref);}
 template<> std::string settings::io::detail::SettingRef<int>::get() const {return std::to_string(settingref);}
 template<> std::string settings::io::detail::SettingRef<bool>::get() const {return std::to_string(static_cast<int>(settingref));}
 template<> std::string settings::io::detail::SettingRef<settings::hist::WeightedBins>::get() const {
@@ -61,7 +44,7 @@ template<> std::string settings::io::detail::SettingRef<settings::hist::Weighted
     assert(false && "Settings::get_weighted_bins: invalid value.");
     std::unreachable();
 }
-template<> std::string settings::io::detail::SettingRef<Limit>::get() const {return to_exact_string(settingref.min) + " " + to_exact_string(settingref.max);}
+template<> std::string settings::io::detail::SettingRef<Limit>::get() const {return utility::to_exact_string(settingref.min) + " " + utility::to_exact_string(settingref.max);}
 template<> std::string settings::io::detail::SettingRef<std::vector<std::string>>::get() const {
     std::string str;
     std::ranges::for_each(settingref, [&str] (const std::string& s) {str += s + " ";});
@@ -69,7 +52,7 @@ template<> std::string settings::io::detail::SettingRef<std::vector<std::string>
 }
 template<> std::string settings::io::detail::SettingRef<std::vector<double>>::get() const {
     std::string str;
-    std::ranges::for_each(settingref, [&str] (double s) {str += to_exact_string(s) + " ";});
+    std::ranges::for_each(settingref, [&str] (double s) {str += utility::to_exact_string(s) + " ";});
     return str;
 }
 template<> std::string settings::io::detail::SettingRef<std::vector<int>>::get() const {
