@@ -61,7 +61,6 @@ int cli_debye(int argc, char const *argv[]) {
     cli::ConfigOptions config;
     double qmin = 1e-4, qmax = 1, wavelength = 0;
     int count = 1000;
-    bool points = false, neutron = false, implicit_hydrogens = false;
 
     CLI::App app{
         "Calculate the Debye scattering intensity of a structure, such as a crystal, a nanoparticle or a biomolecule, "
@@ -76,25 +75,27 @@ int cli_debye(int argc, char const *argv[]) {
     auto* p_qmin = app.add_option("--qmin", qmin, "Lower limit of the q-range in Å^-1. With a measurement, it only narrows the measured range.")->default_val(qmin)->check(CLI::NonNegativeNumber);
     auto* p_qmax = app.add_option("--qmax", qmax, "Upper limit of the q-range in Å^-1. With a measurement, it only narrows the measured range.")->default_val(qmax)->check(CLI::PositiveNumber);
     auto* p_count = app.add_option("--count,-n", count, "The number of q values, evenly spaced from qmin to qmax. Not used with a measurement.")->default_val(count)->check(CLI::Range(2, 1000000));
-    app.add_flag("--points", points, "Treat every atom as a point scatterer with its weight, instead of using its form factor.");
-    auto* p_bin_width = app.add_option_function<double>("--bin-width", [] (double width) {settings::axes::bin_width = width;}, // through the setting, which also updates the inverse width
+    // the flags set the settings themselves, so that they also take priority over a settings file
+    app.add_flag_callback("--points", [] () {settings::exv::exv_method = settings::exv::ExvMethod::None;},
+        "Treat every atom as a point scatterer with its weight, instead of using its form factor.");
+    app.add_option_function<double>("--bin-width", [] (double width) {settings::axes::bin_width = width;}, // through the setting, which also updates the inverse width
         "The width of the distance bins in Å. The default is 0.05 Å.")->check(CLI::PositiveNumber);
     auto* p_wavelength = app.add_option("--wavelength", wavelength, "Add a column with the scattering angle 2θ in degrees for this wavelength in Å to the output.")->check(CLI::PositiveNumber);
-    app.add_flag("--neutron", neutron, "Use neutron scattering lengths instead of X-ray form factors.");
+    app.add_flag_callback("--neutron", [] () {settings::scattering::radiation = settings::scattering::Radiation::Neutron;},
+        "Use neutron scattering lengths instead of X-ray form factors.");
     cli::add_config_subcommand(app, config, "debye");
-    cli::add_molecule_subcommand(app);
-    // crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
-    cli::add_hydrogens_subcommand(app)->add_flag("--implicit", implicit_hydrogens,
-        "Add the implicit hydrogens of residues with standard naming to their parent atoms.")->default_val(implicit_hydrogens);
+    // the structure is calculated as given, and crystals and metals have no implicit hydrogens, so unlike the other tools they are opt-in here
+    cli::set_explicit_hydrogen_defaults();
+    cli::add_hydrogens_subcommand(app)->add_flag_callback("--implicit", [] () {
+            settings::molecule::implicit_hydrogens = true;
+            settings::general::keep_hydrogens = false; // they replace the hydrogens of the file
+        },
+        "Discard the hydrogens of the structure file, and add the implicit hydrogens of residues with standard naming to their parent atoms instead.");
     cli::add_measurement_options(app.add_subcommand("data", "See and set additional options for reading the measurement."));
     cli::add_neutron_solvent_options(app.add_subcommand("solv", "The solvent the exchangeable implicit hydrogens take their isotope composition from. Only used with --neutron and hydrogens --implicit."));
 
     app.final_callback([&] () {
-        if (config.save) {
-            settings::write("settings.txt");
-            console::print_info("Settings saved to settings.txt in current directory.");
-            if (input_s->count() == 0) {throw CLI::Success();}
-        }
+        if (config.save) {return;} // cli::parse saves the settings, and the program exits afterwards if there is no input
 
         // required args (not marked ->required() since that interferes with the help flag for subcommands)
         if (input_s->count() == 0) {
@@ -104,15 +105,21 @@ int cli_debye(int argc, char const *argv[]) {
     });
 
     try {
-        if (auto code = cli::parse(app, argc, argv, config, [&] () {return input_m->count() != 0 ? mfile.directory() : structure.directory();})) {return *code;}
-
-        // the defaults of this tool, which take priority over a settings file
-        settings::scattering::radiation = neutron ? settings::scattering::Radiation::Neutron : settings::scattering::Radiation::XRay;
-        settings::exv::exv_method = points ? settings::exv::ExvMethod::None : settings::exv::ExvMethod::Vacuum;
-        settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
-        settings::molecule::implicit_hydrogens = implicit_hydrogens;
-        if (p_bin_width->count() == 0) {settings::axes::bin_width = default_bin_width;}
+        // the defaults of this tool, which a settings file and the command line take priority over
+        auto tool_defaults = [] () {
+            settings::scattering::radiation = settings::scattering::Radiation::XRay;
+            settings::exv::exv_method = settings::exv::ExvMethod::Vacuum;
+            settings::hist::weighted_bins = true; // the profile must hold far beyond the range unweighted bins are judged by
+            cli::set_explicit_hydrogen_defaults(); // the structure is calculated as given
+            settings::axes::bin_width = default_bin_width;
+        };
+        auto discover_dir = [&] () {return input_m->count() != 0 ? mfile.directory() : structure.directory();};
+        if (auto code = cli::parse(app, argc, argv, config, discover_dir, tool_defaults)) {return *code;}
+        if (config.save && input_s->count() == 0) {return 0;}
         settings::validate_settings();
+
+        const bool neutron = settings::scattering::radiation == settings::scattering::Radiation::Neutron;
+        const bool points = settings::exv::exv_method == settings::exv::ExvMethod::None;
 
         if (!constants::filetypes::structure.check(structure)) {
             throw except::invalid_argument("Unknown structure extension: " + structure.str());

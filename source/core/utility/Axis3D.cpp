@@ -4,8 +4,9 @@
 #include <utility/Axis3D.h>
 
 #include <math/Vector3.h>
-#include <utility/Exceptions.h>
 #include <utility/Limit3D.h>
+
+#include <cassert>
 
 using namespace ausaxs;
 
@@ -57,14 +58,10 @@ void Axis3D::rebin(double width) noexcept {
 }
 
 double Axis3D::width() const {
-    if (x.bins == 0 || y.bins == 0 || z.bins == 0) {
-        throw except::invalid_operation("Axis3D::width(): Cannot calculate width of an empty axis.");
-    }
-    auto xw = x.width();
-    auto yw = y.width();
-    auto zw = z.width();
-    if (xw != yw || xw != zw) {
-        throw except::invalid_operation("Axis3D::width(): Cannot calculate width of an axis with non-uniform bin widths.");
-    }
-    return xw;
+    assert(x.bins != 0 && y.bins != 0 && z.bins != 0 && "Axis3D::width(): Cannot calculate width of an empty axis.");
+    assert([&] () {
+        auto xw = x.width();
+        return xw == y.width() && xw == z.width();
+    }() && "Axis3D::width(): Cannot calculate width of an axis with non-uniform bin widths.");
+    return x.width();
 }

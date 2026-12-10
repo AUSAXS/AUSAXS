@@ -10,6 +10,7 @@
 #include <settings/GridSettings.h>
 #include <utility/Logging.h>
 
+#include <cassert>
 #include <utility>
 
 using namespace ausaxs;
@@ -109,7 +110,8 @@ namespace {
                 break;
 
             default:
-                throw ausaxs::except::runtime_error("RawGridExv: Unknown expansion strategy. Did you forget to add a case?");
+                assert(false && "RawGridExv: Unknown expansion strategy. Did you forget to add a case?");
+                std::unreachable();
         }
 
         int stride = point_stride();

@@ -46,12 +46,11 @@ void ConstraintManager::add_constraint(std::unique_ptr<Constraint> constraint) {
         return;
     }
 
-    if (dynamic_cast<OverlapConstraint*>(constraint.get()) != nullptr) {
-        throw except::invalid_argument(
-            "ConstraintManager::add_constraint: An OverlapConstraint is created together with the manager and exactly one may exist; "
-            "use OverlapConstraint::set_overlap_function to change its behaviour instead of adding another."
-        );
-    }
+    assert(
+        dynamic_cast<OverlapConstraint*>(constraint.get()) == nullptr &&
+        "ConstraintManager::add_constraint: An OverlapConstraint is created together with the manager and exactly one may exist; "
+        "use OverlapConstraint::set_overlap_function to change its behaviour instead of adding another."
+    );
 
     auto* ptr = constraint.release();
     if (auto* cast = dynamic_cast<DistanceConstraintBond*>(ptr); cast != nullptr) {
@@ -63,7 +62,7 @@ void ConstraintManager::add_constraint(std::unique_ptr<Constraint> constraint) {
         return;
     }
     delete ptr;
-    throw except::invalid_argument("ConstraintManager::add_constraint: Unknown constraint type.");
+    assert(false && "ConstraintManager::add_constraint: Unknown constraint type.");
 }
 
 double ConstraintManager::evaluate() const {

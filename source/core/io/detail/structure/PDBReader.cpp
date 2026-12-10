@@ -9,13 +9,14 @@
 #include <io/pdb/PDBWater.h>
 #include <io/pdb/Terminate.h>
 #include <settings/GeneralSettings.h>
-#include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 
 #include <algorithm>
+#include <cassert>
 #include <fstream>
 #include <set>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::io::pdb;
@@ -28,6 +29,8 @@ namespace {
 
         int hydrogens_found = 0;
         int deuterium_found = 0;
+        int added = 0; // the structure keeps only one conformer of each residue, so it may store fewer atoms than this
+        const std::size_t stored_before = collection.atoms.size() + collection.waters.size();
         std::set<std::string> unknown_records;
         std::string line;
         while(getline(input, line)) {
@@ -36,7 +39,7 @@ namespace {
             auto record_type = Record::find_type(type);
 
             // programs add their own record types; skip them rather than refusing the whole file, and report them once at the end
-            if (!record_type) {unknown_records.insert(type); continue;}
+            if (!record_type) {unknown_records.insert(std::move(type)); continue;}
 
             switch(*record_type) {
                 case RecordType::ATOM: {
@@ -55,6 +58,7 @@ namespace {
                     // check if this is a water molecule
                     if (atom.is_water()) {collection.add(PDBWater(std::move(atom)));} 
                     else {collection.add(std::move(atom));}
+                    ++added;
                     break;
                 } case RecordType::TERMINATE: {
                     Terminate term;
@@ -70,7 +74,8 @@ namespace {
                 } case RecordType::NOTYPE: {
                     break;
                 } default: {
-                    throw except::io_error("PDBReader::read: Malformed input file - unrecognized type \"" + type + "\".");
+                    // find_type only produces the record types handled above
+                    assert(false && "PDBReader::read: Malformed input file - unrecognized type.");
                 }
             };
         }
@@ -86,22 +91,13 @@ namespace {
             console::print_warning("PDBReader::read: Skipped lines of unrecognized record types" + names + ".");
         }
 
-        // ensure that the occupancy column is not zeroed out, CHARMM likes to do this
-        if (!collection.atoms.empty() && std::ranges::all_of(collection.atoms, [] (const auto& a) {return a.occupancy == 0;})) {
-            console::print_warning("PDBReader::read: All atoms have zero occupancy. The occupancy column is assumed unused and is ignored.");
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
-            for (auto& w : collection.waters) {w.occupancy = 1.0;}
-        }
-
-        if (!settings::molecule::use_occupancy) {
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
+        if (int discarded = added - static_cast<int>(collection.atoms.size() + collection.waters.size() - stored_before); discarded != 0) {
+            console::print_text("Discarded " + std::to_string(discarded) + " atoms of alternate conformations.");
         }
 
         if (!settings::general::keep_hydrogens) {
             if (hydrogens_found != 0) {console::print_text("Discarded " + std::to_string(hydrogens_found) + " explicit hydrogen atoms.");}
             if (deuterium_found != 0) {console::print_warning("PDBReader::read: " + std::to_string(deuterium_found) + " of the discarded hydrogens are deuterium, so their labelling is lost. Use 'hydrogens --keep' to keep them as given.");}
-        } else {
-            if (hydrogens_found == 0) {console::print_warning("PDBReader::read: No explicit hydrogen atoms were found, but 'hydrogens --keep' was specified.");}
         }
     };
 }

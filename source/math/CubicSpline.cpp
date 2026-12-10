@@ -3,9 +3,9 @@
 
 #include <math/CubicSpline.h>
 
+#include <cassert>
 #include <cmath>
 #include <math/Exceptions.h>
-#include <string>
 
 using namespace ausaxs::math;
 
@@ -20,7 +20,7 @@ double CubicSpline::spline(double z) const {
 void CubicSpline::setup() {
     int n = static_cast<int>(x.size());
 
-    if (n != int(y.size())) {throw except::invalid_argument("CubicSpline::setup: x and y must have the same size (" + std::to_string(n) + " != " + std::to_string(y.size()) + ").");}
+    assert(n == int(y.size()) && "CubicSpline::setup: x and y must have the same size.");
     if (n < 4) {throw except::invalid_argument("CubicSpline::setup: x and y must have at least four elements.");}
 
     b = std::vector<double>(n);

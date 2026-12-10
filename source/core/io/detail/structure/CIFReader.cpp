@@ -13,10 +13,10 @@
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 
-#include <algorithm>
 #include <fstream>
 #include <numeric>
 #include <unordered_map>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -114,17 +114,19 @@ namespace {
 
             // parse bonds
             auto& current_residue = residues[residue_names.at(current_comp_id)];
+            bool backbone_n = false;
             while (i < bond.data.size() && bond.data[i][i_comp_id_bond] == current_comp_id) {
                 const std::string& atom_id_1 = bond.data[i][i_atom_id_1];
                 const std::string& atom_id_2 = bond.data[i][i_atom_id_2];
                 int value_order = residue::detail::Bond::parse_order(bond.data[i][i_value_order]);
                 current_residue.apply_bond(residue::detail::Bond(atom_id_1, atom_id_2, value_order));
+                backbone_n |= (atom_id_1 == "N" && atom_id_2 == "CA") || (atom_id_1 == "CA" && atom_id_2 == "N");
                 ++i;
             }
 
-            // remove a hydrogen bond from the N-terminus since it will almost always be bonded to the CA of the next chain
-            if (const auto& m = current_residue.get_name_map(); m.contains("N")) {
-                current_residue.get_atoms()[(m.at("N"))].hydrogen_bonds -= 1;
+            // an amino acid's backbone N loses one hydrogen to the peptide bond with the previous residue
+            if (backbone_n) {
+                current_residue.get_atoms()[current_residue.get_name_map().at("N")].hydrogen_bonds -= 1;
             }
         }
 
@@ -256,6 +258,8 @@ namespace {
 
         int hydrogens_found = 0;
         int deuterium_found = 0;
+        int added = 0; // the structure keeps only one conformer of each residue, so it may store fewer atoms than this
+        const std::size_t stored_before = collection.atoms.size() + collection.waters.size();
         for (auto& data : atom.data) {
             auto& group_PDB = default_to_ATOM.empty() ? data[i_group_PDB] : default_to_ATOM;
             if (io::pdb::Record::get_type(group_PDB) != io::pdb::RecordType::ATOM) {
@@ -279,7 +283,7 @@ namespace {
                     std::stod(data[i_coord_z]),
                 };
                 element = constants::symbols::parse_element_string(data[i_type_symbol]);
-                if (has_alt_loc)     {altLoc   = data[i_label_alt_id];}
+                if (has_alt_loc && data[i_label_alt_id] != "." && data[i_label_alt_id] != "?") {altLoc = data[i_label_alt_id];} // a missing altLoc is stored as empty
                 if (has_chainID)     {chainID  = data[i_label_asym_id][0];}
                 if (has_ins_code)    {iCode    = data[i_PDB_ins_code];}
                 if (has_charge)      {charge   = data[i_pdbx_formal_charge];}
@@ -298,7 +302,7 @@ namespace {
                 throw;
             }
             io::pdb::normalize_water_name(resName);
-            io::pdb::PDBAtom a(serial, name, altLoc, resName, chainID, resSeq, iCode, coords, occupancy, tempFactor, element, charge);
+            io::pdb::PDBAtom a(serial, std::move(name), std::move(altLoc), std::move(resName), chainID, resSeq, std::move(iCode), coords, occupancy, tempFactor, element, std::move(charge));
 
             // check if this is a hydrogen atom
             if (constants::symbols::is_hydrogen(a.element)) {
@@ -310,24 +314,16 @@ namespace {
             // check if this is a water molecule
             if (a.is_water()) {collection.add(io::pdb::PDBWater(std::move(a)));} 
             else {collection.add(std::move(a));}
+            ++added;
         }
 
-        // ensure that the occupancy column is not zeroed out, CHARMM likes to do this
-        if (!collection.atoms.empty() && std::ranges::all_of(collection.atoms, [] (const auto& a) {return a.occupancy == 0;})) {
-            console::print_warning("CIFReader::read: All atoms have zero occupancy. The occupancy column is assumed unused and is ignored.");
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
-            for (auto& w : collection.waters) {w.occupancy = 1.0;}
-        }
-
-        if (!settings::molecule::use_occupancy) {
-            for (auto& a : collection.atoms) {a.occupancy = 1.0;}
+        if (int discarded = added - static_cast<int>(collection.atoms.size() + collection.waters.size() - stored_before); discarded != 0) {
+            console::print_text("Discarded " + std::to_string(discarded) + " atoms of alternate conformations.");
         }
 
         if (!settings::general::keep_hydrogens) {
             if (hydrogens_found != 0) {console::print_text("Discarded " + std::to_string(hydrogens_found) + " explicit hydrogen atoms.");}
             if (deuterium_found != 0) {console::print_warning("CIFReader::read: " + std::to_string(deuterium_found) + " of the discarded hydrogens are deuterium, so their labelling is lost. Use 'hydrogens --keep' to keep them as given.");}
-        } else {
-            if (hydrogens_found == 0) {console::print_warning("CIFReader::read: No explicit hydrogen atoms were found, but 'hydrogens --keep' was specified.");}
         }
     }
 
@@ -484,7 +480,11 @@ namespace {
         return file;
     }
 
-    io::pdb::PDBStructure read_crystal(CIFSection&& cell_, CIFSection&& atom_site, const std::string& /*unused*/) { // NOLINT
+    io::pdb::PDBStructure read_crystal(CIFSection&& cell_, CIFSection&& symops, CIFSection&& atom_site, const std::string& path) { // NOLINT
+        // the listed sites are expanded neither by the symmetry operators nor through a non-orthogonal cell, so only P1 with an orthogonal cell is read correctly
+        if (1 < symops.data.size()) {
+            throw except::io_error("CIFReader::read_crystal: \"" + path + "\" lists " + std::to_string(symops.data.size()) + " symmetry operators. Only P1 crystals (a single identity operator, all atoms listed explicitly) are supported.");
+        }
         io::pdb::PDBStructure file;
 
         double a, b, c;
@@ -507,7 +507,7 @@ namespace {
         }
 
         if (alpha != 90 || beta != 90 || gamma != 90) {
-            console::print_warning("CIFReader::read_crystal: Non-orthogonal unit cells are currently not supported.");
+            throw except::io_error("CIFReader::read_crystal: \"" + path + "\" has a non-orthogonal unit cell, which is not supported.");
         }
         parse_atom_site_section(atom_site, file, true);
         for (auto& atom : file.atoms) {
@@ -528,7 +528,7 @@ io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
     if (!input.is_open()) {throw except::io_error("CIFReader::read: Could not open file \"" + path.str() + "\"");}
 
     std::string line;
-    CIFSection chem_comp_atom, chem_comp_bond, atom_site, cell_;
+    CIFSection chem_comp_atom, chem_comp_bond, atom_site, cell_, symops;
     while(getline(input, line)) {
         line = utility::remove_leading(utility::remove_all(line, "\n\r"), " ");
         if (line.starts_with("_chem_comp_atom")) {
@@ -551,10 +551,17 @@ io::pdb::PDBStructure io::detail::cif::read(const io::File& path) {
         if (line.starts_with("_cell")) {
             cell_ = extract_section("_cell", line, input);
         }
+
+        // current and legacy names of the symmetry operator loop
+        if (line.starts_with("_space_group_symop")) {
+            symops = extract_section("_space_group_symop", line, input);
+        } else if (line.starts_with("_symmetry_equiv_pos")) {
+            symops = extract_section("_symmetry_equiv_pos", line, input);
+        }
     }
     if (!cell_.empty() && chem_comp_atom.empty() && chem_comp_bond.empty()) {
         // this is likely a crystal structure file
-        return read_crystal(std::move(cell_), std::move(atom_site), path.str());
+        return read_crystal(std::move(cell_), std::move(symops), std::move(atom_site), path.str());
     }
     return read_pdbx(std::move(chem_comp_atom), std::move(chem_comp_bond), std::move(atom_site), path.str());
 }

@@ -4,8 +4,8 @@
 #include <math/PeakFinder.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
-#include <math/Exceptions.h>
 
 using namespace ausaxs;
 
@@ -16,7 +16,7 @@ using namespace ausaxs;
 
 namespace peak_finder {struct Limit {int min = 0, max = 0;};}
 std::vector<int> math::find_minima(const std::vector<double>& x, const std::vector<double>& y, int min_spacing, double min_prominence) {
-    if (x.size() != y.size()) {throw math::except::invalid_argument("math::find_minima: x and y must have the same size.");}
+    assert(x.size() == y.size() && "math::find_minima: x and y must have the same size.");
     if (x.size() < 3) {return {};}
 	int size = static_cast<int>(x.size());
 

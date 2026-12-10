@@ -9,6 +9,7 @@
 #include <math/ConstexprMath.h>
 
 #include <array>
+#include <cassert>
 #include <numbers>
 #include <optional>
 
@@ -34,12 +35,10 @@ namespace ausaxs::constants::exv {
 
             /**
              * @brief Get the displaced solvent volume of a single atom of the given form factor type, in cubic angstroms.
+             *        Requires contains(type).
              */
             constexpr double get(ausaxs::form_factor::form_factor_t type) const {
-                if (!contains(type)) {
-                    throw ausaxs::except::runtime_error(
-                        "constants::exv::detail::ExvSet::get: No displaced volume for form factor type \"" + ausaxs::form_factor::to_string(type) + "\"");
-                }
+                assert(contains(type) && "constants::exv::detail::ExvSet::get: No displaced volume for this form factor type.");
                 return *volumes[static_cast<int>(type)]; // NOLINT(bugprone-unchecked-optional-access)
             }
         };
@@ -111,6 +110,9 @@ namespace ausaxs::constants::exv {
                 }
                 set.volumes[static_cast<int>(row.type)] = row.*column;
             }
+
+            // the displaced volume does not depend on the isotope
+            set.volumes[static_cast<int>(ff_t::D)] = set.volumes[static_cast<int>(ff_t::H)];
             return set;
         }
     }

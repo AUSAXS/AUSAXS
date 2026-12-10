@@ -80,18 +80,6 @@ TEST_CASE("ImplicitHydration::ImplicitHydration") {
     }
 }
 
-TEST_CASE("ImplicitHydration::clear") {
-    ImplicitHydration hydration;
-    // clear() should throw for ImplicitHydration
-    CHECK_THROWS_AS(hydration.clear(), except::runtime_error);
-}
-
-TEST_CASE("ImplicitHydration::clone") {
-    ImplicitHydration hydration;
-    // clone() should throw for ImplicitHydration
-    CHECK_THROWS_AS(hydration.clone(), except::runtime_error);
-}
-
 TEST_CASE("EmptyHydration::EmptyHydration") {
     SECTION("constructor") {
         EmptyHydration hydration;

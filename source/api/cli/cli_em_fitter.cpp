@@ -28,7 +28,7 @@ int cli_em_fitter(int argc, char const *argv[]) {
     auto* input_map = app.add_option("input-map", mapfile, "Path to the EM map.")->check(CLI::ExistingFile);
     auto* input_saxs = app.add_option("input-saxs", mfile, "Path to the SAXS measurement.")->check(CLI::ExistingFile);
     cli::add_general_options(app, "output/em/");
-    cli::add_config_subcommand(app, config, "em_fitter");
+    cli::add_config_subcommand(app, config, "em");
     cli::add_data_subcommand(app, "SAXS")->alias("saxs"); // "saxs" kept for backwards compatibility
 
     // em subcommands
@@ -46,14 +46,7 @@ int cli_em_fitter(int argc, char const *argv[]) {
     sub_fit->add_flag("--verbose,!--quiet", settings::fit::verbose.value, "Print the progress of the fit to the console.");
 
     app.final_callback([&] () {
-        // save settings if requested
-        if (config.save) {
-            settings::write("settings.txt");
-            console::print_info("Settings saved to settings.txt in current directory.");
-            if (!input_map->count() || !input_saxs->count()) { // gracefully exit if no input files are provided
-                throw CLI::Success();
-            }
-        }
+        if (config.save) {return;} // cli::parse saves the settings, and the program exits afterwards if any input is missing
 
         // required args (not marked ->required() since that interferes with the help flag for subcommands)
         if (!input_map->count()) {
@@ -72,6 +65,7 @@ int cli_em_fitter(int argc, char const *argv[]) {
     //###################//
     try {
         if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();})) {return *code;}
+        if (config.save && (input_map->count() == 0 || input_saxs->count() == 0)) {return 0;}
 
         bool simulate = input_saxs->count() == 0u; // no SAXS measurement -> output a raw profile instead of fitting
 

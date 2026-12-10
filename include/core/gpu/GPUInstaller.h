@@ -3,18 +3,22 @@
 
 #pragma once
 
+#include <gpu/GPUBackendABI.h>
 #include <gpu/GPULoader.h>
 #include <io/File.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 /**
  * @brief Downloading and installing a prebuilt GPU backend.
  *
- * Backends are published as one zip per platform on the AUSAXS-GPU releases page, each holding the backend and the AdaptiveCpp runtime it
- * needs. An installation is unpacked into the gpu/ subfolder of the cache (settings::general::helper::gpu_folder), and marked complete only
+ * Backends are published as one zip per platform on the AUSAXS-GPU releases page, in the release for their ABI version (see release_tag()),
+ * each holding the backend and the AdaptiveCpp runtime it needs. An installation is unpacked into the gpu/ subfolder of the cache (settings::general::helper::gpu_folder), and marked complete only
  * once it has been loaded successfully, so the loader never picks up a half-written or broken one. Every path it unpacks is recorded beside
- * that folder, and only recorded paths are ever replaced or deleted, so anything else in the folder is left alone.
+ * that folder, and only recorded paths are ever replaced or deleted, so anything else in the folder is left alone. The installation's own
+ * settings, and any tuning constants for the backend, are kept in a settings file beside it; see settings().
  *
  * Unpacking needs miniz. Builds without it (GPU_DOWNLOADER=OFF) can still report on, link to, and remove an installation, but not unpack one.
  */
@@ -30,9 +34,17 @@ namespace ausaxs::gpu::installer {
     std::string asset_name();
 
     /**
-     * @brief URL of the release asset for this platform from the latest release.
+     * @brief URL of the release asset for this platform, from the release for the ABI version this library was built with.
      */
     std::string asset_url();
+
+    /**
+     * @brief Tag of the release on the AUSAXS-GPU releases page holding the backends this library can load: "abi-<version>".
+     *
+     * Each ABI version has a release of its own, so a new backend never replaces one an existing version of AUSAXS depends on. A backend
+     * rebuilt without changing the ABI replaces the assets of its release.
+     */
+    std::string release_tag();
 
     /**
      * @brief The folder a backend is installed to.
@@ -45,6 +57,23 @@ namespace ausaxs::gpu::installer {
     io::File installed_library();
 
     /**
+     * @brief The settings of a complete installation in file order, or none if there is none.
+     *
+     * They are kept in settings.txt in the install folder, one per line as a key, whitespace, and the rest of the line as the value; blank
+     * lines and lines starting with '#' are skipped. "source" and "device" belong to the installation (see installed_source() and
+     * installed_device()). Every other key sets one of the tuning constants the chosen GPU is run with (see tuning()).
+     *
+     * The file also marks the installation complete. Installing a backend, or choosing a different GPU, rewrites it without the tuning
+     * constants, since they were chosen for the backend and GPU being replaced.
+     */
+    std::vector<std::pair<std::string, std::string>> settings();
+
+    /**
+     * @brief Where the settings of an installation are kept, whether or not there is one.
+     */
+    io::File settings_path();
+
+    /**
      * @brief Where the installed backend came from, or empty if there is no complete installation.
      */
     std::string installed_source();
@@ -53,6 +82,20 @@ namespace ausaxs::gpu::installer {
      * @brief Identifier of the GPU chosen during the installation, or empty if there is no complete installation, or it found no GPU to choose.
      */
     std::string installed_device();
+
+    /**
+     * @brief The tuning constants the chosen GPU is run with: those set in the settings file, and the defaults for the rest.
+     *
+     * Each is set by a line with the name of its abi::Tuning member as the key and a whole number as the value, e.g. "histogram_replicas 8",
+     * except low_priority, which takes true or false. A line with any other key, or with a value abi::tuning_error() rejects, is skipped
+     * with a warning naming the file, given once per run, so the result is always valid.
+     */
+    abi::Tuning tuning();
+
+    /**
+     * @brief The settings-file lines that set @a tuning, leaving out the constants at their defaults.
+     */
+    std::vector<std::string> tuning_lines(const abi::Tuning& tuning);
 
     /**
      * @brief Download and install a backend, or link to a local one, replacing any existing installation.

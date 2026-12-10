@@ -10,6 +10,9 @@
 #include <settings/InternalState.h>
 #include <utility/Exceptions.h>
 
+#include <cassert>
+#include <utility>
+
 using namespace ausaxs;
 using namespace ausaxs::form_factor; 
 
@@ -50,16 +53,10 @@ observer_ptr<const constants::exv::detail::ExvSet> ExvTableManager::get_current_
             assert(custom_exv_tables && "Custom excluded volume tables must be set before they can be used.");
             return custom_exv_tables.get();
         }
-        default: 
-            throw ausaxs::except::runtime_error(
-                "constants::displaced_volume::get_exv_set: Invalid displaced volume set" 
-                "(enum " + std::to_string(static_cast<int>(set)) + ")"
-            );
+        default:
+            assert(false && "constants::displaced_volume::get_exv_set: Invalid displaced volume set.");
+            std::unreachable();
     }
-}
-
-bool ExvTableManager::is_default() {
-    return !_use_custom_exv_table;
 }
 
 form_factor::detail::ExvFormFactorSet ExvTableManager::get_current_exv_form_factor_set() {
@@ -71,10 +68,9 @@ void ExvTableManager::set_custom_exv_table(const constants::exv::detail::ExvSet&
     if (!set.contains(form_factor_t::OTHER)) {
         throw except::invalid_argument("ExvTableManager::set_custom_exv_table: The excluded volume set must define OTHER.");
     }
-    if (set == get_default_exv_table()) {_use_custom_exv_table = false; return;}
+    if (set == get_default_exv_table()) {return;}
     custom_exv_tables = std::make_unique<constants::exv::detail::ExvSet>(set);
     settings::exv::exv_set = settings::exv::ExvSet::Custom;
-    _use_custom_exv_table = true;
 }
 
 double ExvTableManager::get_total_displaced_volume(observer_ptr<const data::Molecule> molecule) {

@@ -8,6 +8,7 @@
 #include <utility/Exceptions.h>
 
 #include <algorithm>
+#include <cassert>
 
 using namespace ausaxs;
 using namespace ausaxs::mini;
@@ -22,12 +23,12 @@ MinimumExplorer::MinimumExplorer(residual_function func, const Parameter& param,
 }
 
 mini::Landscape MinimumExplorer::landscape(int evals) {
-    if (parameters.empty()) {throw except::bad_order("MinimumExplorer::landscape: No parameters were supplied.");}
+    assert(!parameters.empty() && "MinimumExplorer::landscape: No parameters were supplied.");
     if (!evaluations.evals.empty()) {return evaluations;} // if the minimizer has already been called, we can just reuse its result
 
     const Parameter& param = parameters[0];
     const auto& guess = param.guess;
-    if (!guess.has_value()) {throw except::bad_order("MinimumExplorer::landscape: The explored parameter must have a guess.");}
+    assert(guess.has_value() && "MinimumExplorer::landscape: The explored parameter must have a guess.");
     double xmid = *guess;
     double x = xmid;
     double fmin = function({xmid});
@@ -235,7 +236,7 @@ Result MinimumExplorer::minimize_override() {
 }
 
 void MinimumExplorer::add_parameter(const Parameter& param) {
-    if (!param.has_guess()) {throw except::invalid_operation("MinimumExplorer::add_parameter: Guess value must be supplied.");}
-    if (!parameters.empty()) {throw except::invalid_operation("MinimumExplorer::add_parameter: This minimizer only supports 1D problems.");}
+    assert(param.has_guess() && "MinimumExplorer::add_parameter: Guess value must be supplied.");
+    assert(parameters.empty() && "MinimumExplorer::add_parameter: This minimizer only supports 1D problems.");
     parameters.push_back(param);
 }

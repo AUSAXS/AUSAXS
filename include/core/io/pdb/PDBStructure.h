@@ -64,24 +64,28 @@ namespace ausaxs::io::pdb {
 
             /** 
              * @brief Add an Atom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param a The Atom record to be added.
              */
             void add(const PDBAtom& a);
 
             /** 
              * @brief Add an Atom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param a The Atom record to be added.
              */
             void add(PDBAtom&& a);
 
             /** 
              * @brief Add a Hetatom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param w The Hetatom record to be added. 
              */
             void add(const PDBWater& w);
 
             /** 
              * @brief Add a Hetatom record to this PDBStructure. 
+             *        Only one conformer of a residue with alternate locations is kept: the more occupied one, the one already present on ties.
              * @param w The Hetatom record to be added. 
              */
             void add(PDBWater&& w);
@@ -122,5 +126,8 @@ namespace ausaxs::io::pdb {
             std::vector<PDBAtom> atoms;
             std::vector<PDBWater> waters;
             bool supports_implicit_hydrogens = true;
+
+            // Whether the atoms include hydrogens.
+            bool has_explicit_hydrogens = false;
     };
 }

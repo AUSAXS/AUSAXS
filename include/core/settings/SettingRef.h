@@ -5,13 +5,13 @@
 
 #include <settings/HistogramSettings.h>
 #include <settings/SettingsHelper.h>
-#include <utility/Type.h>
 #include <utility/UtilityFwd.h>
 
+#include <cassert>
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include <utility/Exceptions.h>
+#include <utility>
 #include <vector>
 
 namespace ausaxs::settings::io::detail {
@@ -65,22 +65,26 @@ namespace ausaxs::settings::io::detail {
         SettingRef(T& setting, const std::vector<std::string>& names) : ISettingRef(names), settingref(setting) {}
         ~SettingRef() override = default;
 
+        // every registered setting type has a specialization in SettingRef.cpp; the assert output names T through the function signature
         void set(const std::vector<std::string>& /*unused*/) override {
-            throw ausaxs::except::runtime_error("settings::io::detail::SettingRef::set: missing implementation for type \"" + ausaxs::type(settingref) + "\".");
+            assert(false && "settings::io::detail::SettingRef::set: missing implementation for this type.");
         }
 
         std::string get() const override {
-            throw ausaxs::except::runtime_error("settings::io::detail::SettingRef::get: missing implementation for type \"" + ausaxs::type(settingref) + "\".");
+            assert(false && "settings::io::detail::SettingRef::get: missing implementation for this type.");
+            std::unreachable();
         }
 
         std::string type() const override {
-            throw ausaxs::except::runtime_error("settings::io::detail::SettingRef::type: missing implementation for type \"" + ausaxs::type(settingref) + "\".");
+            assert(false && "settings::io::detail::SettingRef::type: missing implementation for this type.");
+            std::unreachable();
         }
 
         bool requires_quoting() const override {return false;}
 
+        // only the Setting<T> specialization below is registered, and it overrides this
         void reset_value() override {
-            throw ausaxs::except::runtime_error("settings::io::detail::SettingRef::reset: a plain reference has no default value.");
+            assert(false && "settings::io::detail::SettingRef::reset: a plain reference has no default value.");
         }
 
         T& settingref; // A reference to the setting.

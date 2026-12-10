@@ -9,7 +9,6 @@
 #pragma once
 
 #include <constants/Constants.h>
-#include <hist/detail/data/IntrinsicHelpers.h>
 #include <hist/detail/data/IntrinsicMacros.h>
 
 #include <array>
@@ -148,15 +147,17 @@ namespace ausaxs::hist::detail::xyzw {
      *
      * @a inv_width is the inverse bin width. It is taken by value so the caller can read it once, outside its loops: a local copy
      * cannot be overwritten by the histogram stores in between, so the compiler keeps it in a register.
+     *
+     * Bins are rounded to nearest, ties to even (std::nearbyint).
      */
     template<int N, int W = 0, bool unit_weights = false>
-    inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
+    [[gnu::always_inline]] inline void evaluate_N_scalar(Atom self, Block other, int32_t* bin_out, float* wt_out, float inv_width) noexcept {
         for (int k = 0; k < N; ++k) {
             float dx = self.x - other.x[k];
             float dy = self.y - other.y[k];
             float dz = self.z - other.z[k];
             float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
-            bin_out[k] = static_cast<int32_t>(std::round(inv_width*dist));
+            bin_out[k] = static_cast<int32_t>(std::nearbyint(inv_width*dist));
             if constexpr (!unit_weights) {wt_out[k] = self.w*other.w[k];}
             if constexpr (W != 0) {(wt_out + W)[k] = dist;}
         }
@@ -242,7 +243,7 @@ namespace ausaxs::hist::detail::xyzw {
         float dx = self.x - other.x[0], dy = self.y - other.y[0], dz = self.z - other.z[0];
         float dist = std::sqrt(dx*dx + dy*dy + dz*dz);
         EvaluatedResult r;
-        r.distance_bin = static_cast<int32_t>(std::round(inv_width*dist));
+        r.distance_bin = static_cast<int32_t>(std::nearbyint(inv_width*dist));
         if constexpr (!unit_weights) {r.weight = self.w*other.w[0];}
         r.distance = dist;
         return r;
@@ -255,7 +256,7 @@ namespace ausaxs::hist::detail::xyzw {
     inline EvaluatedResultRounded evaluate_rounded(Atom self, Block other, float inv_width) noexcept {
         float dx = self.x - other.x[0], dy = self.y - other.y[0], dz = self.z - other.z[0];
         EvaluatedResultRounded r;
-        r.distance_bin = static_cast<int32_t>(std::round(inv_width*std::sqrt(dx*dx + dy*dy + dz*dz)));
+        r.distance_bin = static_cast<int32_t>(std::nearbyint(inv_width*std::sqrt(dx*dx + dy*dy + dz*dz)));
         if constexpr (!unit_weights) {r.weight = self.w*other.w[0];}
         return r;
     }

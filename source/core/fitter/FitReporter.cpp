@@ -5,6 +5,7 @@
 
 #include <utility/Exceptions.h>
 
+#include <cassert>
 #include <fstream>
 #include <iostream>
 
@@ -16,7 +17,7 @@ void FitReporter::report(const observer_ptr<FitResult> fit) {
 }
 
 void FitReporter::report(const std::vector<FitResult>& fits, const std::vector<std::string>& titles) {
-    if (!titles.empty() && titles.size() != fits.size()) {throw except::size_error("FitReporter::report: Size of fits and titles must be equal.");}
+    assert((titles.empty() || titles.size() == fits.size()) && "FitReporter::report: Size of fits and titles must be equal.");
 
     auto title_reporter = get_title_reporter(titles);
     for (int i = 0; i < static_cast<int>(fits.size()); i++) {
@@ -43,7 +44,7 @@ void FitReporter::save(const observer_ptr<FitResult> fit, const io::File& path, 
 }
 
 void FitReporter::save(const std::vector<FitResult>& fits, const io::File& path, const std::vector<std::string>& titles) {
-    if (!titles.empty() && titles.size() != fits.size()) {throw except::size_error("FitReporter::report: Size of fits and titles must be equal.");}
+    assert((titles.empty() || titles.size() == fits.size()) && "FitReporter::report: Size of fits and titles must be equal.");
     path.directory().create();
 
     std::ofstream out(path);

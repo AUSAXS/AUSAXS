@@ -10,6 +10,5 @@ target_sources(ausaxs_core PRIVATE
 	"detail/FittedParameter.cpp"
 	"detail/Landscape.cpp"
 	"detail/Parameter.cpp"
-	"detail/RegularLandscape.cpp"
 	"detail/Result.cpp"
 )

@@ -39,7 +39,6 @@ namespace {
     int run_fitter(int argc, char const* const* argv, Radiation radiation) {
         const bool neutron = radiation == Radiation::Neutron;
         const std::string probe_name = neutron ? "SANS" : "SAXS";
-        const std::string tool_name = neutron ? "sans_fitter" : "saxs_fitter";
 
         io::ExistingFile pdb, mfile, exv_ref_file;
         cli::ConfigOptions config;
@@ -51,9 +50,8 @@ namespace {
         auto* input_m = app.add_option("input_measurement", mfile, "Path to the measured " + probe_name + " data.")->check(CLI::ExistingFile);
         cli::add_general_options(app, "output/" + std::string(neutron ? "sans" : "saxs") + "/");
         cli::add_structure_options(app);
-        cli::add_config_subcommand(app, config, tool_name);
+        cli::add_config_subcommand(app, config, neutron ? "sans" : "saxs");
         cli::add_data_subcommand(app, probe_name);
-        cli::add_molecule_subcommand(app);
 
         // exv subcommands
         auto* sub_exv = app.add_subcommand("exv", "See and set additional options for the excluded volume calculations.");
@@ -89,6 +87,7 @@ namespace {
             "Fit the hydration shell.")->default_val(settings::fit::fit_hydration.value);
         if (neutron) {cli::add_neutron_solvent_options(sub_water);}
 
+        if (neutron) {cli::set_explicit_hydrogen_defaults();} // neutrons resolve the positions of the hydrogens
         cli::add_hydrogens_subcommand(app);
 
         // grid subcommands
@@ -102,14 +101,7 @@ namespace {
         )->default_val(save_grid);
 
         app.final_callback([&] () {
-            // save settings if requested
-            if (config.save) {
-                settings::write("settings.txt");
-                console::print_info("Settings saved to settings.txt in current directory.");
-                if (!input_s->count() || !input_m->count()) { // gracefully exit if no input files are provided
-                    throw CLI::Success();
-                }
-            }
+            if (config.save) {return;} // cli::parse saves the settings, and the program exits afterwards if any input is missing
 
             // required args (not marked ->required() since that interferes with the help flag for subcommands)
             if (!input_s->count()) {
@@ -122,8 +114,10 @@ namespace {
         //### PARSE INPUT ###//
         //###################//
         try {
-            if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();})) {return *code;}
-            settings::scattering::radiation = radiation; // the tool decides the probe, also over a settings file
+            auto set_probe = [radiation] () {settings::scattering::radiation = radiation;}; // also before saving the settings
+            if (auto code = cli::parse(app, argc, argv, config, [&] () {return mfile.directory();}, set_probe)) {return *code;}
+            if (config.save && (input_s->count() == 0 || input_m->count() == 0)) {return 0;}
+            set_probe(); // the tool decides the probe, also over a settings file
             settings::validate_settings();
 
             // validate input
@@ -146,7 +140,7 @@ namespace {
             //######################//
 
             if (neutron) {cli::print_neutron_solvent();}
-            data::Molecule molecule(pdb);
+            data::Molecule molecule = cli::load_molecule(pdb);
             if (!exv_ref_file.empty()) {molecule.set_grid(grid::Grid::create_from_reference(exv_ref_file, molecule));}
             if (!keep_hydration) {
                 if (molecule.size_water() != 0) {console::print_text("Discarding existing hydration atoms.");}

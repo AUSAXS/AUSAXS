@@ -6,7 +6,7 @@
 #include <residue/ResidueStorage.h>
 #include <residue/detail/Residue.h>
 #include <residue/detail/ResidueMap.h>
-#include <utility/Curl.h>
+#include <utility/Download.h>
 
 #include <map>
 #include <string>
@@ -24,7 +24,8 @@ TEST_CASE("ResidueParser: CCD definitions") {
         {"ASP", {{"N", {1, 1}}, {"CA", {1, 1}}, {"C", {0, 0}}, {"O", {0, 0}}, {"OXT", {1, 0}}, {"CB", {2, 2}}, {"CG", {0, 0}},
                  {"OD1", {0, 0}}, {"OD2", {1, 0}}}},
         {"HIS", {{"N", {1, 1}}, {"CA", {1, 1}}, {"C", {0, 0}}, {"O", {0, 0}}, {"OXT", {1, 0}}, {"CB", {2, 2}}, {"CG", {0, 0}},
-                 {"ND1", {1, 0}}, {"CD2", {1, 1}}, {"CE1", {1, 1}}, {"NE2", {1, 1}}}}
+                 {"ND1", {1, 0}}, {"CD2", {1, 1}}, {"CE1", {1, 1}}, {"NE2", {1, 1}}}},
+        {"DA",  {{"P", {0, 0}}, {"OP1", {0, 0}}, {"OP2", {1, 0}}, {"OP3", {1, 0}}, {"O5'", {0, 0}}, {"O3'", {1, 1}}}}
     };
     auto element = [] (const std::string& atom) {return constants::symbols::parse_element_string(std::string(1, atom[0]));};
 
@@ -33,7 +34,7 @@ TEST_CASE("ResidueParser: CCD definitions") {
     for (const auto& [name, atoms] : expected) {
         io::File file("temp/residues/" + name + ".cif");
         if (!file.exists()) {
-            REQUIRE(curl::download("files.rcsb.org/ligands/view/" + name + ".cif", file.str()));
+            REQUIRE(net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", file.str()));
         }
 
         auto parsed = io::detail::cif::read_residue(file).front();

@@ -24,3 +24,84 @@ jobs:
     permissions:
       contents: read
     secrets: inherit # signing
+
+  publish:
+    name: "Publish to AUSAXS-GPU"
+    needs: [linux, windows, macos]
+    # a bare `if:` implies success(), which a skipped need (the disabled macOS job) fails; !failure() lets skipped needs through
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    concurrency: # two runs must never fill the same release
+      group: gpu-backend-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      GPU_REPO: AUSAXS/AUSAXS-GPU
+    steps:
+      - uses: actions/checkout@v4
+
+      # each package in a folder named after its artifact, i.e. <asset name>-<source key>
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ausaxs-gpu-*
+          path: packages/
+
+      - name: Package release assets
+        run: |
+          set -euo pipefail
+          mkdir release
+          for dir in packages/*/; do
+            artifact=$(basename "$dir")
+            asset="${artifact%-*}.zip" # without the source key
+            find "$dir" -path '*/bin/*' -type f -exec chmod +x {} +
+            (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/release/$asset" .)
+          done
+          ls -la release/
+          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip; do
+            [ -f "release/$asset" ] || { echo "::error::no package for ${asset}"; exit 1; }
+          done
+          [ -f release/ausaxs-gpu-macos-arm64.zip ] || echo "::notice::no macOS package; the release will have none"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.AUSAXS_GPU_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::publishing needs the secret AUSAXS_GPU_RELEASE_TOKEN, with contents: write on AUSAXS/AUSAXS-GPU"
+            exit 1
+          fi
+
+          abi=$(grep -oE 'version *= *[0-9]+' include/gpu/gpu/GPUBackendABI.h | grep -oE '[0-9]+' | head -1)
+          tag="abi-${abi}"
+
+          # drafts are listed too, which looking a release up by its tag would miss
+          existing=$(gh api "repos/${GPU_REPO}/releases" --paginate --jq ".[] | select(.tag_name == \"${tag}\") | \"\(.id) \(.draft)\"")
+          while read -r id draft; do
+            [ -n "$id" ] || continue
+            if [ "$draft" = "true" ]; then
+              # left behind by a run that failed before publishing; never visible to users, so nothing depends on it
+              echo "Deleting the unpublished draft of ${tag} left by an earlier run."
+              gh api -X DELETE "repos/${GPU_REPO}/releases/${id}"
+            else
+              echo "::error::${tag} is already released, and a release is never replaced. A backend that has to be released again needs a new ABI version."
+              exit 1
+            fi
+          done <<< "$existing"
+
+          notes="GPU backends for the versions of AUSAXS built with ABI version ${abi}. Built from AUSAXS commit ${GITHUB_SHA} on $(date -u +%F)."
+          gh release create "$tag" release/*.zip --repo "$GPU_REPO" --title "ABI version ${abi}" --notes "$notes" --draft
+          # published by id: a draft has no tag yet, so it cannot be looked up by one
+          id=$(gh api "repos/${GPU_REPO}/releases" --paginate --jq ".[] | select(.tag_name == \"${tag}\" and .draft) | .id")
+          [ "$(wc -w <<< "$id")" = 1 ] || { echo "::error::expected exactly one draft of ${tag}, found: ${id}"; exit 1; }
+          gh api -X PATCH "repos/${GPU_REPO}/releases/${id}" -F draft=false -f make_latest=false > /dev/null
+          echo "Released ${tag}: $(cd release && ls | paste -sd ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test-build:
+    name: "Test build, not released"
+    needs: [linux, windows, macos]
+    if: ${{ !cancelled() && !failure() && github.ref != 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Test build from ${GITHUB_REF_NAME}; only a run from master releases the packages." | tee -a "$GITHUB_STEP_SUMMARY"

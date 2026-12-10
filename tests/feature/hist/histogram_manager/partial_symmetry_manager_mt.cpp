@@ -127,7 +127,7 @@ static auto test_random = [] (data::Molecule& protein) {
 };
 
 // Test that subsequent calculations are correct
-TEST_CASE("PartialSymmetryManagerMT: subsequent calculations", "[gpu]") {
+TEST_CASE("PartialSymmetryManagerMT: subsequent calculations") {
     settings::exv::exv_method = settings::exv::ExvMethod::None; // the expected histograms use the unmodified atomic weights
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;
@@ -299,7 +299,7 @@ static auto test_point_random = [] (data::Molecule& protein) {
 };
 
 // Test that PartialSymmetryManagerMT correctly handles PointSymmetry updates
-TEST_CASE("PartialSymmetryManagerMT: PointSymmetry subsequent calculations", "[gpu]") {
+TEST_CASE("PartialSymmetryManagerMT: PointSymmetry subsequent calculations") {
     settings::exv::exv_method = settings::exv::ExvMethod::None; // the expected histograms use the unmodified atomic weights
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;

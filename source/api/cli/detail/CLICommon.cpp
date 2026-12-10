@@ -5,14 +5,23 @@
 
 #include <constants/ConstantsAxes.h>
 #include <constants/Version.h>
+#include <data/Body.h>
+#include <data/Molecule.h>
 #include <form_factor/neutron/NeutronSolvent.h>
 #include <gpu/GPUInstaller.h>
+#include <io/Reader.h>
+#include <io/pdb/PDBStructure.h>
 #include <settings/All.h>
 #include <utility/Console.h>
 #include <utility/Logging.h>
 #include <utility/StringUtils.h>
 
 using namespace ausaxs;
+
+namespace {
+    // the name of the settings file of a tool, which is what ties the file to the tool
+    std::string settings_file(const std::string& tool) {return "config." + tool + ".conf";}
+}
 
 void cli::add_general_options(CLI::App& app, const std::string& default_output) {
     app.add_option("--output,-o", settings::general::output.value, "Output folder to write the results to.")->default_val(default_output)->group("General options");
@@ -36,11 +45,14 @@ void cli::add_structure_options(CLI::App& app) {
         ->default_val(settings::general::offline.value);
 }
 
-void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& log_name) {
+void cli::add_config_subcommand(CLI::App& app, ConfigOptions& config, const std::string& tool) {
+    config.tool = tool;
     auto* sub_config = app.add_subcommand("config", "See and set additional options for the configuration.");
     config.file_option = sub_config->add_option("--file,-f", config.file, "The configuration file to use.")->check(CLI::ExistingFile);
-    sub_config->add_flag("--save", config.save, "Save the settings to a file.");
-    sub_config->add_flag_callback("--log", [log_name] () {logging::start(log_name);}, "Enable logging to a file.");
+    sub_config->add_flag("--save", config.save, "Save the settings to " + settings_file(tool) + " in the current directory.");
+    sub_config->add_flag_callback("--log", [tool] () { // the command line is parsed more than once, and a restart would truncate the log
+        if (!logging::logging_enabled()) {logging::start(tool);}
+    }, "Enable logging to a file.");
 }
 
 CLI::App* cli::add_data_subcommand(CLI::App& app, const std::string& data_name) {
@@ -71,16 +83,14 @@ void cli::add_measurement_options(CLI::App* sub) {
     sub->add_option("--skip", settings::axes::skip.value, "Number of points to skip in the measurement file.")->default_val(settings::axes::skip.value);
 }
 
-CLI::App* cli::add_molecule_subcommand(CLI::App& app) {
-    auto* sub_mol = app.add_subcommand("molecule", "See and set additional options for the molecular structure file.");
-    sub_mol->add_flag("--use-occupancy,!--ignore-occupancy", settings::molecule::use_occupancy.value,
-        "Decides whether the atomic occupancies from the file will be used.")->default_val(settings::molecule::use_occupancy.value);
-    return sub_mol;
-}
-
 CLI::App* cli::add_hydrogens_subcommand(CLI::App& app) {
     auto* sub_hydrogen = app.add_subcommand("hydrogens", "See and set additional options for the handling of hydrogen atoms.");
-    sub_hydrogen->add_flag("--keep,!--discard", settings::general::keep_hydrogens.value, "Keep or discard hydrogens from the structure file.")->default_val(settings::general::keep_hydrogens.value);
+    // the two settings are one choice: the hydrogens of the file, or implicit ones in their place
+    sub_hydrogen->add_flag_function("--keep,!--discard", [] (std::int64_t count) {
+            settings::general::keep_hydrogens = 0 < count;
+            settings::molecule::implicit_hydrogens = count < 0;
+        }, "Keep the hydrogens of the structure file, or discard them and add implicit hydrogens instead."
+    )->default_str(settings::general::keep_hydrogens ? "true" : "false");
     sub_hydrogen->add_flag("--force-field-names", settings::molecule::force_field_residue_names.value,
         "Parse forcefield residue names (protonation states HID, HSE, CYX, ...; water SOL) by their forcefield meaning instead of their usual CCD definitions.")
         ->default_val(settings::molecule::force_field_residue_names.value);
@@ -97,8 +107,14 @@ void cli::add_neutron_solvent_options(CLI::App* sub) {
         ->check(CLI::Range(0., 1.));
 }
 
+void cli::set_explicit_hydrogen_defaults() {
+    settings::general::keep_hydrogens = true;
+    settings::molecule::implicit_hydrogens = false;
+}
+
 std::optional<int> cli::parse(
-    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config, const std::function<io::Folder()>& discover_dir
+    CLI::App& app, int argc, char const* const* argv, const ConfigOptions& config,
+    const std::function<io::Folder()>& discover_dir, const std::function<void()>& tool_defaults
 ) {
     auto parse_once = [&] () -> std::optional<int> {
         try {
@@ -112,12 +128,22 @@ std::optional<int> cli::parse(
     if (auto code = parse_once()) {return code;}
     console::print_info("Running AUSAXS " + std::string(constants::version));
 
+    if (tool_defaults) {tool_defaults();}
     if (config.file_option->count() != 0) { // a settings file was given
+        auto name = config.file.filename();
+        if (name.starts_with("config.") && name.ends_with(".conf") && name != settings_file(config.tool)) {
+            console::print_warning("\"" + config.file.str() + "\" looks like the settings file of another tool, not of \"ausaxs " + config.tool + "\". Its values may include that tool's defaults.");
+        }
         settings::read(config.file);
-        return parse_once();                // the command line takes priority over the file
+    } else if (discover_dir) {
+        if (io::File file(discover_dir().str() + "/" + settings_file(config.tool)); file.exists()) {settings::read(file);}
     }
-    if (discover_dir && settings::discover(discover_dir())) {
-        return parse_once();
+    if (auto code = parse_once()) {return code;} // the command line takes priority over the defaults and the file
+
+    if (config.save) {
+        auto file = settings_file(config.tool);
+        settings::write(file);
+        console::print_info("Settings saved to " + file + " in the current directory.");
     }
     return std::nullopt;
 }
@@ -139,4 +165,19 @@ void cli::print_neutron_solvent() {
         "(" + utility::round_double(density, 4) + " fm/A^3), exchange efficiency "
         + utility::round_double(100*settings::scattering::neutron::exchange_efficiency, 1) + "%."
     );
+}
+
+data::Molecule cli::load_molecule(const io::File& path) {
+    auto structure = io::Reader::read(path);
+
+    // the displaced volume tables differ for explicit and implicit hydrogens, so the choice is made before the molecule is built
+    if (settings::general::keep_hydrogens && !structure.has_explicit_hydrogens) {
+        console::print_text("No explicit hydrogens found. Using implicit hydrogens instead.");
+        settings::general::keep_hydrogens = false;
+        settings::molecule::implicit_hydrogens = true;
+    }
+
+    std::vector<data::Body> bodies;
+    bodies.emplace_back(structure);
+    return data::Molecule(std::move(bodies));
 }

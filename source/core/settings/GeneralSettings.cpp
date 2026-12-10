@@ -5,6 +5,7 @@
 
 #include <form_factor/lookup/FormFactorManager.h>
 #include <settings/SettingsIORegistry.h>
+#include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
 #include <algorithm>

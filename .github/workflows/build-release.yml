@@ -51,7 +51,26 @@ jobs:
             echo "Version number has been incremented."
           fi
 
-  build-win: 
+      # `ausaxs gpu install` needs a published AUSAXS-GPU release abi-<version> for this ABI version (see gpu-backend-release.yml)
+      - name: Check that GPU backends are released for this ABI version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          abi=$(grep -oE 'version *= *[0-9]+' include/gpu/gpu/GPUBackendABI.h | grep -oE '[0-9]+' | head -1)
+          tag="abi-${abi}"
+          assets=$(gh release view "$tag" --repo AUSAXS/AUSAXS-GPU --json assets --jq '.assets[].name' 2>/dev/null || true)
+          missing=0
+          for asset in ausaxs-gpu-linux-x64.zip ausaxs-gpu-windows-x64.zip; do
+            if ! grep -qx "$asset" <<< "$assets"; then
+              echo "::error::AUSAXS-GPU has no ${asset} in the release ${tag}; publish the backends with the GPU backend release build first"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] && echo "The GPU backends for ABI version ${abi} are released (${tag})."
+          exit $missing
+
+  build-win:
     name: ${{ matrix.name }}
     needs: check-version
     runs-on: ${{ matrix.os }}

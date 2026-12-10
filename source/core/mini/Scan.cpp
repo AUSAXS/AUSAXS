@@ -5,7 +5,8 @@
 
 #include <mini/Golden.h>
 #include <mini/detail/Parameter.h>
-#include <utility/Exceptions.h>
+
+#include <cassert>
 
 using namespace ausaxs;
 using namespace ausaxs::mini;
@@ -26,25 +27,19 @@ mini::Landscape Scan::landscape(int evals) {
         return evaluations;
     }
 
-    if (parameters.size() == 1) {
-        const auto& bounds_opt = parameters[0].bounds;
-        if (!bounds_opt.has_value()) {throw except::bad_order("Scan::landscape: The scanned parameter must be bounded.");}
-        const Limit& bounds = *bounds_opt;
-        for (double val = bounds.min; val < bounds.max; val += bounds.span()/evals) {
-            function({val});
-        }
-        return get_evaluated_points();
-    } 
-    
-    if (parameters.size() == 2) {
-        throw except::unexpected("Scan::landscape: Not implemented.");
-    } 
-    throw except::unexpected("Scan::landscape: Not implemented.");
+    assert(parameters.size() == 1 && "Scan::landscape: Not implemented.");
+    const auto& bounds_opt = parameters[0].bounds;
+    assert(bounds_opt.has_value() && "Scan::landscape: The scanned parameter must be bounded.");
+    const Limit& bounds = *bounds_opt;
+    for (double val = bounds.min; val < bounds.max; val += bounds.span()/evals) {
+        function({val});
+    }
+    return get_evaluated_points();
 }
 
 void Scan::add_parameter(const Parameter& param) {
-    if (!param.has_bounds()) {throw except::invalid_argument("Scan::add_parameter: The parameter must be supplied with limits for this minimizer.");}
-    if (!parameters.empty()) {throw except::invalid_operation("Scan::add_parameter: This minimizer only supports 1D problems.");}
+    assert(param.has_bounds() && "Scan::add_parameter: The parameter must be supplied with limits for this minimizer.");
+    assert(parameters.empty() && "Scan::add_parameter: This minimizer only supports 1D problems.");
     parameters.push_back(param);
 }
 
@@ -55,7 +50,7 @@ Result Scan::minimize_override() {
     // find local minimum
     auto width = data.span(0).span()/data.size(); // find width of each step
     auto prev_bounds = parameters[0].bounds;
-    if (!prev_bounds.has_value()) {throw except::bad_order("Scan::minimize: The scanned parameter must be bounded.");}
+    assert(prev_bounds.has_value() && "Scan::minimize: The scanned parameter must be bounded.");
     parameters[0].bounds = Limit(std::max(min[0] - width, prev_bounds->min), std::min(min[0] + width, prev_bounds->max)); // update bounds
     parameters[0].guess = {}; // remove guess to avoid warning
 

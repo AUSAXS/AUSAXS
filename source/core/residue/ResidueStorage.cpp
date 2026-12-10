@@ -12,7 +12,7 @@
 #include <settings/GeneralSettings.h>
 #include <settings/MoleculeSettings.h>
 #include <utility/Console.h>
-#include <utility/Curl.h>
+#include <utility/Download.h>
 #include <utility/StringUtils.h>
 
 #include <algorithm>
@@ -20,7 +20,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -88,7 +87,7 @@ namespace {
 
     /**
      * @brief Convert a CCD residue definition to its dominant protonation state at pH 7, the state the master table holds.
-     *        The CCD defines the neutral molecules, so its carboxylic acids are protonated and its histidine is the cation.
+     *        The CCD defines the neutral molecules, so its carboxylic and phosphoric acids are protonated and its histidine is the cation.
      */
     ResidueMap to_ph7(const std::string& name, std::unordered_map<AtomKey, int> map) {
         constexpr auto N = constants::atom_t::N, O = constants::atom_t::O;
@@ -98,8 +97,10 @@ namespace {
             {"HIS", {{"nd1", N, 0}, {"ne2", N, 1}}}     // neutral, NE2 tautomer
         };
 
-        // C-terminal carboxylate
-        if (auto it = map.find(AtomKey("oxt", O)); it != map.end()) {it->second = 0;}
+        // C-terminal carboxylate, and the phosphate oxygens of nucleotides and phosphorylated residues
+        for (const auto* anion : {"oxt", "op1", "op2", "op3", "o1p", "o2p", "o3p"}) {
+            if (auto it = map.find(AtomKey(anion, O)); it != map.end()) {it->second = 0;}
+        }
         if (auto it = sites.find(name); it != sites.end()) {
             for (const auto& site : it->second) {
                 map.insert_or_assign(AtomKey(site.atom, site.element), site.hydrogens);
@@ -247,9 +248,10 @@ void ResidueStorage::insert_protonation_variants() {
 
 bool ResidueStorage::update_or_download_residue(const std::string& name) {
     const std::string path = settings::general::helper::residue_folder();
-    std::regex regex("[A-Z0-9]{1,3}");
 
-    if (std::regex_match(name, regex)) {
+    // only a CCD identifier (one to three upper-case letters or digits) can be downloaded
+    auto is_alnum_upper = [] (char c) {return ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9');};
+    if (!name.empty() && name.size() <= 3 && std::ranges::all_of(name, is_alnum_upper)) {
         // check if the file already exists. if not, download it.
         if (!std::filesystem::exists(path + name + ".cif")) {
             if (settings::general::offline) {
@@ -257,7 +259,7 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
                 return false;
             }
 
-            bool downloaded = curl::download("files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif"); // download the cif file
+            bool downloaded = net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif"); // download the cif file
             if (!downloaded) {return false;}
         } else {
             console::print_text_minor("Residue " + name + " is already downloaded, but not present in the master list.");
@@ -276,7 +278,7 @@ bool ResidueStorage::update_or_download_residue(const std::string& name) {
 
             // the cached file is unusable; remove it so a failed redownload does not leave it to fail again on every later run
             io::File(path + name + ".cif").remove();
-            if (!curl::download("files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif")) {return false;}
+            if (!net::download("https://files.rcsb.org/ligands/view/" + name + ".cif", path + name + ".cif")) {return false;}
             map = Residue::parse(path + name + ".cif").to_map();
         }
         insert_ccd(name, std::move(map));

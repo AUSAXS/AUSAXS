@@ -5,7 +5,6 @@
 
 #include <data/Molecule.h>
 #include <hist/scattering_model/DistanceHistogram.h>
-#include <hist/scattering_model/IScatteringModel.h>
 #include <utility/Console.h>
 #include <utility/Logging.h>
 
@@ -45,7 +44,7 @@ void OverlapConstraint::initialize() const {
     initialized = true;
 
     // define the target distribution
-    auto hist = molecule->get_histogram();
+    auto hist = molecule->get_total_histogram();
     target = hist->get_weighted_counts();
     axis = hist->get_d_axis();
     weights.resize(axis.size());

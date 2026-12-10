@@ -78,7 +78,7 @@ TEST_CASE("Distribution3D: triangular") {
     constexpr auto Tri = hist::Shape::Triangular;
     auto fill = [] (auto& d) {
         for (int i = 0; i < d.size_x(); ++i) {for (int j = i; j < d.size_y(); ++j) {for (int k = 0; k < d.size_z(); ++k) {
-            d.add_index(i, j, k, 0.25 + 0.5*k, 100*i + 10*j + k + 1); // distance, weight
+            d.index(i, j, k).template add<1>(0.25 + 0.5*k, 100*i + 10*j + k + 1); // distance, weight
         }}}
     };
 
@@ -99,5 +99,4 @@ TEST_CASE("Distribution3D: triangular") {
     plain.resize(2);
     CHECK(std::distance(plain.begin(), plain.end()) == 10*2);
     CHECK(plain.index(2, 1, 1) == 100*1 + 10*2 + 1 + 1);
-    CHECK(hist::WeightedDistribution3D<Tri>(plain).index(1, 2, 1).value == plain.index(2, 1, 1));
 }

@@ -6,6 +6,8 @@
 #include <dataset/Dataset.h>
 #include <plots/PlotOptions.h>
 
+#include <cassert>
+
 using namespace ausaxs::plots;
 
 PlotDataset::PlotDataset(const Dataset& data, const PlotOptions& options) {
@@ -40,12 +42,8 @@ PlotDataset& PlotDataset::plot(const Dataset& data, const PlotOptions& options) 
 }
 
 void PlotDataset::plot_residuals(const Dataset& data, const plots::PlotOptions& options) {
-    if (!ss.str().empty()) {
-        throw ausaxs::except::runtime_error("PlotDataset::plot_residuals: Cannot plot residuals after plotting other datasets or lines. Please create a new PlotDataset for plotting residuals.");
-    }
-    if (data.size_cols() != 4) {
-        throw ausaxs::except::runtime_error("PlotDataset::plot_residuals: Input dataset must have exactly 4 columns (q | I | Ierr | model).");
-    }
+    assert(ss.str().empty() && "PlotDataset::plot_residuals: Cannot plot residuals after plotting other datasets or lines. Please create a new PlotDataset for plotting residuals.");
+    assert(data.size_cols() == 4 && "PlotDataset::plot_residuals: Input dataset must have exactly 4 columns (q | I | Ierr | model).");
     ss << "PlotResiduals\n" 
         << data.to_string() 
         << "\n"

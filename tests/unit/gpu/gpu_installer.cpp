@@ -70,29 +70,68 @@ TEST_CASE("installer::installed_library") {
         CHECK(gpu::installer::installed_library().empty());
         CHECK(gpu::installer::installed_source().empty());
 
-        // the library, but no marker: the installation did not finish
+        // the library, but no settings file: the installation did not finish
         temp.file(temp.library).create();
         CHECK(gpu::installer::installed_library().empty());
         CHECK(gpu::installer::installed_source().empty());
 
-        // a marker, but no library
+        // a settings file, but no library
         temp.file(temp.library).remove();
-        temp.file("installed.txt").create("https://example.org/backend.zip\ncuda: NVIDIA GeForce RTX 3050\n");
+        temp.file("settings.txt").create("source https://example.org/backend.zip\ndevice cuda: NVIDIA GeForce RTX 3050\n");
         CHECK(gpu::installer::installed_library().empty());
         CHECK(gpu::installer::installed_device().empty());
     }
 
     SECTION("a finished installation is found") {
         temp.file(temp.library).create();
-        temp.file("installed.txt").create("https://example.org/backend.zip\ncuda: NVIDIA GeForce RTX 3050\n");
+        temp.file("settings.txt").create("source https://example.org/backend.zip\ndevice cuda: NVIDIA GeForce RTX 3050\n");
         CHECK(gpu::installer::installed_library().path() == temp.file(temp.library).path());
         CHECK(gpu::installer::installed_source() == "https://example.org/backend.zip");
         CHECK(gpu::installer::installed_device() == "cuda: NVIDIA GeForce RTX 3050");
 
         // one that found no GPU, or predates choosing one, has no chosen device
-        temp.file("installed.txt").create("https://example.org/backend.zip\n");
+        temp.file("settings.txt").create("source https://example.org/backend.zip\n");
         CHECK(gpu::installer::installed_source() == "https://example.org/backend.zip");
         CHECK(gpu::installer::installed_device().empty());
+    }
+
+    SECTION("every key but the installation's own sets a tuning constant") {
+        temp.file(temp.library).create();
+        temp.file("settings.txt").create(
+            "# tuned by hand\n"
+            "source https://example.org/backend.zip\n"
+            "\n"
+            "device   hip: AMD Radeon RX 9070 XT  \r\n"
+            "  histogram_replicas\t8\n"
+            "low_priority false\n"
+        );
+        CHECK(gpu::installer::installed_device() == "hip: AMD Radeon RX 9070 XT");
+        CHECK(gpu::installer::settings().size() == 4);
+
+        auto tuning = gpu::installer::tuning();
+        gpu::abi::Tuning expected;
+        expected.histogram_replicas = 8;
+        expected.low_priority = false;
+        CHECK(tuning == expected);
+        CHECK(gpu::installer::tuning_lines(tuning) == std::vector<std::string>{"histogram_replicas 8", "low_priority false"});
+        CHECK(gpu::installer::tuning_lines(gpu::abi::Tuning{}).empty());
+    }
+
+    SECTION("a tuning line that is not valid is skipped") {
+        temp.file(temp.library).create();
+        temp.file("settings.txt").create(
+            "source https://example.org/backend.zip\n"
+            "tile_columns 300\n"       // not a power of two
+            "kernel_queues 0\n"        // below 1
+            "histogram_replicas 8x\n"  // not a whole number
+            "low_priority maybe\n"
+            "replicas 4\n"             // no such constant
+            "tiles_per_compute_unit 4\n"
+        );
+        gpu::abi::Tuning expected;
+        expected.tiles_per_compute_unit = 4;
+        CHECK(gpu::installer::tuning() == expected);
+        CHECK(gpu::abi::tuning_error(gpu::installer::tuning()) == nullptr);
     }
 }
 
@@ -146,13 +185,13 @@ TEST_CASE("installer::enabled") {
 
     SECTION("turned on and off, leaving the installation alone") {
         temp.file(temp.library).create();
-        temp.file("installed.txt").create("https://example.org/backend.zip\n\n");
-        write_record(temp.record, {temp.library, "installed.txt"});
+        temp.file("settings.txt").create("source https://example.org/backend.zip\n");
+        write_record(temp.record, {temp.library, "settings.txt"});
         CHECK_FALSE(gpu::installer::enabled());
         CHECK_THROWS(gpu::installer::set_enabled(true)); // no GPU has been chosen
         CHECK_FALSE(gpu::installer::enabled());
 
-        temp.file("installed.txt").create("https://example.org/backend.zip\ncuda: NVIDIA GeForce RTX 3050\n");
+        temp.file("settings.txt").create("source https://example.org/backend.zip\ndevice cuda: NVIDIA GeForce RTX 3050\n");
         gpu::installer::set_enabled(true);
         CHECK(gpu::installer::enabled());
 
@@ -172,8 +211,8 @@ TEST_CASE("installer::select_device") {
 
     // an installation that cannot be loaded is left as it was
     temp.file(temp.library).create();
-    temp.file("installed.txt").create("https://example.org/backend.zip\ncuda: NVIDIA GeForce RTX 3050\n");
-    write_record(temp.record, {temp.library, "installed.txt"});
+    temp.file("settings.txt").create("source https://example.org/backend.zip\ndevice cuda: NVIDIA GeForce RTX 3050\n");
+    write_record(temp.record, {temp.library, "settings.txt"});
     gpu::installer::set_enabled(true);
     CHECK_FALSE(gpu::installer::select_device());
     CHECK(temp.file(temp.library).exists());

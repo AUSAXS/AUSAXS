@@ -25,6 +25,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::em;
@@ -38,7 +39,7 @@ ImageStackBase::ImageStackBase(const std::vector<Image>& images)
 {
     settings::grid::cell_width = em_cell_width;
     for (int z = 0; z < size_z; ++z) {
-        if (image(z).N != size_x || image(z).M != size_y) {throw except::invalid_argument("ImageStackBase::ImageStackBase: All images must have the same dimensions.");}
+        assert(image(z).N == size_x && image(z).M == size_y && "ImageStackBase::ImageStackBase: All images must have the same dimensions.");
         image(z).set_z(z);
     }
     phm = factory::create_manager(this);
@@ -105,21 +106,25 @@ int ImageStackBase::count_voxels(double cutoff) const {
 
 namespace {
     template<numeric T>
-    float read_helper(std::ifstream& istream, int readsize) {
-        T value;
-        istream.read(reinterpret_cast<char*>(&value), readsize);
+    float read_helper(std::ifstream& istream) {
+        T value{};
+        istream.read(reinterpret_cast<char*>(&value), sizeof(T));
         return value;
     }
 
-    std::function<float(std::ifstream&, int)> get_read_function(em::detail::header::DataType data_type) {
+    std::function<float(std::ifstream&)> get_read_function(em::detail::header::DataType data_type) {
         switch (data_type) {
             case em::detail::header::DataType::int8: return read_helper<int8_t>;
             case em::detail::header::DataType::int16: return read_helper<int16_t>;
             case em::detail::header::DataType::uint8: return read_helper<uint8_t>;
             case em::detail::header::DataType::uint16: return read_helper<uint16_t>;
-            case em::detail::header::DataType::float16: throw except::invalid_argument("ImageStackBase::get_read_function: float16 is not supported");
+            case em::detail::header::DataType::float16: // the headers reject unsupported modes when the data type is read
+                assert(false && "ImageStackBase::get_read_function: float16 is not supported");
+                std::unreachable();
             case em::detail::header::DataType::float32: return read_helper<float>;
-            default: throw except::invalid_argument("ImageStackBase::get_read_function: Invalid data type");
+            default:
+                assert(false && "ImageStackBase::get_read_function: Invalid data type");
+                std::unreachable();
         }
     }
 }
@@ -138,7 +143,7 @@ void ImageStackBase::read(std::ifstream& istream) {
     for (i[2] = 0; i[2] < extent[2]; i[2]++) {
         for (i[1] = 0; i[1] < extent[1]; i[1]++) {
             for (i[0] = 0; i[0] < extent[0]; i[0]++) {
-                index(i[order[0]], i[order[1]], i[order[2]]) = readfunc(istream, header->get_byte_size());
+                index(i[order[0]], i[order[1]], i[order[2]]) = readfunc(istream);
             }
         }
     }

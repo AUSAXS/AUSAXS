@@ -7,7 +7,6 @@
 #include <math/Statistics.h>
 #include <settings/GeneralSettings.h>
 #include <utility/Console.h>
-#include <utility/Exceptions.h>
 #include <utility/Random.h>
 
 #include <algorithm>
@@ -30,7 +29,7 @@ SimpleDataset& SimpleDataset::operator=(SimpleDataset&& other) noexcept = defaul
 SimpleDataset::~SimpleDataset() = default;
 
 SimpleDataset::SimpleDataset(const Dataset& d) : SimpleDataset(d.size()) {
-    if (d.data.M < 3) {throw except::invalid_argument("SimpleDataset::SimpleDataset: Dataset must have at least three columns [q | I | Ierr], but has " + std::to_string(d.data.M) + ".");}
+    assert(3 <= d.data.M && "SimpleDataset::SimpleDataset: Dataset must have at least three columns [q | I | Ierr].");
     for (int i = 0; i < data.N; i++) {
         row(i) = {d.x(i), d.y(i), d.data.index(i, 2)};
     }
@@ -103,7 +102,7 @@ void SimpleDataset::reduce(int target, bool log) {
 }
 
 SimpleDataset& SimpleDataset::operator=(Matrix<double>&& other) { // NOLINT - only the matrix contents are moved
-    if (other.M != data.M) {throw except::invalid_operation("SimpleDataset::operator=: Matrix has wrong number of columns.");}
+    assert(other.M == data.M && "SimpleDataset::operator=: Matrix has wrong number of columns.");
     this->data.data = std::move(other.data);
     this->data.N = other.N;
     return *this;
@@ -219,7 +218,7 @@ void SimpleDataset::rebin() noexcept {
                 wsum += y(index)/(std::pow(yerr(index), 2));
                 qsum += x(index++);
             }
-            assert(siginv != 0 && "SimpleDataset::rebin: Division by zero.");
+            assert(folds != 0 && siginv != 0 && "SimpleDataset::rebin: Division by zero.");
             newdata.push_back(qsum/folds, wsum/siginv, std::pow(siginv, -0.5));
         };
     }

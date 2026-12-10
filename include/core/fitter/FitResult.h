@@ -30,7 +30,7 @@ namespace ausaxs::fitter {
             /**
              * @brief Set the data curves for this fit. 
              *
-             * @throw ausaxs::except::invalid_argument If the number of columns is not 5 or the column names are not as expected. 
+             * @pre The curves have 5 columns, named | q | I | I_err | I_fit | residuals | if they are named at all.
              */
             void set_data_curves(NamedDataset&& curves);
 

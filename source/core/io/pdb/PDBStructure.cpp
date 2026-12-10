@@ -8,7 +8,9 @@
 #include <data/Molecule.h>
 #include <io/pdb/PDBAtom.h>
 #include <io/pdb/PDBWater.h>
+#include <settings/GeneralSettings.h>
 #include <settings/MoleculeSettings.h>
+#include <settings/ScatteringSettings.h>
 #include <utility/Console.h>
 
 #include <algorithm>
@@ -25,11 +27,18 @@ PDBStructure::PDBStructure() = default;
 
 PDBStructure::~PDBStructure() = default;
 
-PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters) : atoms(atoms), waters(waters) {}
+PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters) : waters(waters) {
+    this->atoms.reserve(atoms.size());
+    for (const auto& a : atoms) {add(a);} // the copy also records whether there are hydrogens
+}
 
 PDBStructure::PDBStructure(const std::vector<PDBAtom>& atoms, const std::vector<PDBWater>& waters, Header header, Footer footer, Terminate terminate)
-    : header(std::move(header)), footer(std::move(footer)), terminate(std::move(terminate)), atoms(atoms), waters(waters) 
-{}
+    : PDBStructure(atoms, waters)
+{
+    this->header = std::move(header);
+    this->footer = std::move(footer);
+    this->terminate = std::move(terminate);
+}
 
 // A PDB chain identifier is a single character, so the writer cannot simply count upwards. The available identifiers are cycled instead, which keeps the
 // output well-formed for structures with more chains than there are letters. Such a structure cannot be written without ambiguity anyway.
@@ -46,7 +55,7 @@ namespace {
         return i == std::string_view::npos ? 0 : static_cast<int>(i);
     }
 
-    auto add_single_body = [] (std::vector<PDBAtom>& atoms, std::vector<PDBWater>& waters, const data::Body& body, int& serial, int& residue_serial, int& chain) {
+    auto add_single_body = [] (std::vector<PDBAtom>& atoms, std::vector<PDBWater>& waters, bool& has_hydrogens, const data::Body& body, int& serial, int& residue_serial, int& chain) {
         auto b = body.symmetry().explicit_structure();
         auto asize = body.size_atom();
         auto batoms = b.atoms;
@@ -90,6 +99,7 @@ namespace {
 
             // elements without a form factor type of their own (Po, M, dummy, ...) share OTHER, which maps back to argon, so the source element must be preferred
             constants::atom_t element = (elem && (*elem)[midx] != constants::atom_t::unknown) ? (*elem)[midx] : form_factor::to_atom_type(a.form_factor_type());
+            has_hydrogens |= constants::symbols::is_hydrogen(element);
 
             atoms.emplace_back(
                 ++serial, name, "", resName, chain_identifier(chain), resSeq, "", a.coordinates(), occupancy, 1, element, ""
@@ -111,7 +121,7 @@ PDBStructure::PDBStructure(const data::Body& body) {
     int chain = -1; // add_single_body advances to the first identifier before using it
     atoms.reserve(body.size_atom()*(body.size_symmetry()+1));
     waters.reserve(body.symmetry().size_water_total());
-    add_single_body(this->atoms, this->waters, body, serial, residue_serial, chain);
+    add_single_body(this->atoms, this->waters, this->has_explicit_hydrogens, body, serial, residue_serial, chain);
     refresh();
 }
 
@@ -122,30 +132,60 @@ PDBStructure::PDBStructure(const data::Molecule& molecule) {
     atoms.reserve(molecule.size_atom());
     waters.reserve(molecule.size_water());
     for (const auto& body : molecule.get_bodies()) {
-        add_single_body(this->atoms, this->waters, body, serial, residue_serial, chain);
+        add_single_body(this->atoms, this->waters, this->has_explicit_hydrogens, body, serial, residue_serial, chain);
     }
     refresh();
 }
 
 void PDBStructure::update(std::vector<PDBAtom>& patoms, std::vector<PDBWater>& hatoms) {
-    atoms = patoms;
+    atoms.clear();
+    atoms.reserve(patoms.size());
+    has_explicit_hydrogens = false;
+    for (const auto& a : patoms) {add(a);} // the copy also records whether there are hydrogens
     waters = hatoms;
 }
 
+namespace {
+    /**
+     * @brief Append an atom, keeping a single conformer of its residue: the more occupied one, the one already present on ties.
+     *
+     * The conformers of a residue are listed together, so only the atoms of its residue at the end of the vector need to be searched. These hold at most
+     * one altLoc, since every addition enforces it. The occupancy of a conformer is the same for all its atoms, so the first atom of a new conformer
+     * decides between the two.
+     */
+    template<typename T>
+    void add_one_conformer(std::vector<T>& atoms, T&& a) {
+        if (!a.altLoc.empty()) {
+            auto residue = std::find_if_not(atoms.rbegin(), atoms.rend(), [&a] (const T& b) {
+                return b.chainID == a.chainID && b.resSeq == a.resSeq && b.iCode == a.iCode;
+            }).base();
+            auto kept = std::find_if(residue, atoms.end(), [&a] (const T& b) {return !b.altLoc.empty() && b.altLoc != a.altLoc;});
+            if (kept != atoms.end()) {
+                if (a.occupancy <= kept->occupancy) {return;}
+                std::string discarded = kept->altLoc;
+                atoms.erase(std::remove_if(kept, atoms.end(), [&discarded] (const T& b) {return b.altLoc == discarded;}), atoms.end());
+            }
+        }
+        atoms.push_back(std::forward<T>(a));
+    }
+}
+
 void PDBStructure::add(const PDBAtom& a) {
-    atoms.push_back(a);
+    has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
+    add_one_conformer(atoms, PDBAtom(a));
 }
 
 void PDBStructure::add(PDBAtom&& a) {
-    atoms.push_back(std::move(a));
+    has_explicit_hydrogens |= constants::symbols::is_hydrogen(a.element);
+    add_one_conformer(atoms, std::move(a));
 }
 
 void PDBStructure::add(const PDBWater& w) {
-    waters.push_back(w);
+    add_one_conformer(waters, PDBWater(w));
 }
 
 void PDBStructure::add(PDBWater&& w) {
-    waters.push_back(std::move(w));
+    add_one_conformer(waters, std::move(w));
 }
 
 void PDBStructure::add(const Terminate& ter) {
@@ -153,12 +193,11 @@ void PDBStructure::add(const Terminate& ter) {
 }
 
 void PDBStructure::add(const RecordType& type, const std::string& s) {
+    assert((type == RecordType::HEADER || type == RecordType::FOOTER) && R"(PDBStructure::add: Type is not "HEADER" or "FOOTER"!)");
     if (type == RecordType::HEADER) {
         header.add(s);
     } else if (type == RecordType::FOOTER) {
         footer.add(s);
-    } else {
-        throw except::invalid_argument(R"(PDBStructure::add: Type is not "HEADER" or "FOOTER"!)");
     }
 }
 
@@ -215,10 +254,11 @@ namespace {
 
     /**
      * @brief Correct the hydrogens of the sites whose protonation depends on the structure rather than on the residue definition:
-     *        chain N-termini are NH3+ at pH 7, and disulfide-bonded cysteines have no thiol hydrogen.
+     *        chain N-termini are NH3+ at pH 7, disulfide-bonded cysteines have no thiol hydrogen,
+     *        and nucleotide O3'/O5' are hydroxyls only at the chain ends, where no phosphate is bonded.
      */
     void update_geometry_dependent_form_factors(const PDBStructure& structure, std::vector<ImplicitHydrogens>& hydrogens) {
-        constexpr auto N = constants::atom_t::N, S = constants::atom_t::S;
+        constexpr auto N = constants::atom_t::N, O = constants::atom_t::O, P = constants::atom_t::P, S = constants::atom_t::S;
         const auto& atoms = structure.atoms;
         const int size = static_cast<int>(atoms.size());
         auto known = [] (const PDBAtom& a) {return constants::hydrogen_atoms::residues.load(a.resName);};
@@ -246,14 +286,21 @@ namespace {
         auto is_sg = [&] (int i) {return atoms[i].element == S && atoms[i].name == "SG" && known(atoms[i]);};
         std::vector<int> sg;
 
-        // single pass: protonate each chain's N-terminus and collect the cysteine SG
-        if (0 < size) {
-            protonate_n_terminus(0);
-            if (is_sg(0)) {sg.emplace_back(0);}
-        }
-        for (int i = 1; i < size; ++i) {
-            if (atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
+        // nucleic-acid sugars: the O3' and O5' hydroxyls, and the phosphorus atoms that may esterify them
+        auto is_sugar_oh = [&] (int i) {
+            const auto& name = atoms[i].name;
+            return atoms[i].element == O && (name == "O3'" || name == "O5'" || name == "O3*" || name == "O5*") && known(atoms[i]);
+        };
+        std::vector<int> sugar_oh, phosphorus;
+
+        // single pass: protonate each chain's N-terminus and collect the cysteine SG, sugar hydroxyls and phosphorus
+        for (int i = 0; i < size; ++i) {
+            if (i == 0 || atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
+
+            // the categories are of different elements (S, O, P), so an atom belongs to at most one
             if (is_sg(i)) {sg.emplace_back(i);}
+            else if (is_sugar_oh(i)) {sugar_oh.emplace_back(i);}
+            else if (atoms[i].element == P) {phosphorus.emplace_back(i);}
         }
 
         constexpr double disulfide_cutoff = 2.5; // bonded S-S is ~2.05 Å, non-bonded SG contacts >~3.5 Å
@@ -265,6 +312,13 @@ namespace {
                 set_hydrogens(hydrogens[sg[i]], S, 0);
                 set_hydrogens(hydrogens[sg[j]], S, 0);
             }
+        }
+
+        // a sugar O3' or O5' keeps its hydrogen only where no phosphate is bonded to it: the chain termini
+        constexpr double phosphoester_cutoff = 2.0; // bonded P-O is ~1.6 Å
+        for (int i : sugar_oh) {
+            bool esterified = std::ranges::any_of(phosphorus, [&] (int p) {return atoms[i].coords.distance(atoms[p].coords) < phosphoester_cutoff;});
+            set_hydrogens(hydrogens[i], O, esterified ? 0 : 1);
         }
     }
 
@@ -278,20 +332,38 @@ namespace {
 
         // a sub-step of loading the structure, so its messages nest under the reader output
         console::increment_indent guard;
-        if (!structure.supports_implicit_hydrogens) {
-            console::print_text("PDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+
+        // hydrogens kept from the file are used as they are; only a structure without any gets them implicitly
+        if (structure.has_explicit_hydrogens) {
+            if (!settings::general::keep_hydrogens) {
+                console::print_warning("PDBStructure::reduced_representation: The molecule already contains explicit hydrogen atoms. Skipping implicit addition.");
+            }
             return hydrogens;
         }
 
-        // sanity check: if the structure already contains hydrogens, don't implicitly add more
-        if (std::ranges::any_of(structure.atoms, [] (const PDBAtom& a) {return constants::symbols::is_hydrogen(a.element);})) {
-            console::print_warning("PDBStructure::reduced_representation: The molecule already contains explicit hydrogen atoms. Skipping implicit addition.");
+        const bool neutron = settings::scattering::radiation == settings::scattering::Radiation::Neutron;
+        if (!structure.supports_implicit_hydrogens) {
+            if (neutron) {
+                console::print_warning(
+                    "PDBStructure::reduced_representation: This structure has no hydrogens, and lacks the residue and atom naming required to add them implicitly. "
+                    "If the molecule has hydrogens, add them to the structure file: they dominate neutron scattering."
+                );
+            } else {
+                console::print_text("PDBStructure::reduced_representation: This structure does not carry the residue and atom naming required to assign implicit hydrogens. Skipping.");
+            }
             return hydrogens;
         }
 
         int unknown_res_count = 0;
         console::print_text("Adding implicit hydrogens to the molecule.");
         console::increment_indent guard_step; // unknown residues are reported while looking them up
+        if (neutron) {
+            console::print_warning(
+                "PDBStructure::reduced_representation: Implicit hydrogens lose the orientation of each hydrogen, which neutrons resolve, "
+                "so the results may have a non-negligible error even at relatively small q (see https://ausaxs.github.io/applications/sans-hydrogens/). "
+                "For accurate results, add explicit hydrogens to the structure file (in D2O, deuterium on the exchangeable sites) and keep them with 'hydrogens --keep'."
+            );
+        }
         for (int i = 0; i < static_cast<int>(structure.atoms.size()); ++i) {
             const auto& a = structure.atoms[i];
 

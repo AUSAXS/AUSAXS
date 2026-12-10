@@ -9,7 +9,9 @@
 #include <utility/Exceptions.h>
 #include <utility/Random.h>
 
+#include <cassert>
 #include <random>
+#include <utility>
 
 using namespace ausaxs::rigidbody::selection;
 
@@ -39,5 +41,6 @@ BodySelectStrategy::Target RandomConstraintSelect::next(const ParameterMask& mas
             return {.ibody=ibody, .iconstraint=i, .isymmetry=-1};
         }
     }
-    throw except::invalid_argument("RandomConstraintSelect::next: Constraint " + std::to_string(iconstraint) + " not found");
+    assert(false && "RandomConstraintSelect::next: Constraint not found");
+    std::unreachable();
 }

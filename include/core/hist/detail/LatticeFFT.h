@@ -8,9 +8,13 @@
 
 #include <grid/detail/GridExcludedVolume.h>
 #include <hist/distribution/WeightedDistribution1D.h>
+#include <math/Vector3.h>
+
+#include <array>
+#include <vector>
 
 /**
- * @brief Pair-distance histograms of point sets supported on a cubic lattice.
+ * @brief Pair-distance histograms of point sets supported on an orthogonal lattice.
  */
 namespace ausaxs::hist::detail::lattice {
     /**
@@ -23,13 +27,17 @@ namespace ausaxs::hist::detail::lattice {
     };
 
     /**
-     * @brief The self-correlation histogram of the interior excluded volume points.
+     * @brief The self-correlation histogram of lattice sites with independent axis spacings.
      *
-     * @param exv The excluded volume. Only its interior sites and the lattice spacing are used.
-     * @param inv_bin_width The inverse histogram bin width, as used by the distance calculators.
+     * Sites must be unique and non-negative. Zero-displacement self-pairs are excluded.
+     * @param sites Integer lattice coordinates.
+     * @param spacing Positive lattice spacings along x, y and z, in Å.
+     * @param inv_bin_width The inverse histogram bin width.
      * @param bin_count The size of the returned histogram.
      */
-    WeightedDistribution1D self_correlation(const grid::exv::GridExcludedVolume& exv, double inv_bin_width, int bin_count);
+    WeightedDistribution1D self_correlation(
+        const std::vector<Vector3<int>>& sites, const std::array<double, 3>& spacing, double inv_bin_width, int bin_count
+    );
 
     /**
      * @brief The three correlation histograms of the interior and surface excluded volume points.
