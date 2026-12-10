@@ -87,7 +87,7 @@ namespace {
 
     /**
      * @brief Convert a CCD residue definition to its dominant protonation state at pH 7, the state the master table holds.
-     *        The CCD defines the neutral molecules, so its carboxylic acids are protonated and its histidine is the cation.
+     *        The CCD defines the neutral molecules, so its carboxylic and phosphoric acids are protonated and its histidine is the cation.
      */
     ResidueMap to_ph7(const std::string& name, std::unordered_map<AtomKey, int> map) {
         constexpr auto N = constants::atom_t::N, O = constants::atom_t::O;
@@ -97,8 +97,10 @@ namespace {
             {"HIS", {{"nd1", N, 0}, {"ne2", N, 1}}}     // neutral, NE2 tautomer
         };
 
-        // C-terminal carboxylate
-        if (auto it = map.find(AtomKey("oxt", O)); it != map.end()) {it->second = 0;}
+        // C-terminal carboxylate, and the phosphate oxygens of nucleotides and phosphorylated residues
+        for (const auto* anion : {"oxt", "op1", "op2", "op3", "o1p", "o2p", "o3p"}) {
+            if (auto it = map.find(AtomKey(anion, O)); it != map.end()) {it->second = 0;}
+        }
         if (auto it = sites.find(name); it != sites.end()) {
             for (const auto& site : it->second) {
                 map.insert_or_assign(AtomKey(site.atom, site.element), site.hydrogens);

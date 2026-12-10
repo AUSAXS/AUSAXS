@@ -114,17 +114,19 @@ namespace {
 
             // parse bonds
             auto& current_residue = residues[residue_names.at(current_comp_id)];
+            bool backbone_n = false;
             while (i < bond.data.size() && bond.data[i][i_comp_id_bond] == current_comp_id) {
                 const std::string& atom_id_1 = bond.data[i][i_atom_id_1];
                 const std::string& atom_id_2 = bond.data[i][i_atom_id_2];
                 int value_order = residue::detail::Bond::parse_order(bond.data[i][i_value_order]);
                 current_residue.apply_bond(residue::detail::Bond(atom_id_1, atom_id_2, value_order));
+                backbone_n |= (atom_id_1 == "N" && atom_id_2 == "CA") || (atom_id_1 == "CA" && atom_id_2 == "N");
                 ++i;
             }
 
-            // remove a hydrogen bond from the N-terminus since it will almost always be bonded to the CA of the next chain
-            if (const auto& m = current_residue.get_name_map(); m.contains("N")) {
-                current_residue.get_atoms()[(m.at("N"))].hydrogen_bonds -= 1;
+            // an amino acid's backbone N loses one hydrogen to the peptide bond with the previous residue
+            if (backbone_n) {
+                current_residue.get_atoms()[current_residue.get_name_map().at("N")].hydrogen_bonds -= 1;
             }
         }
 
