@@ -38,8 +38,8 @@ namespace ausaxs::settings {
             SymmetryTranslation,// Only the symmetry offset translation is active.
             SymmetryAxis,       // Only the symmetry frame orientation is active.
             Sequential,         // Alternates between real-only and symmetry-only steps.
-            SequentialSymmetry, // Alternates between all-symmetry and symmetry-only steps, isolating the effect of the symmetry parameters.
-            SequentialReal,     // Alternates between all-real and real-only steps, isolating the effect of the real body transform parameters.
+            SequentialSymmetry, // Alternates between symmetry-translation and symmetry-axis steps.
+            SequentialReal,     // Alternates between real-rotation and real-translation steps.
             Random              // Randomly picks real-only or symmetry-only each step.
         };
 
