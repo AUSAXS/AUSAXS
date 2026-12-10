@@ -164,18 +164,20 @@ double Molecule::get_total_atomic_charge() const {
 
 double Molecule::get_Rg(bool include_waters) const {
     refresh_weights();
-    Vector3<double> cm = get_cm(include_waters);
-    double Rg = 0;
 
-    // Rg is defined as the RMS average distance of each _electron_ from the center of mass, so multiply each atom by its effective charge
-    for (const auto& a : iterate_atoms()) {
-        Rg += cm.distance2(a.coordinates())*a.weight();
-    }
+    // Rg is the RMS distance of each _electron_ from their centre, so weight each scatterer by its effective charge
+    double Z = 0, r2 = 0;
+    Vector3<double> r{0, 0, 0};
+    auto accumulate = [&] (const auto& a) {
+        Z += a.weight();
+        r += a.coordinates()*a.weight();
+        r2 += a.coordinates().dot(a.coordinates())*a.weight();
+    };
+    for (const auto& a : iterate_atoms()) {accumulate(a);}
+    if (include_waters) {for (const auto& w : iterate_waters()) {accumulate(w);}}
 
-    // return the RMS
-    double Z = get_total_atomic_charge();
     assert(Z != 0 && "Molecule::get_Rg: Division by zero. The molecule has no atoms.");
-    return std::sqrt(Rg/get_total_atomic_charge());
+    return std::sqrt(r2/Z - (r/Z).dot(r/Z));
 }
 
 double Molecule::get_excess_charge() const {
