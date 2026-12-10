@@ -5,6 +5,7 @@
 
 #include <data/atoms/AtomFF.h>
 #include <data/atoms/Water.h>
+#include <form_factor/FormFactorType.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridMember.h>
 #include <grid/detail/GridObj.h>
@@ -24,6 +25,13 @@ namespace ausaxs::grid::volume {
         return static_cast<int>(std::floor(r/settings::grid::cell_width + 0.5));
     }
 
+    /**
+     * @brief Whether an atom of this type is left out of the volume expansion: a hydrogen lies within its heavy atom's sphere.
+     */
+    constexpr bool skips_expansion(form_factor::form_factor_t type) {
+        return type == form_factor::form_factor_t::H || type == form_factor::form_factor_t::D;
+    }
+
     template<bool AtomicMinVol, bool WaterMinVol>
     struct SphericalExpander {
         static void expand_volume(observer_ptr<grid::Grid> grid, GridMember<data::AtomFF>& atom);
@@ -41,6 +49,7 @@ template<bool AMV, bool B>
 void ausaxs::grid::volume::SphericalExpander<AMV, B>::expand_volume(observer_ptr<grid::Grid> grid, GridMember<data::AtomFF>& atom) {
     if (atom.is_expanded()) {return;} // check if this location has already been expanded
     atom.set_expanded(true); // mark this location as expanded
+    if (skips_expansion(atom.get_atom_type())) {return;}
 
     double rvdw = grid->get_atomic_radius(atom.get_atom_type());
     double rvdw2 = std::pow(rvdw, 2);
@@ -160,6 +169,7 @@ template<bool AMV, bool B>
 void ausaxs::grid::volume::SphericalExpander<AMV, B>::deflate_volume(observer_ptr<grid::Grid> grid, GridMember<data::AtomFF>& atom) {
     if (!atom.is_expanded()) {return;} // check if this location has already been deflated
     atom.set_expanded(false); // mark the atom as deflated
+    if (skips_expansion(atom.get_atom_type())) {return;}
 
     double rmax;
     if constexpr (AMV) {

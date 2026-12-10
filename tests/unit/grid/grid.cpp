@@ -320,6 +320,13 @@ TEST_CASE("Grid::add Body") {
         grid.add(body, false);
         REQUIRE(grid.a_members.size() == 3);
     }
+
+    SECTION("a bonded hydrogen adds no volume") {
+        test::ExactGrid with_h(axes);
+        grid.add(Body(std::vector<AtomFF>{AtomFF({0, 0, 0}, form_factor::form_factor_t::C)}), true);
+        with_h.add(Body(std::vector<AtomFF>{AtomFF({0, 0, 0}, form_factor::form_factor_t::C), AtomFF({1, 0, 0}, form_factor::form_factor_t::H)}), true);
+        REQUIRE(with_h.get_volume_bins() == grid.get_volume_bins());
+    }
 }
 
 TEST_CASE("Grid::add Water") {
