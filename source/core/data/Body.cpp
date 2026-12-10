@@ -215,11 +215,7 @@ Body& Body::operator=(const Body& rhs) {
 
     atoms = rhs.atoms;
     metadata = rhs.metadata;
-    if (auto* h = dynamic_cast<hydrate::ExplicitHydration*>(rhs.hydration.get()); h) {
-        hydration = std::make_unique<hydrate::ExplicitHydration>(*h);
-    }
-    // nothing constructs an ImplicitHydration yet
-    assert(!dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()) && "Body::operator=: Implicit hydration is not implemented.");
+    hydration = rhs.hydration->clone();
     symmetries = rhs.symmetries->clone();
     signal->modified_internal();
     signal->modified_external();

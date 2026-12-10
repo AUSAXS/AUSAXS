@@ -133,6 +133,12 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         fitter->set_algorithm(mini::algorithm::SCAN);
     }
 
+    if (param.bounds->max <= param.bounds->min) {
+        throw except::invalid_argument(
+            "ImageStack::fit: The lower level " + std::to_string(to_level(param.bounds->min)) + " must be below the upper level " + std::to_string(to_level(param.bounds->max)) + "."
+        );
+    }
+
     update_charge_levels(*param.bounds);
     set_minimum_bounds(param.bounds->min);
     auto func = prepare_function(fitter);

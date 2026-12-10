@@ -47,7 +47,7 @@ FittedParameter& Result::get_parameter(ausaxs::constants::fit::Parameters param)
 }
 
 const FittedParameter& Result::get_parameter(int index) const {
-    assert(index <= size() && "Result::get_parameter: Index is out of bounds.");
+    assert(0 <= index && index < size() && "Result::get_parameter: Index is out of bounds.");
     return parameters[index];
 }
 

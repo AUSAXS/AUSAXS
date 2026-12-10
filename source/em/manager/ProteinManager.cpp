@@ -10,6 +10,8 @@
 #include <settings/MoleculeSettings.h>
 #include <utility/Axis.h>
 
+#include <limits>
+
 using namespace ausaxs;
 using namespace ausaxs::em::managers;
 
@@ -41,11 +43,7 @@ std::vector<double> ProteinManager::get_charge_levels() const noexcept {
 }
 
 void ProteinManager::set_charge_levels(const std::vector<double>& levels) noexcept {
-    auto tmp = levels;
-
-    // make sure the last bin can contain all atoms
-    if (std::abs(levels.back()) < 10000) {
-        tmp.push_back(10000);
-    } 
-    charge_levels = std::move(tmp);
+    // the last bin contains every atom, whatever the units of the map
+    charge_levels = levels;
+    charge_levels.push_back(std::numeric_limits<double>::max());
 }
