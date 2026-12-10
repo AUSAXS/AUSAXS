@@ -118,6 +118,18 @@ TEST_CASE("PDBAtom::parse_pdb") {
         CHECK(a.is_water());
     }
 
+    SECTION("serial and residue number past the column width") {
+        // VMD writes hexadecimal past 99999 atoms, then stars; the atom is still read
+        PDBAtom a; a.parse_pdb("ATOM  186a0  CA  GLY A****       1.000   2.000   3.000  1.00  0.00           C  ");
+        CHECK(a.coords == Vector3<double>(1, 2, 3));
+        CHECK(a.serial == 0);
+        CHECK(a.resSeq == 0);
+
+        PDBAtom b; b.parse_pdb("ATOM  *****  OH2 TIP3W****      30.117  29.049  34.879  1.00  0.00           O  ");
+        CHECK(b.coords == Vector3<double>(30.117, 29.049, 34.879));
+        CHECK(b.resSeq == 0);
+    }
+
     SECTION("inferred element") {
         auto element = [] (const std::string& line) {PDBAtom a; a.parse_pdb(line); return a.element;};
         CHECK(element("ATOM  66661  ZN   ZN   354     121.330  83.600  67.660  1.00  0.00") == constants::atom_t::Zn);
