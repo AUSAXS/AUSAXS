@@ -43,9 +43,7 @@ int get_setting(
     std::string name_str(name);
     _get_setting_obj result;
     if (auto derived = derived_settings.find(name_str); derived != derived_settings.end()) {
-        double x = derived->second.get();
-        settings::io::detail::SettingRef<double> setting(x, {name_str});
-        result = {.value = setting.get(), .type = setting.type()};
+        result = {.value = utility::to_exact_string(derived->second.get()), .type = "double"};
     } else {
         const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
         if (!map.contains(name_str)) {throw except::invalid_argument("Unknown setting: \"" + name_str + "\"");}
