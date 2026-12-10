@@ -76,7 +76,7 @@ void RelativeHydrationElement::run() {
     if (levels_installed) {return;} // the first element to run installs every declaration; see custom_levels
     levels_installed = true;
 
-    auto generator = dynamic_cast<hydrate::GridBasedHydration*>(owner->_get_molecule()->get_hydration_generator());
+    auto* generator = dynamic_cast<hydrate::GridBasedHydration*>(owner->_get_molecule()->get_hydration_generator());
     if (generator == nullptr) {
         throw ausaxs::except::runtime_error(
             "relative_hydration: The hydration strategy does not generate a culled hydration shell, so there is nothing to scale. "
