@@ -6,7 +6,6 @@
 #endif
 
 #include <io/pdb/Terminate.h>
-#include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
 #include <cassert>
