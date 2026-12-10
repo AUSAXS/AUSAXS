@@ -140,7 +140,7 @@ static auto test_random = [] (data::Molecule& protein) {
 
 // Test that subsequent calculations of the same manager are correct.
 // Each manager has its own section, since the generators of test_random would otherwise multiply with those of the next call.
-TEST_CASE("PartialHistogramManager: subsequent calculations", "[gpu]") {
+TEST_CASE("PartialHistogramManager: subsequent calculations") {
     settings::exv::exv_method = settings::exv::ExvMethod::None; // the expected histograms use the unmodified atomic weights
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;
