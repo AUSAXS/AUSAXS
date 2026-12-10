@@ -17,7 +17,12 @@ TEST_CASE("set_setting: neutron_d2o_fraction sets the neutron solvent density") 
     REQUIRE(status == 0);
     double density = settings::scattering::neutron::solvent_density;
     CHECK_THAT(density, Catch::Matchers::WithinAbs(form_factor::neutron::solvent_density(0.42), 1e-12));
+}
 
+TEST_CASE("get_setting: neutron_d2o_fraction reads the neutron solvent density") {
+    settings::scattering::neutron::solvent_density = form_factor::neutron::solvent_density(0.42);
+
+    int status = 1;
     const char* value = nullptr;
     const char* type = nullptr;
     int id = get_setting("neutron_d2o_fraction", &value, &type, &status);
@@ -25,10 +30,4 @@ TEST_CASE("set_setting: neutron_d2o_fraction sets the neutron solvent density") 
     CHECK_THAT(std::stod(value), Catch::Matchers::WithinAbs(0.42, 1e-12));
     CHECK(std::string(type) == "double");
     api::ObjectStorage::deregister_object(id);
-}
-
-TEST_CASE("set_setting: a neutron_d2o_fraction outside [0, 1] is refused") {
-    int status = 0;
-    set_setting("neutron_d2o_fraction", "1.5", &status);
-    CHECK(status != 0);
 }

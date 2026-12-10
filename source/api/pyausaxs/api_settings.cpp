@@ -11,6 +11,7 @@
 #include <settings/SettingsIO.h>
 #include <utility/StringUtils.h>
 
+#include <functional>
 #include <unordered_map>
 
 using namespace ausaxs;
@@ -23,8 +24,8 @@ namespace {
 
     // Names that are not stored themselves, but read and write a stored setting in other terms.
     struct DerivedSetting {
-        double (*get)();
-        void (*set)(double);
+        std::function<double()> get;
+        std::function<void(double)> set;
     };
     const std::unordered_map<std::string, DerivedSetting> derived_settings = {
         {"neutron_d2o_fraction", {
@@ -64,9 +65,7 @@ void set_setting(
     int* status
 ) {execute_with_catch([&]() {
     if (auto derived = derived_settings.find(name); derived != derived_settings.end()) {
-        double x = 0;
-        settings::io::detail::SettingRef<double>(x, {name}).set(utility::split_quoted(value, " \t"));
-        derived->second.set(x);
+        derived->second.set(std::stod(value));
         return;
     }
     const auto& map = settings::io::detail::ISettingRef::get_stored_settings();

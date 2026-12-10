@@ -7,8 +7,6 @@
 
 /**
  * @brief Get the value of a setting as a string, and its type.
- *        Besides the names of the settings files, "neutron_d2o_fraction" reads the neutron solvent density as the
- *        D2O fraction of an H2O/D2O mixture; it lies outside [0, 1] if no such mixture exists.
  */
 extern "C" API int get_setting(
     const char* name,
@@ -19,8 +17,6 @@ extern "C" API int get_setting(
 
 /**
  * @brief Set a setting from a string.
- *        Besides the names of the settings files, "neutron_d2o_fraction" sets the neutron solvent density to that of
- *        an H2O/D2O mixture with the given D2O fraction, between 0 and 1.
  */
 extern "C" API void set_setting(
     const char* name,
