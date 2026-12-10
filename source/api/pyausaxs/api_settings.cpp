@@ -11,12 +11,26 @@
 #include <settings/SettingsIO.h>
 #include <utility/StringUtils.h>
 
+#include <unordered_map>
+
 using namespace ausaxs;
 
 namespace {
     struct _get_setting_obj {
         std::string value;
         std::string type;
+    };
+
+    // Names that are not stored themselves, but read and write a stored setting in other terms.
+    struct DerivedSetting {
+        double (*get)();
+        void (*set)(double);
+    };
+    const std::unordered_map<std::string, DerivedSetting> derived_settings = {
+        {"neutron_d2o_fraction", {
+            [] () {return form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);},
+            [] (double d2o_fraction) {settings::scattering::neutron::set_d2o_fraction(d2o_fraction);}
+        }}
     };
 }
 int get_setting(
@@ -26,13 +40,18 @@ int get_setting(
     int* status
 ) {return execute_with_catch([&]() {
     std::string name_str(name);
-    const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
-    if (!map.contains(name_str)) {throw except::invalid_argument("Unknown setting: \"" + name_str + "\"");}
-    const auto& setting = map.at(name_str);
-    auto obj_id = api::ObjectStorage::register_object(_get_setting_obj{
-        .value = setting->get(),
-        .type = setting->type()
-    });
+    _get_setting_obj result;
+    if (auto derived = derived_settings.find(name_str); derived != derived_settings.end()) {
+        double x = derived->second.get();
+        settings::io::detail::SettingRef<double> setting(x, {name_str});
+        result = {.value = setting.get(), .type = setting.type()};
+    } else {
+        const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
+        if (!map.contains(name_str)) {throw except::invalid_argument("Unknown setting: \"" + name_str + "\"");}
+        const auto& setting = map.at(name_str);
+        result = {.value = setting->get(), .type = setting->type()};
+    }
+    auto obj_id = api::ObjectStorage::register_object(std::move(result));
     auto* obj = api::ObjectStorage::get_object<_get_setting_obj>(obj_id);
     *value = obj->value.c_str();
     *type = obj->type.c_str();
@@ -44,6 +63,12 @@ void set_setting(
     const char* value,
     int* status
 ) {execute_with_catch([&]() {
+    if (auto derived = derived_settings.find(name); derived != derived_settings.end()) {
+        double x = 0;
+        settings::io::detail::SettingRef<double>(x, {name}).set(utility::split_quoted(value, " \t"));
+        derived->second.set(x);
+        return;
+    }
     const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
     if (!map.contains(name)) {throw except::invalid_argument("Unknown setting: \"" + std::string(name) + "\"");}
     // split a multi-valued setting ("1 2 3", "0.5 2") the way settings::read does; a string is one value that may contain spaces
@@ -90,18 +115,4 @@ int get_q_axis(
     *q = obj->q.data();
     *n_points = static_cast<int>(obj->q.size());
     return obj_id;
-}, status);}
-
-void set_neutron_d2o_fraction(
-    double d2o_fraction,
-    int* status
-) {execute_with_catch([&]() {
-    settings::scattering::neutron::set_d2o_fraction(d2o_fraction);
-}, status);}
-
-void get_neutron_d2o_fraction(
-    double* d2o_fraction,
-    int* status
-) {execute_with_catch([&]() {
-    *d2o_fraction = form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);
 }, status);}
