@@ -296,9 +296,11 @@ namespace {
         // single pass: protonate each chain's N-terminus and collect the cysteine SG, sugar hydroxyls and phosphorus
         for (int i = 0; i < size; ++i) {
             if (i == 0 || atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
+
+            // the categories are of different elements (S, O, P), so an atom belongs to at most one
             if (is_sg(i)) {sg.emplace_back(i);}
-            if (is_sugar_oh(i)) {sugar_oh.emplace_back(i);}
-            if (atoms[i].element == P) {phosphorus.emplace_back(i);}
+            else if (is_sugar_oh(i)) {sugar_oh.emplace_back(i);}
+            else if (atoms[i].element == P) {phosphorus.emplace_back(i);}
         }
 
         constexpr double disulfide_cutoff = 2.5; // bonded S-S is ~2.05 Å, non-bonded SG contacts >~3.5 Å
