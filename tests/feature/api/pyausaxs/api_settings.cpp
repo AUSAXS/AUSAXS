@@ -1,4 +1,3 @@
-#include <api/api_helper.h>
 #include <api/ObjectStorage.h>
 #include <api/pyausaxs/api_settings.h>
 #include <form_factor/neutron/NeutronSolvent.h>

@@ -29,8 +29,8 @@ namespace {
     };
     const std::unordered_map<std::string, DerivedSetting> derived_settings = {
         {"neutron_d2o_fraction", {
-            [] () {return form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);},
-            [] (double d2o_fraction) {settings::scattering::neutron::set_d2o_fraction(d2o_fraction);}
+            .get = [] () {return form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);},
+            .set = [] (double d2o_fraction) {settings::scattering::neutron::set_d2o_fraction(d2o_fraction);}
         }}
     };
 }
