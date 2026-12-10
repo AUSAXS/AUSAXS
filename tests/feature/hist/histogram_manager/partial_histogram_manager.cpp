@@ -9,6 +9,7 @@
 #include <hist/histogram_manager/PartialSymmetryManagerMT.h>
 #include <settings/All.h>
 
+#include <memory>
 #include <numeric>
 #include <random>
 
@@ -69,35 +70,38 @@ TEST_CASE("PartialHistogramManager: initial calculation", "[gpu]") {
     }
 }
 
-static auto test = [] (data::Molecule& protein, auto&& phm) {
+// the manager installed on the molecule, which is bound to its bodies and so kept across the changes
+static auto calculate = [] (data::Molecule& protein) {return protein.get_histogram_manager()->calculate_all();};
+
+static auto test = [] (data::Molecule& protein) {
     // no changes
     auto p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-    auto phm_res = phm(protein)->get_weighted_counts();
+    auto phm_res = calculate(protein)->get_weighted_counts();
     REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
 
     // change hydration
     protein.generate_new_hydration();
     p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-    phm_res = phm(protein)->get_weighted_counts();
+    phm_res = calculate(protein)->get_weighted_counts();
     REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
 
     // external change
     protein.get_body(1).translate({1, 1, 1});
     p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-    phm_res = phm(protein)->get_weighted_counts();
+    phm_res = calculate(protein)->get_weighted_counts();
     REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
 
     // internal change
     protein.get_body(1).get_atom(0).weight() = 100;
     protein.get_body(1).get_signaller()->modified_internal();
     p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-    phm_res = phm(protein)->get_weighted_counts();
+    phm_res = calculate(protein)->get_weighted_counts();
     REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
 };
 
-static auto test_random = [] (data::Molecule& protein, auto&& phm) {
+static auto test_random = [] (data::Molecule& protein) {
     auto p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-    auto phm_res = phm(protein)->get_weighted_counts();
+    auto phm_res = calculate(protein)->get_weighted_counts();
     REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
 
     bool modify_external = GENERATE(false, true);
@@ -129,12 +133,13 @@ static auto test_random = [] (data::Molecule& protein, auto&& phm) {
         }
 
         auto p_exp = hist::HistogramManagerMT<true>(&protein).calculate_all()->get_weighted_counts();
-        auto phm_res = phm(protein)->get_weighted_counts();
+        auto phm_res = calculate(protein)->get_weighted_counts();
         REQUIRE(compare_hist_approx(p_exp, phm_res, 0, 1e-2));
     }
 };
 
-// Test that subsequent calculations are correct
+// Test that subsequent calculations of the same manager are correct.
+// Each manager has its own section, since the generators of test_random would otherwise multiply with those of the next call.
 TEST_CASE("PartialHistogramManager: subsequent calculations", "[gpu]") {
     settings::exv::exv_method = settings::exv::ExvMethod::None; // the expected histograms use the unmodified atomic weights
     settings::general::verbose = false;
@@ -146,15 +151,23 @@ TEST_CASE("PartialHistogramManager: subsequent calculations", "[gpu]") {
 
     protein.generate_new_hydration();
 
-    // deterministic
-    test(protein, [] (const Molecule& protein) {return hist::PartialHistogramManager<true>(&protein).calculate_all();});
-    test(protein, [] (const Molecule& protein) {return hist::PartialHistogramManagerMT<true>(&protein).calculate_all();});
-    test(protein, [] (const Molecule& protein) {return hist::PartialSymmetryManagerMT<true>(&protein).calculate_all();});    
+    SECTION("PartialHistogramManager") {
+        protein.set_histogram_manager(std::make_unique<hist::PartialHistogramManager<true>>(&protein));
+        test(protein);
+        test_random(protein);
+    }
 
-    // random
-    test_random(protein, [] (const Molecule& protein) {return hist::PartialHistogramManager<true>(&protein).calculate_all();});
-    test_random(protein, [] (const Molecule& protein) {return hist::PartialHistogramManagerMT<true>(&protein).calculate_all();});
-    test_random(protein, [] (const Molecule& protein) {return hist::PartialSymmetryManagerMT<true>(&protein).calculate_all();});    
+    SECTION("PartialHistogramManagerMT") {
+        protein.set_histogram_manager(std::make_unique<hist::PartialHistogramManagerMT<true>>(&protein));
+        test(protein);
+        test_random(protein);
+    }
+
+    SECTION("PartialSymmetryManagerMT") {
+        protein.set_histogram_manager(std::make_unique<hist::PartialSymmetryManagerMT<true>>(&protein));
+        test(protein);
+        test_random(protein);
+    }
 }
 
 TEST_CASE("PartialHistogramManager: grows its axis when the structure outgrows it", "[gpu]") {
