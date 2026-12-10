@@ -73,7 +73,7 @@ std::function<std::string()> MessageElement::parse_user_msg(std::string_view msg
         i = end;
     }
     assert(parts.size() == funcs.size() + 1);
-    return [parts, funcs] () {
+    return [parts = std::move(parts), funcs = std::move(funcs)] () {
         std::string result = parts[0];
         for (int i = 0; i < static_cast<int>(funcs.size()); ++i) {
             result += funcs[i]();

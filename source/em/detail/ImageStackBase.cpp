@@ -106,13 +106,13 @@ int ImageStackBase::count_voxels(double cutoff) const {
 
 namespace {
     template<numeric T>
-    float read_helper(std::ifstream& istream, int readsize) {
-        T value;
-        istream.read(reinterpret_cast<char*>(&value), readsize);
+    float read_helper(std::ifstream& istream) {
+        T value{};
+        istream.read(reinterpret_cast<char*>(&value), sizeof(T));
         return value;
     }
 
-    std::function<float(std::ifstream&, int)> get_read_function(em::detail::header::DataType data_type) {
+    std::function<float(std::ifstream&)> get_read_function(em::detail::header::DataType data_type) {
         switch (data_type) {
             case em::detail::header::DataType::int8: return read_helper<int8_t>;
             case em::detail::header::DataType::int16: return read_helper<int16_t>;
@@ -143,7 +143,7 @@ void ImageStackBase::read(std::ifstream& istream) {
     for (i[2] = 0; i[2] < extent[2]; i[2]++) {
         for (i[1] = 0; i[1] < extent[1]; i[1]++) {
             for (i[0] = 0; i[0] < extent[0]; i[0]++) {
-                index(i[order[0]], i[order[1]], i[order[2]]) = readfunc(istream, header->get_byte_size());
+                index(i[order[0]], i[order[1]], i[order[2]]) = readfunc(istream);
             }
         }
     }

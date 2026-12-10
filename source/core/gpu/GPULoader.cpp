@@ -342,6 +342,7 @@ GPULoader::Probe GPULoader::probe(const std::string& path, const DeviceChooser& 
     }
     result.loaded = true;
 
+    // from here on the library stays open: asking it for devices starts its runtime, whose threads would be left running unloaded code
     result.devices = list_devices(backend);
     if (!result.devices.empty()) {
         std::size_t index = 0;

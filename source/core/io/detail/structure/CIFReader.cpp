@@ -16,6 +16,7 @@
 #include <fstream>
 #include <numeric>
 #include <unordered_map>
+#include <utility>
 
 using namespace ausaxs;
 
@@ -299,7 +300,7 @@ namespace {
                 throw;
             }
             io::pdb::normalize_water_name(resName);
-            io::pdb::PDBAtom a(serial, name, altLoc, resName, chainID, resSeq, iCode, coords, occupancy, tempFactor, element, charge);
+            io::pdb::PDBAtom a(serial, std::move(name), std::move(altLoc), std::move(resName), chainID, resSeq, std::move(iCode), coords, occupancy, tempFactor, element, std::move(charge));
 
             // check if this is a hydrogen atom
             if (constants::symbols::is_hydrogen(a.element)) {

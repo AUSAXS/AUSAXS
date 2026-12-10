@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <utility/StringUtils.h>
+
+#include <algorithm>
 #include <array>
 #include <string>
 #include <string_view>
@@ -13,16 +16,9 @@ namespace ausaxs::io::detail::dataset::qunit {
      */
     inline bool header_names_a_unit(std::string_view header) {
         constexpr std::array<std::string_view, 4> units = {"[A]", "[A^-1]", "[nm]", "[nm^-1]"};
-        for (std::size_t start = 0; start < header.size();) {
-            std::size_t end = header.find_first_of(" \t", start);
-            std::string_view token = header.substr(start, end == std::string_view::npos ? std::string_view::npos : end-start);
-            for (const auto& unit : units) {
-                if (token == unit) {return true;}
-            }
-            if (end == std::string_view::npos) {break;}
-            start = end+1;
-        }
-        return false;
+        return std::ranges::any_of(utility::split(header, " \t"), [&units] (const std::string& token) {
+            return std::ranges::find(units, token) != units.end();
+        });
     }
 
     /**

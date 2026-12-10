@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cassert>
 #include <numeric>
+#include <utility>
 
 using namespace ausaxs;
 using namespace ausaxs::hist;
@@ -72,7 +73,7 @@ ScatteringProfile ScatteringModelExvBase::debye_transform() const {
     std::ranges::transform(Iq, xx, Iq.begin(), std::plus<>());
     std::ranges::transform(Iq, wx, Iq.begin(), std::minus<>());
     std::ranges::transform(Iq, ww, Iq.begin(), std::plus<>());
-    return {Iq, debye_axis};
+    return {std::move(Iq), debye_axis};
 }
 
 const std::vector<double>& ScatteringModelExvBase::get_weighted_counts() const {
@@ -201,37 +202,37 @@ void ScatteringModelExvBase::apply_exv_debye_waller_factor(double sigma) {
 ScatteringProfile ScatteringModelExvBase::get_profile_aa() const {
     std::vector<double> aa;
     std::tie(aa, std::ignore, std::ignore, std::ignore, std::ignore, std::ignore) = cache_get_intensity_profiles();
-    return {aa, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(aa), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 ScatteringProfile ScatteringModelExvBase::get_profile_ax() const {
     std::vector<double> ax;
     std::tie(std::ignore, ax, std::ignore, std::ignore, std::ignore, std::ignore) = cache_get_intensity_profiles();
-    return {ax, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(ax), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 ScatteringProfile ScatteringModelExvBase::get_profile_xx() const {
     std::vector<double> xx;
     std::tie(std::ignore, std::ignore, std::ignore, xx, std::ignore, std::ignore) = cache_get_intensity_profiles();
-    return {xx, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(xx), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 ScatteringProfile ScatteringModelExvBase::get_profile_wx() const {
     std::vector<double> wx;
     std::tie(std::ignore, std::ignore, std::ignore, std::ignore, wx, std::ignore) = cache_get_intensity_profiles();
-    return {wx, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(wx), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 ScatteringProfile ScatteringModelExvBase::get_profile_aw() const {
     std::vector<double> aw;
     std::tie(std::ignore, std::ignore, aw, std::ignore, std::ignore, std::ignore) = cache_get_intensity_profiles();
-    return {aw, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(aw), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 ScatteringProfile ScatteringModelExvBase::get_profile_ww() const {
     std::vector<double> ww;
     std::tie(std::ignore, std::ignore, std::ignore, std::ignore, std::ignore, ww) = cache_get_intensity_profiles();
-    return {ww, constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
+    return {std::move(ww), constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax)};
 }
 
 std::tuple<const Distribution1D&, const Distribution1D&,const Distribution1D&> 

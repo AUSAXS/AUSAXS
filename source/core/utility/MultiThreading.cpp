@@ -34,7 +34,7 @@ void Tasks::wait() const {wait_();}
 
 Tasks ThreadPool::submit_blocks(int first, int last, std::function<void(int, int)> task) {
     auto futures = std::make_shared<BS::multi_future<void>>(impl->pool.submit_blocks(first, last, std::move(task)));
-    return Tasks{.wait_ = [futures] {futures->wait();}};
+    return Tasks{.wait_ = [futures = std::move(futures)] {futures->wait();}};
 }
 
 void ThreadPool::wait() {impl->pool.wait();}
