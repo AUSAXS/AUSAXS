@@ -43,7 +43,7 @@ std::vector<double> ProteinManager::get_charge_levels() const noexcept {
 }
 
 void ProteinManager::set_charge_levels(const std::vector<double>& levels) noexcept {
-    // the last bin contains every atom, whatever the units of the map (not +inf: fast-math assumes finite values)
+    // the last bin contains every atom, whatever the units of the map
     charge_levels = levels;
     charge_levels.push_back(std::numeric_limits<double>::max());
 }

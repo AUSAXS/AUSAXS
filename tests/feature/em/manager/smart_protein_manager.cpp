@@ -38,7 +38,7 @@ TEST_CASE_METHOD(fixture, "SmartProteinManager::set_charge_levels") {
     manager->set_charge_levels(charge_levels);
     CHECK(manager->get_charge_levels() == std::vector<double>{1, 2, 3, std::numeric_limits<double>::max()});
 
-    // maps in absolute units can have levels far above any fixed sentinel
+    // levels of any magnitude still end in the largest double
     manager->set_charge_levels({1e5, 2e5});
     CHECK(manager->get_charge_levels().back() == std::numeric_limits<double>::max());
 }
