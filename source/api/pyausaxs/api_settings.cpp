@@ -5,6 +5,7 @@
 
 #include <api/ObjectStorage.h>
 #include <constants/ConstantsAxes.h>
+#include <form_factor/neutron/NeutronSolvent.h>
 #include <settings/All.h>
 #include <settings/SettingRef.h>
 #include <settings/SettingsIO.h>
@@ -89,4 +90,18 @@ int get_q_axis(
     *q = obj->q.data();
     *n_points = static_cast<int>(obj->q.size());
     return obj_id;
+}, status);}
+
+void set_neutron_d2o_fraction(
+    double d2o_fraction,
+    int* status
+) {execute_with_catch([&]() {
+    settings::scattering::neutron::set_d2o_fraction(d2o_fraction);
+}, status);}
+
+void get_neutron_d2o_fraction(
+    double* d2o_fraction,
+    int* status
+) {execute_with_catch([&]() {
+    *d2o_fraction = form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);
 }, status);}

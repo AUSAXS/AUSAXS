@@ -43,3 +43,20 @@ extern "C" API int get_q_axis(
     int* n_points,
     int* status
 );
+
+/**
+ * @brief Set the neutron solvent density to that of an H2O/D2O mixture with the given D2O fraction, between 0 and 1.
+ */
+extern "C" API void set_neutron_d2o_fraction(
+    double d2o_fraction,
+    int* status
+);
+
+/**
+ * @brief The D2O fraction of the H2O/D2O mixture with the current neutron solvent density.
+ *        It lies outside [0, 1] if no such mixture exists.
+ */
+extern "C" API void get_neutron_d2o_fraction(
+    double* d2o_fraction,
+    int* status
+);
