@@ -102,10 +102,28 @@ void Molecule::reset_histogram_manager() {
     bind_body_signallers(); // the bodies would otherwise keep signalling into the destroyed manager
 }
 
+Molecule::ProbeState Molecule::ProbeState::current() {
+    return {
+        settings::scattering::radiation,
+        settings::scattering::xray::solvent_density,
+        settings::scattering::neutron::solvent_density,
+        settings::scattering::neutron::exchange_efficiency
+    };
+}
+
+bool Molecule::ProbeState::weights_differ(const ProbeState& other) const {
+    if (radiation != other.radiation) {return true;}
+    if (radiation == settings::scattering::Radiation::XRay) {return false;} // the X-ray weights do not depend on the solvent
+    return neutron_solvent_density != other.neutron_solvent_density || neutron_exchange_efficiency != other.neutron_exchange_efficiency;
+}
+
 void Molecule::refresh_weights() const {
-    if (weights_probe == settings::scattering::radiation) {return;}
-    weights_probe = settings::scattering::radiation;
-    phm = nullptr; // every cached histogram depends on the weights, so let the lazy init rebuild the manager from the new ones
+    auto state = ProbeState::current();
+    if (weights_probe == state) {return;}
+    bool weights_changed = weights_probe.weights_differ(state);
+    weights_probe = state;
+    phm = nullptr; // every cached histogram depends on the weights and the solvent density, so let the lazy init rebuild the manager
+    if (!weights_changed) {return;}
 
     int unchanged = 0;
     for (auto& body : const_cast<std::vector<Body>&>(bodies)) {
@@ -113,8 +131,8 @@ void Molecule::refresh_weights() const {
     }
     if (unchanged != 0) {
         console::print_warning(
-            "Molecule::refresh_weights: The scattering probe was changed after this molecule was created, but " + std::to_string(unchanged) +
-            " of its bodies carry weights which cannot be recomputed. Reload the molecule to use the new probe."
+            "Molecule::refresh_weights: The scattering probe or solvent settings were changed after this molecule was created, but " + std::to_string(unchanged) +
+            " of its bodies carry weights which cannot be recomputed. Reload the molecule to use the new settings."
         );
     }
 }
