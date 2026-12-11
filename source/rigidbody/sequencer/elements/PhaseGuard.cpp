@@ -30,7 +30,7 @@ namespace {
                 return "It must come before " + describe(closer) + ". The set of bodies cannot be changed once constraints have been "
                     "declared, as both the constraints and the symmetry targets are indexed by body.";
             case Phase::Run:
-                return "It must come before " + describe(closer) + ", which starts the optimization. The setup cannot be changed afterwards.";
+                return "It must come before " + describe(closer) + ", after which the setup cannot be changed.";
             default:
                 assert(false && "PhaseGuard: unknown phase.");
                 std::unreachable();

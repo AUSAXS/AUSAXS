@@ -20,7 +20,11 @@ namespace ausaxs::rigidbody::selection {
      */
     class BodySelectStrategy {
         public:
-            BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody);
+            /**
+             * @param mask_strategy Decides which parameters each step may change.
+             * @throws except::invalid_argument if the mask strategy has symmetry-only steps, but the molecule declares no drivable symmetry.
+             */
+            BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy);
             virtual ~BodySelectStrategy() = default;
 
             /**
@@ -48,14 +52,8 @@ namespace ausaxs::rigidbody::selection {
 
             /**
              * @brief Draw a parameter mask from the configured mask strategy, then a target compatible with it.
-             * @throws except::invalid_argument if the mask admits only symmetry parameters and the molecule declares no drivable symmetry.
              */
             SelectionResult next_mask();
-
-            /**
-             * @brief Replace the mask strategy used by next_mask(). Takes ownership.
-             */
-            void set_mask_strategy(std::unique_ptr<ParameterMaskStrategy> strategy);
 
         protected:
             observer_ptr<const Rigidbody> rigidbody;
@@ -69,6 +67,16 @@ namespace ausaxs::rigidbody::selection {
              * @brief True if the mask leaves the body's rigid pose frozen, so only a symmetry slot can move under it.
              */
             static bool symmetry_only(const ParameterMask& mask);
+
+            /**
+             * @brief True if some step of the mask strategy leaves the pose frozen.
+             */
+            bool has_symmetry_only_steps() const;
+
+            /**
+             * @brief Throw unless the molecule declares a constraint to select, or no step of the mask strategy moves the pose.
+             */
+            void require_constraints() const;
 
             /**
              * @brief Every symmetry slot the optimizer may drive. Non-owning views onto a shared symmetry are excluded, as driving them is a no-op.

@@ -14,7 +14,7 @@
 
 using namespace ausaxs::rigidbody::sequencer;
 
-BodySelectElement::BodySelectElement(observer_ptr<LoopElement> owner, std::unique_ptr<rigidbody::selection::BodySelectStrategy> strategy) : StructureRequiredGuard(owner), owner(owner), strategy(std::move(strategy)) {}
+BodySelectElement::BodySelectElement(observer_ptr<LoopElement> owner, std::unique_ptr<rigidbody::selection::BodySelectStrategy> strategy) : RunPhaseGuard(owner), owner(owner), strategy(std::move(strategy)) {}
 BodySelectElement::~BodySelectElement() = default;
 
 void BodySelectElement::run() {
@@ -50,7 +50,8 @@ namespace {
 }
 
 std::unique_ptr<GenericElement> BodySelectElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& args) { // NOLINT
-    StructureRequiredGuard{owner};
+    // the strategy checks at construction that it can serve the bodies and constraints, so these must be final by now
+    RunPhaseGuard{owner};
     // inlined usage patterns
     if (!args.inlined.empty()) {
         const std::string& token = args.inlined[0];

@@ -149,7 +149,6 @@ TEST_CASE("SelectionStrategies: next_mask carries the chosen slot into the mask"
     rb->symmetry_targets->invalidate();
 
     ManualSelect selector(rb.get(), 1, 1); // the second declared symmetry of body 1
-    selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
 
     auto selection = selector.next_mask();
     CHECK(selection.ibody == 1);
@@ -190,7 +189,6 @@ TEST_CASE("ManualSelect: naming a shared symmetry through any participant drives
     // b2s1 / b2s1r2 resolve to {body 1, symmetry 0}, which is only a view; the parameters live on body 0
     auto named_through = GENERATE(0, 1, 2);
     ManualSelect selector(rb.get(), named_through, 0);
-    selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
 
     auto selection = selector.next_mask();
     CHECK(selection.ibody == 0);
@@ -210,23 +208,20 @@ TEST_CASE("SelectionStrategies: an undrivable target is rejected rather than sil
 
     SECTION("a symmetry-only run over a molecule with no drivable symmetry throws") {
         auto bare = make_rigidbody(3);
-        RandomBodySelect selector(bare.get());
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
-        CHECK_THROWS(selector.next_mask());
+        CHECK_THROWS(RandomBodySelect(bare.get(), std::make_unique<SymmetryOnlyMaskStrategy>()));
     }
 }
 
 TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
-    // the molecule as a whole has a drivable slot - body 0 owns the shared symmetry - so next_mask's molecule-wide guard stays silent and the selected body
+    // the molecule as a whole has a drivable slot - body 0 owns the shared symmetry - so the molecule-wide check stays silent and the selected body
     // is the only thing standing between the optimizer and a run that perturbs nothing
     auto rb = make_rigidbody(3);
     share_symmetry(*rb, symmetry::type::c2);
     REQUIRE(rb->symmetry_targets->size() == 1);
 
     SECTION("a body holding only a shared-symmetry view cannot satisfy a symmetry-only mask") {
-        ManualSelect selector(rb.get(), 1); // declares one symmetry, but only as a view onto body 0's copy
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
-        CHECK_THROWS(selector.next_mask());
+        // declares one symmetry, but only as a view onto body 0's copy
+        CHECK_THROWS(ManualSelect(rb.get(), 1, std::make_unique<SymmetryOnlyMaskStrategy>()));
     }
 
     SECTION("neither can a body declaring no symmetry at all") {
@@ -234,14 +229,11 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
         bare->molecule.get_body(0).symmetry().add(symmetry::type::c2);
         bare->symmetry_targets->invalidate();
 
-        ManualSelect selector(bare.get(), 1);
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
-        CHECK_THROWS(selector.next_mask());
+        CHECK_THROWS(ManualSelect(bare.get(), 1, std::make_unique<SymmetryOnlyMaskStrategy>()));
     }
 
     SECTION("a body that does own a drivable slot moves all of its symmetries together") {
-        ManualSelect selector(rb.get(), 0);
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+        ManualSelect selector(rb.get(), 0, std::make_unique<SymmetryOnlyMaskStrategy>());
 
         auto selection = selector.next_mask();
         CHECK(selection.ibody == 0);
@@ -250,8 +242,7 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
     }
 
     SECTION("a mask that leaves the pose free is satisfied by any body") {
-        ManualSelect selector(rb.get(), 1);
-        selector.set_mask_strategy(std::make_unique<AllMaskStrategy>());
+        ManualSelect selector(rb.get(), 1, std::make_unique<AllMaskStrategy>());
         CHECK_NOTHROW(selector.next_mask());
     }
 }

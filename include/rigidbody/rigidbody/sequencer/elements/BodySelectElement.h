@@ -14,7 +14,7 @@
 #include <memory>
 
 namespace ausaxs::rigidbody::sequencer {
-    class BodySelectElement : public GenericElement, public StructureRequiredGuard {
+    class BodySelectElement : public GenericElement, public RunPhaseGuard {
         public:
             BodySelectElement(observer_ptr<LoopElement> owner, std::unique_ptr<rigidbody::selection::BodySelectStrategy> strategy);
             ~BodySelectElement() override;

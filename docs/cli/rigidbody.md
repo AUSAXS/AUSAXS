@@ -601,7 +601,7 @@ convert_to_symmetry {
 #### select
 _`select <strategy>`_ or _`select { body <strategy>, mask <mask> }`_  
 
-Specify how to select the bodies to transform.  
+Specify how to select the bodies to transform. The bodies and constraints cannot be changed after a `select` element.  
 
 * **`strategy`** [`string`]: The chosen strategy.  
     - `random_body`: Select a random body to transform. This is the default.  

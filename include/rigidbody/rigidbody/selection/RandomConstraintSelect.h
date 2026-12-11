@@ -12,7 +12,10 @@ namespace ausaxs::rigidbody::selection {
      */
     class RandomConstraintSelect : public BodySelectStrategy {
         public: 
-            RandomConstraintSelect(observer_ptr<const Rigidbody> rigidbody);
+            /**
+             * @throws except::invalid_argument if no constraints have been declared, unless every step of the mask strategy freezes the pose.
+             */
+            RandomConstraintSelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy = std::make_unique<AllMaskStrategy>());
             ~RandomConstraintSelect() override;
 
             Target next(const ParameterMask& mask) override; ///< @copydoc BodySelectStrategy::next()

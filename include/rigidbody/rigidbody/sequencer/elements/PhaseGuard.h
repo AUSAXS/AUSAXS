@@ -82,7 +82,7 @@ namespace ausaxs::rigidbody::sequencer {
     };
 
     /**
-     * @brief Guard for elements which run the optimization. Once one appears, the setup is closed.
+     * @brief Guard for elements which run or configure the optimization. Once one appears, the setup is closed.
      */
     struct RunPhaseGuard : PhaseGuard {
         explicit RunPhaseGuard(observer_ptr<LoopElement> owner) : PhaseGuard(owner, Phase::Structure, Phase::Run, Phase::Run) {}

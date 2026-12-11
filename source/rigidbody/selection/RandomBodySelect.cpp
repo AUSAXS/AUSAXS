@@ -9,7 +9,7 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-RandomBodySelect::RandomBodySelect(observer_ptr<const Rigidbody> rigidbody) : BodySelectStrategy(rigidbody) {}
+RandomBodySelect::RandomBodySelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy) : BodySelectStrategy(rigidbody, std::move(mask_strategy)) {}
 
 RandomBodySelect::~RandomBodySelect() = default;
 
