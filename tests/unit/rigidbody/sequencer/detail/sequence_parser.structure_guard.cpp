@@ -142,10 +142,13 @@ TEST_CASE("SequenceParser: elements must appear in phase order") {
             "autoconstrain backbone\n",
             "constrain {\n    body1 b1\n    body2 b2\n    type bond\n}\n"
         );
-        CHECK(matches(load_split() + "loop 1\nend\n" + element, "It must come before \"loop\" at line 6, which starts the optimization."));
+        CHECK(matches(load_split() + "loop 1\nend\n" + element, "It must come before \"loop\" at line 6, after which the setup cannot be changed."));
 
         // the setup is closed by the first optimization element even when it is nested inside a loop
         CHECK(matches(load_split() + "loop 1\n    optimize_once\n    end\n    " + element + "end\n", "It must come before \"loop\" at line 6"));
+
+        // a selection strategy is checked against the bodies and constraints when it is made, so it closes the setup as well
+        CHECK(matches(load_split() + "select random_body\n" + element, "It must come before \"select\" at line 6"));
     }
 
     SECTION("elements which only need the structure may follow the constraints and the optimization") {

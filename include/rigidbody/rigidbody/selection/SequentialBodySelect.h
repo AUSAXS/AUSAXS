@@ -16,7 +16,7 @@ namespace ausaxs::rigidbody::selection {
 	 */
 	class SequentialBodySelect : public BodySelectStrategy {
 		public: 
-			SequentialBodySelect(observer_ptr<const Rigidbody> rigidbody);
+			SequentialBodySelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy = std::make_unique<AllMaskStrategy>());
 			~SequentialBodySelect() override;
 
 			Target next(const ParameterMask& mask) override; ///< @copydoc BodySelectStrategy::next()

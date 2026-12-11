@@ -16,8 +16,9 @@ namespace ausaxs::rigidbody::selection {
         public:
             /**
              * @param ibody The index of the body to select on every call.
+             * @throws except::invalid_argument if some step of the mask strategy freezes the pose, and the body declares no drivable symmetry to move instead.
              */
-            ManualSelect(observer_ptr<const Rigidbody> rigidbody, int ibody);
+            ManualSelect(observer_ptr<const Rigidbody> rigidbody, int ibody, std::unique_ptr<ParameterMaskStrategy> mask_strategy = std::make_unique<AllMaskStrategy>());
 
             /**
              * @brief Select one declared symmetry of a body, rather than the body itself.
@@ -34,11 +35,7 @@ namespace ausaxs::rigidbody::selection {
 
             ~ManualSelect() override;
 
-            /**
-             * @copydoc BodySelectStrategy::next()
-             * @throws except::invalid_argument if a body was selected, the mask freezes its pose, and it declares no drivable symmetry to move instead.
-             */
-            Target next(const ParameterMask& mask) override;
+            Target next(const ParameterMask& mask) override; ///< @copydoc BodySelectStrategy::next()
 
         private:
             int ibody = 0;      // The index of the body to be transformed.

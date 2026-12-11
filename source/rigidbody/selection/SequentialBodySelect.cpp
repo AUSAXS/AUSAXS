@@ -5,7 +5,7 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-SequentialBodySelect::SequentialBodySelect(observer_ptr<const Rigidbody> rigidbody) : BodySelectStrategy(rigidbody) {}
+SequentialBodySelect::SequentialBodySelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy) : BodySelectStrategy(rigidbody, std::move(mask_strategy)) {}
 
 SequentialBodySelect::~SequentialBodySelect() = default;
 

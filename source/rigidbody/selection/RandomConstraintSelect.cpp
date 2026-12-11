@@ -6,7 +6,6 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/IDistanceConstraint.h>
-#include <utility/Exceptions.h>
 #include <utility/Random.h>
 
 #include <cassert>
@@ -15,7 +14,11 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-RandomConstraintSelect::RandomConstraintSelect(observer_ptr<const Rigidbody> rigidbody) : BodySelectStrategy(rigidbody) {}
+RandomConstraintSelect::RandomConstraintSelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy)
+    : BodySelectStrategy(rigidbody, std::move(mask_strategy))
+{
+    require_constraints();
+}
 
 RandomConstraintSelect::~RandomConstraintSelect() = default;
 
@@ -23,10 +26,7 @@ BodySelectStrategy::Target RandomConstraintSelect::next(const ParameterMask& mas
     // a symmetry-only mask freezes the pose, so there is nothing for a constraint to propagate; draw from the drivable symmetry slots instead
     if (symmetry_only(mask)) {return random_symmetry_target();}
 
-    // constraints connect two bodies, so deleting bodies down to a point where none remain connected empties this list
-    if (rigidbody->constraints->discoverable_constraints.empty()) {
-        throw except::invalid_argument("RandomConstraintSelect::next: No constraints to select from.");
-    }
+    assert(!rigidbody->constraints->discoverable_constraints.empty() && "RandomConstraintSelect::next: No constraints to select from.");
 
     // rebuild the distribution each call against the live constraint count
     std::uniform_int_distribution<int> distribution(0, static_cast<int>(rigidbody->constraints->discoverable_constraints.size())-1);

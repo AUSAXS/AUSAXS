@@ -7,6 +7,7 @@
 #include <utility/Random.h>
 
 #include <random>
+#include <vector>
 
 namespace ausaxs::rigidbody::selection {
     /**
@@ -18,31 +19,41 @@ namespace ausaxs::rigidbody::selection {
     struct ParameterMaskStrategy {
         virtual ~ParameterMaskStrategy() = default;
         virtual ParameterMask next() = 0;
+
+        /**
+         * @brief Every mask next() may return.
+         */
+        virtual std::vector<ParameterMask> masks() const = 0;
     };
 
     // Every parameter component is always active.
     struct AllMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override { return ParameterMask::all(); }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::all()}; }
     };
 
     // Only the real body transform (translation + rotation) is active.
     struct RealOnlyMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override { return ParameterMask::real_only(); }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::real_only()}; }
     };
 
     // Only symmetry parameters (offset, axis, angle) are active.
     struct SymmetryOnlyMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override { return ParameterMask::symmetry_only(); }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::symmetry_only()}; }
     };
 
     // Only the symmetry offset translation is active.
     struct SymmetryTranslationMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override { return ParameterMask::symmetry_only_trans(); }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::symmetry_only_trans()}; }
     };
 
     // Only the symmetry frame orientation is active.
     struct SymmetryAxisMaskStrategy : ParameterMaskStrategy {
         ParameterMask next() override { return ParameterMask::symmetry_only_axis(); }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::symmetry_only_axis()}; }
     };
 
     /**
@@ -56,6 +67,7 @@ namespace ausaxs::rigidbody::selection {
             step_ = !step_;
             return step_ ? ParameterMask::real_only() : ParameterMask::symmetry_only();
         }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::real_only(), ParameterMask::symmetry_only()}; }
         private:
             bool step_ = false;
     };
@@ -66,6 +78,7 @@ namespace ausaxs::rigidbody::selection {
             step_ = !step_;
             return step_ ? ParameterMask::real_only_rot() : ParameterMask::real_only_trans();
         }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::real_only_rot(), ParameterMask::real_only_trans()}; }
         private:
             bool step_ = false;
     };
@@ -76,6 +89,7 @@ namespace ausaxs::rigidbody::selection {
             step_ = !step_;
             return step_ ? ParameterMask::symmetry_only_trans() : ParameterMask::symmetry_only_axis();
         }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::symmetry_only_trans(), ParameterMask::symmetry_only_axis()}; }
         private:
             bool step_ = false;
     };
@@ -88,5 +102,6 @@ namespace ausaxs::rigidbody::selection {
             static std::uniform_int_distribution<int> coin(0, 1);
             return (coin(random::generator()) != 0) ? ParameterMask::real_only() : ParameterMask::symmetry_only();
         }
+        std::vector<ParameterMask> masks() const override { return {ParameterMask::real_only(), ParameterMask::symmetry_only()}; }
     };
 }

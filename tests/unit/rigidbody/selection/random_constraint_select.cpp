@@ -71,12 +71,9 @@ TEST_CASE_METHOD(SelectionStrategiesFixture, "RandomConstraintSelect: stale body
 
     }
 
-    SECTION("RandomConstraintSelect throws instead of crashing once no constraints remain") {
-        RandomConstraintSelect selector(rb.get());
-
-        // the fixture never registers any discoverable constraints (only non-discoverable DistanceConstraintCM ones), so next() must throw rather than build 
-        // a distribution over an empty range (UB from uniform_int_distribution(0, -1))
+    SECTION("RandomConstraintSelect refuses a molecule without constraints") {
+        // the fixture never registers any discoverable constraints (only non-discoverable DistanceConstraintCM ones)
         REQUIRE(rb->constraints->discoverable_constraints.empty());
-        CHECK_THROWS(selector.next(ParameterMask::all()));
+        CHECK_THROWS(RandomConstraintSelect(rb.get()));
     }
 }

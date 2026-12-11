@@ -16,10 +16,29 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-BodySelectStrategy::BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody)
+BodySelectStrategy::BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy)
     : rigidbody(rigidbody),
-      mask_strategy(std::make_unique<AllMaskStrategy>())
-{}
+      mask_strategy(std::move(mask_strategy))
+{
+    // a symmetry-only step can only accomplish something if there is a slot to drive. Quietly doing a pose move instead would disobey the script
+    if (has_symmetry_only_steps() && symmetry_candidates().empty()) {
+        throw except::invalid_argument(
+            "BodySelectStrategy: The selected parameter mask optimizes only the symmetries in some steps, but the molecule declares none that can be driven. "
+            "Note that a symmetry shared between several bodies is only drivable through the body owning it."
+        );
+    }
+}
+
+bool BodySelectStrategy::has_symmetry_only_steps() const {
+    return std::ranges::any_of(mask_strategy->masks(), symmetry_only);
+}
+
+void BodySelectStrategy::require_constraints() const {
+    bool moves_pose = !std::ranges::all_of(mask_strategy->masks(), symmetry_only);
+    if (moves_pose && rigidbody->constraints->discoverable_constraints.empty()) {
+        throw except::invalid_argument("BodySelectStrategy: The selected strategy selects constraints, but none have been declared before it.");
+    }
+}
 
 int BodySelectStrategy::size_body() const {
     return rigidbody->molecule.size_body();
@@ -38,8 +57,8 @@ const std::vector<int>& BodySelectStrategy::symmetry_candidates(int ibody) const
 }
 
 // the two helpers below wrap a slot as {ibody, -1, isymmetry}: driving a symmetry leaves the host body's own atoms where they are, so the move has no rigid
-// group to propagate to and thus never carries a constraint. The empty-pool case is an assert rather than a throw because next_mask already rejects it with a
-// user-facing diagnostic before any strategy is asked for a target; reaching it here means a caller went around that check.
+// group to propagate to and thus never carries a constraint. The empty-pool case is an assert rather than a throw because the constructor already rejects it
+// with a user-facing diagnostic; reaching it here means a caller went around that check.
 
 BodySelectStrategy::Target BodySelectStrategy::random_symmetry_target() const {
     const auto& candidates = symmetry_candidates();
@@ -69,16 +88,6 @@ int BodySelectStrategy::random_constraint(int ibody) const {
 
 BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
     auto mask = mask_strategy->next();
-
-    // a symmetry-only step can only accomplish something if there is a slot to drive; catching it here rather than letting every strategy discover an empty
-    // pool on its own keeps the diagnostic in one place, and the alternative - quietly doing a pose move instead - would disobey the script
-    if (symmetry_only(mask) && symmetry_candidates().empty()) {
-        throw except::invalid_argument(
-            "BodySelectStrategy::next_mask: The selected parameter mask optimizes symmetries only, but the molecule declares none that can be driven. "
-            "Note that a symmetry shared between several bodies is only drivable through the body owning it."
-        );
-    }
-
     auto target = next(mask);
 
     // a target naming an undrivable slot would spend the whole iteration - hydration, histogram, fit - on a move that cannot change anything, and would do so
@@ -94,8 +103,4 @@ BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
     // the selector is the authority on which symmetry moves; the mask merely carries that decision to ParameterMask::apply
     if (0 <= target.isymmetry) {mask.target_symmetry = target.isymmetry;}
     return {.ibody=target.ibody, .iconstraint=target.iconstraint, .mask=std::move(mask)};
-}
-
-void BodySelectStrategy::set_mask_strategy(std::unique_ptr<ParameterMaskStrategy> strategy) {
-    mask_strategy = std::move(strategy);
 }

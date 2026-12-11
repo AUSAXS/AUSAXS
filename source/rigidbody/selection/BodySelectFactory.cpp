@@ -54,16 +54,16 @@ std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_selection_strateg
     settings::rigidbody::BodySelectStrategyChoice body_choice,
     settings::rigidbody::ParameterMaskStrategyChoice mask_choice)
 {
-    std::unique_ptr<BodySelectStrategy> strategy;
+    auto mask = create_mask_strategy(mask_choice);
     switch (body_choice) {
         case settings::rigidbody::BodySelectStrategyChoice::RandomBodySelect:
-            strategy = std::make_unique<RandomBodySelect>(rigidbody); break;
+            return std::make_unique<RandomBodySelect>(rigidbody, std::move(mask));
         case settings::rigidbody::BodySelectStrategyChoice::RandomConstraintSelect:
-            strategy = std::make_unique<RandomConstraintSelect>(rigidbody); break;
+            return std::make_unique<RandomConstraintSelect>(rigidbody, std::move(mask));
         case settings::rigidbody::BodySelectStrategyChoice::SequentialBodySelect:
-            strategy = std::make_unique<SequentialBodySelect>(rigidbody); break;
+            return std::make_unique<SequentialBodySelect>(rigidbody, std::move(mask));
         case settings::rigidbody::BodySelectStrategyChoice::SequentialConstraintSelect:
-            strategy = std::make_unique<SequentialConstraintSelect>(rigidbody); break;
+            return std::make_unique<SequentialConstraintSelect>(rigidbody, std::move(mask));
         case settings::rigidbody::BodySelectStrategyChoice::ManualSelect:
             assert(false && "rigidbody::factory::create_selection_strategy: ManualSelect requires a target body; use create_manual_selection_strategy instead.");
             std::unreachable();
@@ -71,8 +71,6 @@ std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_selection_strateg
             assert(false && "rigidbody::factory::create_selection_strategy: Unknown strategy. Did you forget to add it to the switch statement?");
             std::unreachable();
     }
-    strategy->set_mask_strategy(create_mask_strategy(mask_choice));
-    return strategy;
 }
 
 std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_manual_selection_strategy(observer_ptr<const Rigidbody> rigidbody, int ibody) {
@@ -82,17 +80,11 @@ std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_manual_selection_
 std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_manual_selection_strategy(
     observer_ptr<const Rigidbody> rigidbody, int ibody, settings::rigidbody::ParameterMaskStrategyChoice mask_choice)
 {
-    auto strategy = std::make_unique<ManualSelect>(rigidbody, ibody);
-    strategy->set_mask_strategy(create_mask_strategy(mask_choice));
-    return strategy;
+    return std::make_unique<ManualSelect>(rigidbody, ibody, create_mask_strategy(mask_choice));
 }
 
 std::unique_ptr<BodySelectStrategy> rigidbody::factory::create_manual_symmetry_selection_strategy(
     observer_ptr<const Rigidbody> rigidbody, int ibody, int isymmetry)
 {
-    // the target names the slot; the mask only has to say that the pose stays frozen. BodySelectStrategy::next_mask carries the slot into the mask, so no
-    // mask strategy needs to know about it.
-    auto strategy = std::make_unique<ManualSelect>(rigidbody, ibody, isymmetry);
-    strategy->set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
-    return strategy;
+    return std::make_unique<ManualSelect>(rigidbody, ibody, isymmetry);
 }

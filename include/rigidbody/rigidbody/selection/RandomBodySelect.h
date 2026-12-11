@@ -11,7 +11,7 @@ namespace ausaxs::rigidbody::selection {
      */
     class RandomBodySelect : public BodySelectStrategy {
         public: 
-            RandomBodySelect(observer_ptr<const Rigidbody> rigidbody);
+            RandomBodySelect(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<ParameterMaskStrategy> mask_strategy = std::make_unique<AllMaskStrategy>());
             ~RandomBodySelect() override;
 
             Target next(const ParameterMask& mask) override; ///< @copydoc BodySelectStrategy::next()

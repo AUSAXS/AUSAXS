@@ -107,7 +107,7 @@ TEST_CASE_METHOD(ArgWhitelistFixture, "SequenceParser: unknown named arguments a
         CHECK_NOTHROW(parse(load() +
             "select {\n"
             "    body random_body\n"
-            "    mask symmetry\n" // alias of "parameters"
+            "    mask real\n" // alias of "parameters"
             "}\n"
         ));
     }
