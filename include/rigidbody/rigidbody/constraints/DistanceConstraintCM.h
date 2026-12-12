@@ -3,39 +3,20 @@
 
 #pragma once
 
-#include <data/DataFwd.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
-#include <utility/observer_ptr.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 
 #include <utility>
 
 namespace ausaxs::rigidbody::constraints {
-    class DistanceConstraintCM : public IDistanceConstraint {
+    /**
+     * @brief Distance constraint between the centres of two bodies, each represented by its carbon nearest the centre of mass. The target is the current distance.
+     */
+    class DistanceConstraintCM : public DistanceConstraint {
         public:
             /**
-             * @brief Create a center-mass constraint between a pair of bodies.
-             * 
              * Complexity: O(n)
              */
-            DistanceConstraintCM(observer_ptr<const data::Molecule> molecule, int ibody1, int ibody2, std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1});
+            DistanceConstraintCM(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2, std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1});
             ~DistanceConstraintCM() override = default;
-
-            /**
-             * @brief Evaluate this constraint for the current positions. 
-             * 
-             * @return The chi2 contribution of this constraint.
-             */
-            double evaluate() const override;
-
-        protected:
-            double evaluate_distance() const;
-
-        private: 
-            /**
-             * @brief Transforms a distance into a proper constraint for least-squares fitting. 
-             * 
-             * @param offset The radial offset between the new and original positions. 
-             */
-            static double transform(double offset);
     };
 }

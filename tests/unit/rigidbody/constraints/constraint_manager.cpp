@@ -9,6 +9,7 @@
 #include <rigidbody/constraints/DistanceConstraintBond.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <settings/All.h>
 
 #include <support/rb_metadata.h>
@@ -48,7 +49,7 @@ TEST_CASE_METHOD(fixture, "ConstraintManager::ConstraintManager") {
     test::mark_backbone_carbons(protein.molecule);
     SECTION("Protein*") {
         constraints::ConstraintManager cm(&protein);
-        CHECK(cm.molecule == &protein.molecule);
+        CHECK(cm.rigidbody == &protein);
     }
 }
 
@@ -59,23 +60,23 @@ TEST_CASE_METHOD(fixture, "ConstraintManager::add_constraint") {
 
     SECTION("DistanceConstraintBond") {
         constraints::ConstraintManager cm(&protein);
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein.molecule, 0, 1));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         CHECK(cm.discoverable_constraints.size() == 1);
     }
 
     SECTION("DistanceConstraintAtom") {
         constraints::ConstraintManager cm(&protein);
         auto initial_non_disc = cm.non_discoverable_constraints.size();
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein.molecule, 0, 0, 1, 0));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, 0, 0, 1, 0));
         CHECK(cm.non_discoverable_constraints.size() == initial_non_disc + 1);
     }
 
     SECTION("Multiple") {
         constraints::ConstraintManager cm(&protein);
         auto initial_non_disc = cm.non_discoverable_constraints.size();
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein.molecule, 0, 0, 1, 0));
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein.molecule, 0, 1));
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein.molecule, 0, 1));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, 0, 0, 1, 0));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         CHECK(cm.non_discoverable_constraints.size() == initial_non_disc + 1);
         REQUIRE(cm.discoverable_constraints.size() == 2);
     }
@@ -91,28 +92,28 @@ TEST_CASE_METHOD(fixture, "ConstraintManager::evaluate") {
         cm.non_discoverable_constraints.clear();
         REQUIRE(cm.evaluate() == 0);
 
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein.molecule, 0, 1));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         auto* dc1 = cm.discoverable_constraints.back().get();
 
         // Move body 0 toward body 1 to compress the bond (triggers non-zero evaluate)
-        protein.molecule.get_body(0).translate(Vector3<double>(0, 0, 1));
+        protein.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(0, 0, 1);
         auto val = dc1->evaluate();
         CHECK(val != 0);
         CHECK(cm.evaluate() == val);
 
         // shift back to original position, should be zero again
-        protein.molecule.get_body(0).translate(Vector3<double>(0, 0, -1));
+        protein.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(0, 0, -1);
         CHECK(dc1->evaluate() == 0);
 
         // shift again (body is now further than d_target, so still penalized)
-        protein.molecule.get_body(0).translate(Vector3<double>(0, 0, -1));
+        protein.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(0, 0, -1);
         val = dc1->evaluate();
         CHECK(val != 0);
         CHECK(cm.evaluate() == val);
 
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein.molecule, 0, 1));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         auto* dc2 = cm.discoverable_constraints.back().get();
-        protein.molecule.get_body(0).translate(Vector3<double>(1, 0, 0));
+        protein.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(1, 0, 0);
         auto val2 = dc2->evaluate();
         auto val_after = dc1->evaluate();
         CHECK(val2 != 0);

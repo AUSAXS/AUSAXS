@@ -33,13 +33,13 @@ struct SelectionStrategiesFixture {
         
         // Add some constraints for constraint-based selection
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(&rb->molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), 0, 1)
         );
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(&rb->molecule, 1, 2)
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), 1, 2)
         );
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(&rb->molecule, 2, 3)
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), 2, 3)
         );
     }
     

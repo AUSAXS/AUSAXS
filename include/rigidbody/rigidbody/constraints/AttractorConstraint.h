@@ -3,32 +3,23 @@
 
 #pragma once
 
-#include <data/DataFwd.h>
-#include <rigidbody/constraints/DistanceConstraintCM.h>
-#include <utility/observer_ptr.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
+
+#include <utility>
 
 namespace ausaxs::rigidbody::constraints {
-    class AttractorConstraint : public DistanceConstraintCM {
+    /**
+     * @brief Pulls the centres of two bodies, represented as in DistanceConstraintCM, to within a target distance.
+     */
+    class AttractorConstraint : public DistanceConstraint {
         public: 
             /**
-             * @brief Create a new constraint between a pair of atoms in the two bodies.
-             * 
              * Complexity: O(n)
              */
             AttractorConstraint(
-                observer_ptr<const data::Molecule> molecule, double target_distance, 
+                observer_ptr<const Rigidbody> rigidbody, double target_distance, 
                 int ibody1, int ibody2, std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1}
             );
             ~AttractorConstraint() override = default;
-
-            /**
-             * @brief Evaluate this constraint for the current positions. 
-             * 
-             * @return The chi2 contribution of this constraint.
-             */
-            double evaluate() const override;
-
-        private: 
-            static double transform(double distance, double r_base);
     };
 }

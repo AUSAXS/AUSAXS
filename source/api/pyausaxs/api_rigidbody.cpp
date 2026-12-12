@@ -13,7 +13,7 @@
 #include <rigidbody/constraints/AttractorConstraint.h>
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintCM.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/constraints/RepellerConstraint.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
@@ -102,9 +102,9 @@ int rigidbody_get_preview_structure(
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
     // user-generated constraints always use the base body (isym={-1,-1}, copy=0), so iatom directly indexes into copy 0's atom block
-    auto emit_constraint = [&] (const rigidbody::constraints::IDistanceConstraint* c) {
-        int idx1 = body_atom0_starts[c->ibody1] + c->iatom1;
-        int idx2 = body_atom0_starts[c->ibody2] + c->iatom2;
+    auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
+        int idx1 = body_atom0_starts[c->anchor1.ibody] + c->anchor1.iatom;
+        int idx2 = body_atom0_starts[c->anchor2.ibody] + c->anchor2.iatom;
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}
@@ -118,7 +118,7 @@ int rigidbody_get_preview_structure(
         emit_constraint(c.get());
     }
     for (const auto& c : sequencer._get_rigidbody()->constraints->non_discoverable_constraints) {
-        if (const auto* dc = dynamic_cast<const rigidbody::constraints::IDistanceConstraint*>(c.get())) {
+        if (const auto* dc = dynamic_cast<const rigidbody::constraints::DistanceConstraint*>(c.get())) {
             emit_constraint(dc);
         }
     }

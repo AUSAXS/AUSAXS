@@ -6,7 +6,6 @@
 #include <data/Molecule.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
-#include <rigidbody/constraints/DistanceConstraintCM.h>
 #include <rigidbody/constraints/OverlapConstraint.h>
 #include <rigidbody/constraints/generation/ConstraintGenerationFactory.h>
 
@@ -17,13 +16,13 @@
 using namespace ausaxs;
 using namespace ausaxs::rigidbody::constraints;
 
-ConstraintManager::ConstraintManager(observer_ptr<const Rigidbody> rigidbody) : molecule(&rigidbody->molecule) {
-    non_discoverable_constraints.emplace_back(std::make_unique<OverlapConstraint>(molecule));
+ConstraintManager::ConstraintManager(observer_ptr<const Rigidbody> rigidbody) : rigidbody(rigidbody) {
+    non_discoverable_constraints.emplace_back(std::make_unique<OverlapConstraint>(&rigidbody->molecule));
 }
 
 ConstraintManager::~ConstraintManager() = default;
 
-const std::vector<observer_ptr<IDistanceConstraint>>& ConstraintManager::get_body_constraints(int ibody) const {
+const std::vector<observer_ptr<DistanceConstraint>>& ConstraintManager::get_body_constraints(int ibody) const {
     refresh();
     assert(distance_constraints_map.contains(ibody));
     return distance_constraints_map.at(ibody);
@@ -41,35 +40,27 @@ void ConstraintManager::generate_constraints(std::unique_ptr<ConstraintGeneratio
 }
 
 void ConstraintManager::add_constraint(std::unique_ptr<Constraint> constraint) {
-    if (auto* cast = dynamic_cast<DistanceConstraintCM*>(constraint.get()); cast != nullptr) {
-        non_discoverable_constraints.emplace_back(std::move(constraint));
-        return;
-    }
-
     assert(
         dynamic_cast<OverlapConstraint*>(constraint.get()) == nullptr &&
         "ConstraintManager::add_constraint: An OverlapConstraint is created together with the manager and exactly one may exist; "
         "use OverlapConstraint::set_overlap_function to change its behaviour instead of adding another."
     );
+    assert(dynamic_cast<DistanceConstraint*>(constraint.get()) != nullptr && "ConstraintManager::add_constraint: Unknown constraint type.");
 
-    auto* ptr = constraint.release();
-    if (auto* cast = dynamic_cast<DistanceConstraintBond*>(ptr); cast != nullptr) {
-        discoverable_constraints.emplace_back(std::unique_ptr<DistanceConstraintBond>(cast));
+    // only bonds link the bodies they join
+    if (dynamic_cast<DistanceConstraintBond*>(constraint.get()) != nullptr) {
+        discoverable_constraints.emplace_back(static_cast<DistanceConstraintBond*>(constraint.release()));
         invalidate();
         return;
-    } if (auto* cast = dynamic_cast<DistanceConstraintAtom*>(ptr); cast != nullptr) {
-        non_discoverable_constraints.emplace_back(std::unique_ptr<DistanceConstraintAtom>(cast));
-        return;
     }
-    delete ptr;
-    assert(false && "ConstraintManager::add_constraint: Unknown constraint type.");
+    non_discoverable_constraints.emplace_back(std::move(constraint));
 }
 
 double ConstraintManager::evaluate() const {
     double sum = 0;
     sum = std::transform_reduce(
         discoverable_constraints.begin(), discoverable_constraints.end(), sum, std::plus{},
-        [] (const std::unique_ptr<IDistanceConstraint>& constraint) {
+        [] (const std::unique_ptr<DistanceConstraint>& constraint) {
             return constraint->evaluate();
         }
     );
@@ -85,15 +76,14 @@ double ConstraintManager::evaluate() const {
 void ConstraintManager::refresh() const {
     if (!dirty) {return;}
     dirty = false;
-    assert(molecule != nullptr && "ConstraintManager::refresh: Molecule must not be null.");
     distance_constraints_map.clear();
-    for (int i = 0; i < molecule->size_body(); i++) {
-        distance_constraints_map[i] = std::vector<observer_ptr<IDistanceConstraint>>();
+    for (int i = 0; i < rigidbody->molecule.size_body(); i++) {
+        distance_constraints_map[i] = std::vector<observer_ptr<DistanceConstraint>>();
     }
 
     for (const auto& constraint : discoverable_constraints) {
-        assert(distance_constraints_map.contains(constraint->ibody1) && distance_constraints_map.contains(constraint->ibody2));
-        distance_constraints_map[constraint->ibody1].emplace_back(constraint.get());
-        distance_constraints_map[constraint->ibody2].emplace_back(constraint.get());
+        assert(distance_constraints_map.contains(constraint->anchor1.ibody) && distance_constraints_map.contains(constraint->anchor2.ibody));
+        distance_constraints_map[constraint->anchor1.ibody].emplace_back(constraint.get());
+        distance_constraints_map[constraint->anchor2.ibody].emplace_back(constraint.get());
     }
 }

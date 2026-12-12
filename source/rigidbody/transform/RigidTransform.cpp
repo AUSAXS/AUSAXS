@@ -8,7 +8,7 @@
 #include <math/MatrixUtils.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
 #include <rigidbody/transform/BackupBody.h>  // IWYU pragma: keep
@@ -26,7 +26,7 @@ RigidTransform::RigidTransform(observer_ptr<Rigidbody> rigidbody) : TransformStr
 RigidTransform::~RigidTransform() = default;
 
 void RigidTransform::apply(
-    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::IDistanceConstraint> constraint, int ibody
+    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::DistanceConstraint> constraint, int ibody
 ) {
     auto group = get_connected(constraint);
     backup(group); //? can be move-optimized?
@@ -81,7 +81,7 @@ void RigidTransform::apply(
     if (symmetry_outside_group) {rigidbody->molecule.get_grid()->add(rigidbody->molecule.get_body(ibody));}
 }
 
-TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDistanceConstraint> pivot) {
+TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::DistanceConstraint> pivot) {
     // explore the graph of bodies connected to 'ibody'
     std::function<void(int, std::unordered_set<int>&)> explore_branch = [&] (int ibody, std::unordered_set<int>& indices) {
         // if we've already explored this branch, return
@@ -93,32 +93,32 @@ TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDi
 
         // explore all bodies connected to this body
         for (const auto& constraint : rigidbody->constraints->get_body_constraints(ibody)) {
-            if (constraint->ibody1 == ibody) {
-                explore_branch(constraint->ibody2, indices);
+            if (constraint->anchor1.ibody == ibody) {
+                explore_branch(constraint->anchor2.ibody, indices);
             } else {
-                explore_branch(constraint->ibody1, indices);
+                explore_branch(constraint->anchor1.ibody, indices);
             }
         }
         return;
     };
 
     // explore all branches
-    std::unordered_set<int> _path1({static_cast<int>(pivot->ibody2)});
-    std::unordered_set<int> _path2({static_cast<int>(pivot->ibody1)});
-    explore_branch(pivot->ibody1, _path1);
-    explore_branch(pivot->ibody2, _path2);
-    _path1.erase(static_cast<int>(pivot->ibody2));
-    _path2.erase(static_cast<int>(pivot->ibody1));
+    std::unordered_set<int> _path1({static_cast<int>(pivot->anchor2.ibody)});
+    std::unordered_set<int> _path2({static_cast<int>(pivot->anchor1.ibody)});
+    explore_branch(pivot->anchor1.ibody, _path1);
+    explore_branch(pivot->anchor2.ibody, _path2);
+    _path1.erase(static_cast<int>(pivot->anchor2.ibody));
+    _path2.erase(static_cast<int>(pivot->anchor1.ibody));
     std::vector<int> path1(_path1.begin(), _path1.end());
     std::vector<int> path2(_path2.begin(), _path2.end());
 
     // if the paths are the same length, we just return the pivot as the only body in the group
     if (path1.size() == path2.size() && path1 == path2) {
         return TransformGroup(
-            {&rigidbody->molecule.get_body(static_cast<int>(pivot->ibody1))}, 
-            {static_cast<int>(pivot->ibody1)}, 
+            {&rigidbody->molecule.get_body(static_cast<int>(pivot->anchor1.ibody))}, 
+            {static_cast<int>(pivot->anchor1.ibody)}, 
             pivot, 
-            pivot->get_atom1().coordinates()
+            pivot->anchor1.position(*rigidbody)
         );
     }
 
@@ -141,7 +141,7 @@ TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDi
 
     // return the path with the least atoms, since that will be the cheapest to transform
     if (N1 < N2) {
-        return {std::move(bodies1), std::move(path1), pivot, pivot->get_atom2().coordinates()};
+        return {std::move(bodies1), std::move(path1), pivot, pivot->anchor2.position(*rigidbody)};
     }
-    return {std::move(bodies2), std::move(path2), pivot, pivot->get_atom1().coordinates()};
+    return {std::move(bodies2), std::move(path2), pivot, pivot->anchor1.position(*rigidbody)};
 }

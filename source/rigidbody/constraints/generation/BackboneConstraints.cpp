@@ -3,7 +3,9 @@
 
 #include <rigidbody/constraints/generation/BackboneConstraints.h>
 
+#include <data/Body.h>
 #include <data/Molecule.h>
+#include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
 #include <utility/Console.h>
@@ -16,20 +18,21 @@ using namespace ausaxs;
 using namespace ausaxs::rigidbody::constraints;
 using namespace ausaxs::data;
 
-std::vector<std::unique_ptr<IDistanceConstraint>> BackboneConstraints::generate() const {
+std::vector<std::unique_ptr<DistanceConstraint>> BackboneConstraints::generate() const {
     console::print_info("Generating backbone constraints for rigid body optimization.");
     console::increment_indent guard;
-    std::vector<std::unique_ptr<IDistanceConstraint>> constraints;
+    std::vector<std::unique_ptr<DistanceConstraint>> constraints;
 
     // check every pair of bodies and keep the ones that bond.
-    const auto& protein = *manager->molecule;
+    const auto& protein = manager->rigidbody->molecule;
     for (int ibody1 = 0; ibody1 < protein.size_body(); ibody1++) {
         for (int ibody2 = ibody1 + 1; ibody2 < protein.size_body(); ibody2++) {
-            if (!DistanceConstraintBond::can_bond(manager->molecule, ibody1, ibody2)) {continue;}
-            auto constraint = std::make_unique<DistanceConstraintBond>(manager->molecule, ibody1, ibody2);
+            if (!DistanceConstraintBond::can_bond(&protein, ibody1, ibody2)) {continue;}
+            auto constraint = std::make_unique<DistanceConstraintBond>(manager->rigidbody, ibody1, ibody2);
             logging::log(
                 "Constraint created between bodies " + std::to_string(ibody1) + " and " + std::to_string(ibody2) + " on atoms "
-                + form_factor::to_string(constraint->get_atom1().form_factor_type()) + " and " + form_factor::to_string(constraint->get_atom2().form_factor_type())
+                + form_factor::to_string(protein.get_body(ibody1).get_atom(constraint->anchor1.iatom).form_factor_type()) + " and "
+                + form_factor::to_string(protein.get_body(ibody2).get_atom(constraint->anchor2.iatom).form_factor_type())
             );
             constraints.emplace_back(std::move(constraint));
         }
@@ -48,8 +51,8 @@ std::vector<std::unique_ptr<IDistanceConstraint>> BackboneConstraints::generate(
     int nbodies = protein.size_body();
     std::vector<int> links(nbodies, 0);
     for (const auto& constraint : constraints) {
-        ++links[constraint->ibody1];
-        ++links[constraint->ibody2];
+        ++links[constraint->anchor1.ibody];
+        ++links[constraint->anchor2.ibody];
     }
 
     // more than two bonds means the forest assumption is broken, and with it the group count below

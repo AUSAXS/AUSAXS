@@ -8,7 +8,7 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/parameters/BodyTransformParametersAbsolute.h>
 #include <rigidbody/parameters/ParameterGenerationStrategy.h>  // IWYU pragma: keep
@@ -37,7 +37,7 @@ TEST_CASE("RigidTransform::apply single body group") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2}});
         test::mark_backbone_carbons(rigidbody.molecule);
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
         );
         
         rigidbody::transform::RigidTransform transformer(&rigidbody);
@@ -47,7 +47,7 @@ TEST_CASE("RigidTransform::apply single body group") {
         auto cm1_before = rigidbody.molecule.get_body(1).get_cm();
         
         // Apply transformation
-        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint, constraint->ibody1);
+        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint, constraint->anchor1.ibody);
         
         // At least one body should have changed position
         auto cm0_after = rigidbody.molecule.get_body(0).get_cm();
@@ -78,13 +78,13 @@ TEST_CASE("RigidTransform::apply multi-body group") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2, b3, b4}});
         test::mark_backbone_carbons(rigidbody.molecule);
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 1, 2)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 2, 3)
         );
         
         rigidbody::transform::RigidTransform transformer(&rigidbody);
@@ -98,7 +98,7 @@ TEST_CASE("RigidTransform::apply multi-body group") {
         auto cm2_before = rigidbody.molecule.get_body(2).get_cm();
         auto cm3_before = rigidbody.molecule.get_body(3).get_cm();
         
-        transformer.apply({{0, 1, 0}, {0, 0, 0}}, constraint, constraint->ibody1);
+        transformer.apply({{0, 1, 0}, {0, 0, 0}}, constraint, constraint->anchor1.ibody);
         
         // At least some bodies should have moved
         auto cm0_after = rigidbody.molecule.get_body(0).get_cm();
@@ -126,10 +126,10 @@ TEST_CASE("RigidTransform::apply multi-body group") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2, b3}});
         test::mark_backbone_carbons(rigidbody.molecule);
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 1, 2)
         );
         
         rigidbody::transform::RigidTransform transformer(&rigidbody);
@@ -142,7 +142,7 @@ TEST_CASE("RigidTransform::apply multi-body group") {
                             rigidbody.molecule.get_body(1).get_cm()).norm();
         
         // Apply 90-degree rotation
-        transformer.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->ibody1);
+        transformer.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->anchor1.ibody);
         
         // Distance between bodies 0 and 1 should be preserved (rigid)
         auto final_dist = (rigidbody.molecule.get_body(0).get_cm() - 
@@ -175,20 +175,20 @@ TEST_CASE("RigidTransform::apply branched structure") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2, b3, b4}});
         test::mark_backbone_carbons(rigidbody.molecule);
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 1, 2)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 3)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 1, 3)
         );
         
         rigidbody::transform::RigidTransform transformer(&rigidbody);
         
         // Transform at constraint 0 - should move only body 0
         auto* constraint0 = rigidbody.constraints->discoverable_constraints[0].get();
-        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint0, constraint0->ibody1);
+        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint0, constraint0->anchor1.ibody);
         
         // Body 0 moved
         REQUIRE_THAT(rigidbody.molecule.get_body(0).get_cm().y(), Catch::Matchers::WithinAbs(2.0, 1e-10));
@@ -216,10 +216,10 @@ TEST_CASE("RigidTransform::undo") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2, b3}});
         test::mark_backbone_carbons(rigidbody.molecule);
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
         );
         rigidbody.constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)
+            std::make_unique<constraints::DistanceConstraintBond>(&rigidbody, 1, 2)
         );
         
         rigidbody::transform::RigidTransform transformer(&rigidbody);
@@ -231,7 +231,7 @@ TEST_CASE("RigidTransform::undo") {
         auto params1_before = rigidbody.conformation->absolute_parameters.parameters[1];
         
         // Apply transformation
-        transformer.apply({{5, 5, 5}, {0.5, 0.5, 0.5}}, constraint, constraint->ibody1);
+        transformer.apply({{5, 5, 5}, {0.5, 0.5, 0.5}}, constraint, constraint->anchor1.ibody);
         
         // Undo
         transformer.undo();
@@ -339,7 +339,7 @@ TEST_CASE("RigidTransform: Internal constraints within group preserved") {
     // Record initial constraint distances
     std::vector<double> initial_distances;
     for (const auto& constraint : rigidbody.constraints->discoverable_constraints) {
-        auto dist = (constraint->get_atom1().coordinates() - constraint->get_atom2().coordinates()).norm();
+        auto dist = (constraint->anchor1.position(rigidbody) - constraint->anchor2.position(rigidbody)).norm();
         initial_distances.push_back(dist);
     }
 
@@ -351,7 +351,7 @@ TEST_CASE("RigidTransform: Internal constraints within group preserved") {
 
     // Check constraint 1 (not the hinge) is preserved
     auto* c1 = rigidbody.constraints->discoverable_constraints[1].get();
-    double new_distance_1 = (c1->get_atom1().coordinates() - c1->get_atom2().coordinates()).norm();
+    double new_distance_1 = (c1->anchor1.position(rigidbody) - c1->anchor2.position(rigidbody)).norm();
     INFO("Constraint 1 (internal to non-moving group) should be preserved");
     REQUIRE_THAT(new_distance_1, Catch::Matchers::WithinAbs(initial_distances[1], 0.1));
 }
@@ -376,7 +376,7 @@ TEST_CASE("RigidTransform: Orbital motion correctness") {
 
     // Manually create constraints: 0 - 1 - 2 (only 0-1 constraint so transforming it affects only body 0)
     rigidbody.constraints->add_constraint(
-        std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)
+        std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1)
     );
 
     auto& transformer = rigidbody.transformer;
@@ -388,7 +388,7 @@ TEST_CASE("RigidTransform: Orbital motion correctness") {
 
     // Rotate body 0 by 90 degrees around Z axis (body 1 is at origin)
     auto* constraint = rigidbody.constraints->discoverable_constraints[0].get();
-    transformer->apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->ibody1);
+    transformer->apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->anchor1.ibody);
 
     // Verify distance is preserved (rigid relationship maintained)
     auto final_cm_0 = rigidbody.molecule.get_body(0).get_cm();

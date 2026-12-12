@@ -36,7 +36,7 @@ namespace ausaxs::rigidbody::transform {
              * @param constraint The constraint to transform along.
              * @param ibody The index of the body the parameters were generated for.
              */
-            virtual void apply(const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::IDistanceConstraint> constraint, int ibody) = 0;
+            virtual void apply(const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::DistanceConstraint> constraint, int ibody) = 0;
 
             /**
              * @brief Apply a relative transformation to a single unconstrained body. 
