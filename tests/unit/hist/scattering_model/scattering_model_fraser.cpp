@@ -17,8 +17,6 @@
 using namespace ausaxs;
 using namespace ausaxs::data;
 
-#define DEBYE_DEBUG 0
-[[maybe_unused]] static int qcheck = 26; // only read under DEBYE_DEBUG
 TEST_CASE("ScatteringModelFraser::debye_transform") {
     settings::molecule::implicit_hydrogens = false;
     auto ff_C = form_factor::xray::raw::get(form_factor::form_factor_t::C);
@@ -48,17 +46,6 @@ TEST_CASE("ScatteringModelFraser::debye_transform") {
                 24*std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) + 
                 24*std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) + 
                 8 *std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]);
-
-            #if DEBYE_DEBUG
-                if (q==qcheck) {
-                    std::cout << "aasum: " << aasum << std::endl;
-                    std::cout << "\t9*1" << std::endl;
-                    std::cout << "\t16*sin(" << q_axis[q] << "*" << d[1] << ")/(" << q_axis[q] << "*" << d[1] << ") = " << std::sin(q_axis[q]*d[1])/(q_axis[q]*d[1]) << std::endl;
-                    std::cout << "\t24*sin(" << q_axis[q] << "*" << d[2] << ")/(" << q_axis[q] << "*" << d[2] << ") = " << std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) << std::endl;
-                    std::cout << "\t24*sin(" << q_axis[q] << "*" << d[3] << ")/(" << q_axis[q] << "*" << d[3] << ") = " << std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) << std::endl;
-                    std::cout << "\t8*sin(" << q_axis[q] << "*" << d[4] << ")/(" << q_axis[q] << "*" << d[4] << ") = " << std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]) << std::endl;
-                }
-            #endif
 
             Iq_exp[q] += aasum*std::pow(ff_C.evaluate(q_axis[q]), 2);
             Iq_exp[q] -= 2*aasum*ff_C.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]);
@@ -92,15 +79,6 @@ TEST_CASE("ScatteringModelFraser::debye_transform") {
                 24*std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) + 
                 8*std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]);
 
-            #if DEBYE_DEBUG
-                if (q==qcheck) {
-                    std::cout << "8*1" << std::endl;
-                    std::cout << "8*sin(" << q_axis[q] << "*" << d[4] << ")/(" << q_axis[q] << "*" << d[4] << ") = " << std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]) << std::endl;
-                    std::cout << "24*sin(" << q_axis[q] << "*" << d[1] << ")/(" << q_axis[q] << "*" << d[1] << ") = " << std::sin(q_axis[q]*d[1])/(q_axis[q]*d[1]) << std::endl;
-                    std::cout << "24*sin(" << q_axis[q] << "*" << d[2] << ")/(" << q_axis[q] << "*" << d[2] << ") = " << std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) << std::endl;
-                    std::cout << "8*sin(" << q_axis[q] << "*" << d[3] << ")/(" << q_axis[q] << "*" << d[3] << ") = " << std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) << std::endl;
-                }
-            #endif
             Iq_exp[q] += aasum*std::pow(ff_C.evaluate(q_axis[q]), 2);                 // + aa
             Iq_exp[q] -= 2*aasum*ff_C.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]);  // -2ax
             Iq_exp[q] += aasum*std::pow(ff_Cx.evaluate(q_axis[q]), 2);                // + xx
@@ -108,18 +86,6 @@ TEST_CASE("ScatteringModelFraser::debye_transform") {
             Iq_exp[q] -= 2*awsum*ff_w.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]);  // -2wx
             Iq_exp[q] += 1*std::pow(ff_w.evaluate(q_axis[q]), 2);                     // + ww
 
-            #if DEBYE_DEBUG
-                if (q==qcheck) {
-                    std::cout << "aasum = " << aasum << std::endl;
-                    std::cout << "awsum = " << awsum << std::endl;
-                    std::cout << "(aa) Iq_exp[" << q << "] += " << aasum*std::pow(ff_C.evaluate(q_axis[q]), 2) << std::endl;
-                    std::cout << "(ax) Iq_exp[" << q << "] -= " << 2*axsum*ff_C.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(xx) Iq_exp[" << q << "] += " << aasum*std::pow(ff_Cx.evaluate(q_axis[q]), 2) << std::endl;
-                    std::cout << "(aw) Iq_exp[" << q << "] += " << 2*awsum*ff_C.evaluate(q_axis[q])*ff_w.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(wx) Iq_exp[" << q << "] -= " << 2*awsum*ff_w.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(ww) Iq_exp[" << q << "] += " << 1*std::pow(ff_w.evaluate(q_axis[q]), 2) << std::endl;
-                }
-            #endif
         }
         form_factor::manager::use_form_factors(protein);
         auto Iq = hist::HistogramManagerMTFFExplicit<false>(&protein).calculate_all()->debye_transform();
@@ -143,20 +109,6 @@ TEST_CASE("ScatteringModelFraser::debye_transform") {
                 24*std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) + 
                 8*std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]);
 
-            #if DEBYE_DEBUG
-                if (q==qcheck) {
-                    std::cout << "aasum = " << aasum << std::endl;
-                    std::cout << "axsum = " << axsum << std::endl;
-                    std::cout << "awsum = " << awsum << std::endl;
-                    std::cout << "(aa) Iq_exp[" << q << "] += " << ZC*ZC*aasum*std::pow(ff_C.evaluate(q_axis[q]), 2) << std::endl;
-                    std::cout << "(ax) Iq_exp[" << q << "] -= " << 2*ZC*ZX*axsum*ff_C.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(aw) Iq_exp[" << q << "] += " << 2*ZX*ZO*awsum*ff_C.evaluate(q_axis[q])*ff_w.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(xx) Iq_exp[" << q << "] += " << ZX*ZX*aasum*std::pow(ff_Cx.evaluate(q_axis[q]), 2) << std::endl;
-                    std::cout << "(xw) Iq_exp[" << q << "] -= " << 2*ZX*ZO*awsum*ff_w.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]) << std::endl;
-                    std::cout << "(ww) Iq_exp[" << q << "] += " << 1*ZO*ZO*std::pow(ff_w.evaluate(q_axis[q]), 2) << std::endl;
-                }
-            #endif
-
             Iq_exp[q] += aasum*std::pow(ff_C.evaluate(q_axis[q]), 2);                 // + aa
             Iq_exp[q] -= 2*aasum*ff_C.evaluate(q_axis[q])*ff_Cx.evaluate(q_axis[q]);  // -2ax
             Iq_exp[q] += aasum*std::pow(ff_Cx.evaluate(q_axis[q]), 2);                // + xx
@@ -168,28 +120,6 @@ TEST_CASE("ScatteringModelFraser::debye_transform") {
         auto Iq = hist::HistogramManagerMTFFExplicit<false>(&protein).calculate_all()->debye_transform();
         REQUIRE(compare_hist(Iq_exp, Iq.get_intensity()));
     }
-
-    // SECTION("real data") {
-    //     Molecule protein("tests/files/2epe.pdb");
-    //     double ZX = protein.get_excluded_volume()*constants::charge::density::water/protein.atom_size();
-    //     double ZC = 6;
-    //     double ZO = 8;
-    //     for (auto& body : protein.get_bodies()) {
-    //         for (auto& atom : body.get_atoms()) {
-    //             atom.set_element(form_factor::form_factor_t::C);
-    //             atom.set_effective_charge(ZC);
-    //         }
-    //     }
-    //     protein.generate_new_hydration();
-    //     for (auto& water : protein.get_waters()) {
-    //         water.set_effective_charge(ZO);
-    //     }
-    //     auto Iq = hist::HistogramManagerMTFFExplicit(&protein).calculate_all()->debye_transform();
-
-    //     int N = protein.atom_size();
-    //     int M = protein.water_size();
-    //     REQUIRE_THAT(Iq[0], Catch::Matchers::WithinRel(std::pow(N*ZC + M*ZO - N*ZX, 2) + 2*N*ZC*ZX, 1e-3));
-    // }
 }
 
 // With a single atomic species every partial profile is one form factor product times a common distance sum,
@@ -252,19 +182,3 @@ TEST_CASE("ScatteringModelFraser::get_profile") {
         REQUIRE_THAT(Iq[i], Catch::Matchers::WithinRel(profile_sum[i], 1e-3));
     }
 }
-
-// #include <dataset/SimpleDataset.h>
-// #include <plots/PlotDataset.h>
-// struct DummyCDHFFX : public hist::ScatteringModelFraser {
-//     double Gq(double q) const {return exv_factor(q);}
-// };
-// TEST_CASE("plot_Gq", "[manual]") {
-//     SimpleDataset Gq;
-//     double r0 = 1.5;
-//     DummyCDHFFX hist;
-//     hist.apply_excluded_volume_scaling_factor(r0);
-//     for (int i = 0; i < constants::axes::q_vals.size(); ++i) {
-//         Gq.push_back(constants::axes::q_vals[i], hist.Gq(constants::axes::q_vals[i]));
-//     }
-//     plots::PlotDataset::quick_plot(Gq, plots::PlotOptions(), io::File("temp/tests/scattering_model_fraser/Gq.png"));
-// }
