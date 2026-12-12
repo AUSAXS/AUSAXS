@@ -63,7 +63,7 @@ TEST_CASE("ScatteringModelNoExv: agrees with the analytical Debye sum beyond the
     for (double cw : {1.0, 2.0}) {
         hist->apply_water_scaling_factor(cw);
         auto I = hist->debye_transform(q);
-        REQUIRE(I.size() == q.size());
+        REQUIRE(I.size() == static_cast<int>(q.size()));
         for (int i = 0; i < static_cast<int>(q.size()); ++i) {
             // a water is a group of atoms, so its self-correlation is not the square of its form factor
             double fC = ff_C.evaluate(q[i]), fw = ff_w.evaluate(q[i]);
