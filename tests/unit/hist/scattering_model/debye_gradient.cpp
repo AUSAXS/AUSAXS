@@ -6,9 +6,9 @@
 #include <hist/scattering_model/DebyeGradient.h>
 #include <settings/GeneralSettings.h>
 #include <settings/MoleculeSettings.h>
+#include <utility/Random.h>
 
 #include <cmath>
-#include <random>
 
 using namespace ausaxs;
 using namespace ausaxs::data;
@@ -59,7 +59,7 @@ static double max_relative_deviation(const std::vector<Vector3<double>>& a, cons
 
 TEST_CASE("debye_raw_vjp: agrees with finite differences") {
     settings::general::verbose = false;
-    std::mt19937 gen(42);
+    auto& gen = random::generator();
     std::uniform_real_distribution<float> coordinate(-15, 15);
     std::uniform_real_distribution<double> weight(1, 8), adjoint(-1, 1);
 
@@ -96,7 +96,7 @@ TEST_CASE("debye_raw_vjp: agrees with the direct analytic gradient") {
     Molecule molecule("tests/files/2epe.pdb");
     molecule.clear_hydration();
 
-    std::mt19937 gen(7);
+    auto& gen = random::generator();
     std::uniform_real_distribution<double> adjoint(-1, 1);
     std::vector<double> q, v;
     for (int k = 0; k < 20; ++k) {q.emplace_back(0.001 + 0.05*k); v.emplace_back(adjoint(gen));}
