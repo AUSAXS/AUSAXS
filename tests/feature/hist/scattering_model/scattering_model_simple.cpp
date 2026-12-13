@@ -2,7 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <constants/Constants.h>
+#include <constants/ConstantsAxes.h>
 #include <data/Molecule.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <form_factor/xray/XrayFormFactor.h>
@@ -13,7 +13,6 @@
 #include <hist/histogram_manager/HistogramManagerMTFFGrid.h>
 #include <hist/histogram_manager/PartialHistogramManager.h>
 #include <hist/histogram_manager/PartialHistogramManagerMT.h>
-#include <hist/scattering_model/ScatteringModelSimple.h>
 #include <settings/All.h>
 
 #include <support/hist_test_helper.h>

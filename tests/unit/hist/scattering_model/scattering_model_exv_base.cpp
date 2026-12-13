@@ -3,7 +3,7 @@
 
 #include <data/Body.h>
 #include <data/Molecule.h>
-#include <dataset/Dataset.h>
+#include <dataset/Dataset.h>  // IWYU pragma: keep
 #include <form_factor/xray/XrayFormFactor.h>
 #include <hist/scattering_model/ScatteringModelExvBase.h>
 #include <settings/All.h>
