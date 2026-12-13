@@ -30,7 +30,7 @@ static const std::vector<int>& identity() {
     static std::vector<int> identity;
     if (identity.empty()) {
         identity = std::vector<int>(total_ff_count);
-        std::iota(identity.begin(), identity.end(), 0);
+        std::ranges::iota(identity, 0);
     }
     return identity;
 }
