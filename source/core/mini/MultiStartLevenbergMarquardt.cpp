@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Author: Kristian Lytje
 
-#include <mini/GridLevenbergMarquardt.h>
+#include <mini/MultiStartLevenbergMarquardt.h>
 #include <mini/LevenbergMarquardt.h>
 #include <mini/detail/Parameter.h>
 
@@ -12,11 +12,11 @@
 using namespace ausaxs;
 using namespace ausaxs::mini;
 
-GridLevenbergMarquardt::GridLevenbergMarquardt(residual_function func, const std::vector<Parameter>& params) : Minimizer(std::move(func)) {
+MultiStartLevenbergMarquardt::MultiStartLevenbergMarquardt(residual_function func, const std::vector<Parameter>& params) : Minimizer(std::move(func)) {
     for (const auto& p : params) {add_parameter(p);}
 }
 
-Result GridLevenbergMarquardt::minimize_override() {
+Result MultiStartLevenbergMarquardt::minimize_override() {
     const int n = static_cast<int>(parameters.size());
 
     // a single local run from the given start

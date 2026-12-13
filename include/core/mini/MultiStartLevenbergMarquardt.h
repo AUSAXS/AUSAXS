@@ -9,7 +9,7 @@
 
 namespace ausaxs::mini {
     /**
-     * @brief A global least-squares minimizer for a few bounded parameters: a grid search seeding Levenberg-Marquardt.
+     * @brief A global least-squares minimizer for a few bounded parameters: Levenberg-Marquardt started from the minima of a coarse grid.
      *
      * The residual function is evaluated on a regular grid spanning the bounds, including them. Levenberg-Marquardt is then
      * started from the guess, if one is given, and from every grid point which is a local minimum of the grid (lowest first, at
@@ -21,11 +21,11 @@ namespace ausaxs::mini {
      *
      * A parameter without bounds cannot be gridded; with any such parameter this is a single Levenberg-Marquardt run from the guess.
      */
-    class GridLevenbergMarquardt : public Minimizer {
+    class MultiStartLevenbergMarquardt : public Minimizer {
         public:
-            GridLevenbergMarquardt() = default;
-            GridLevenbergMarquardt(residual_function func, const std::vector<Parameter>& params);
-            ~GridLevenbergMarquardt() override = default;
+            MultiStartLevenbergMarquardt() = default;
+            MultiStartLevenbergMarquardt(residual_function func, const std::vector<Parameter>& params);
+            ~MultiStartLevenbergMarquardt() override = default;
 
             /**
              * @brief The maximum number of grid minima used as starting points, in addition to the guess.

@@ -16,7 +16,7 @@ namespace ausaxs::mini {
      * sits on a bound while the gradient points out of it. A fit that converges with a parameter on a bound where chi2 is flat
      * probes inwards from that bound and continues if a probe is lower, since a flat bound is stationary without being a minimum.
      *
-     * This is a local method: it finds the minimum of the basin it starts in. See GridLevenbergMarquardt for a global search.
+     * This is a local method: it finds the minimum of the basin it starts in. See MultiStartLevenbergMarquardt for a global search.
      */
     class LevenbergMarquardt : public Minimizer {
         public:

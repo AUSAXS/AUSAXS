@@ -1,10 +1,10 @@
 target_sources(ausaxs_core PRIVATE 
 	"Golden.cpp"
-	"GridLevenbergMarquardt.cpp"
 	"LevenbergMarquardt.cpp"
 	"LimitedScan.cpp"
 	"Minimizer.cpp"
 	"MinimumExplorer.cpp"
+	"MultiStartLevenbergMarquardt.cpp"
 	"Scan.cpp"
 
 	"detail/Evaluation.cpp"
