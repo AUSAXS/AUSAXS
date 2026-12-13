@@ -58,6 +58,14 @@ namespace ausaxs::em {
             std::unique_ptr<fitter::EMFitResult> fit(const io::ExistingFile& file);
 
             /**
+             * @brief Fit the cutoff value with a measurement. 
+             * 
+             * @param data The measurement.
+             * @param param The cutoff parameter. Its bounds are the cutoffs to scan.
+             */
+            std::unique_ptr<fitter::EMFitResult> fit(const SimpleDataset& data, mini::Parameter& param);
+
+            /**
              * @brief Get the fitted water scaling factors.
              */
             const std::vector<mini::FittedParameter>& get_fitted_water_factors() const;

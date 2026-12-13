@@ -6,9 +6,13 @@
 #include <api/cli/detail/CLICommon.h>
 #include <constants/ValidFileExtensions.h>
 #include <data/Molecule.h>
+#include <dataset/Dataset.h>
 #include <em/ImageStack.h>
+#include <em/detail/EMFitResult.h>
 #include <fitter/FitReporter.h>
 #include <hist/scattering_model/IScatteringModel.h>
+#include <io/Folder.h>
+#include <plots/PlotDataset.h>
 #include <plots/PlotDistance.h>
 #include <plots/PlotProfiles.h>
 #include <settings/All.h>
@@ -17,7 +21,94 @@
 
 #include <CLI/CLI.hpp>
 
+#include <cmath>
+#include <fstream>
+#include <string>
+
 using namespace ausaxs;
+
+namespace {
+    // two columns of a landscape [level | chi2/dof | mass], for plotting
+    Dataset columns(const Dataset& landscape, int x, int y) {
+        return Dataset{landscape.col(x), landscape.col(y)};
+    }
+
+    void plot_landscapes(const fitter::EMFitResult& fit, const io::Folder& folder) {
+        const auto& info = fit.em_info;
+        std::string ext = "." + settings::plots::format;
+
+        // the scan near its minimum, where the y-range shows the variation best
+        double limit = 5*info.evaluated.find_minimum(1)[1];
+        Dataset limited(0, 3);
+        for (int i = 0; i < info.evaluated.size_rows(); ++i) {
+            if (info.evaluated.index(i, 1) < limit) {limited.push_back({info.evaluated.index(i, 0), info.evaluated.index(i, 1), info.evaluated.index(i, 2)});}
+        }
+
+        auto plot_limited = [&] (int x, const std::string& xlabel, const std::string& name) {
+            plots::PlotDataset(columns(info.smoothed, x, 1), plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"xlabel", xlabel}, {"ylabel", "$\\chi_r^2$"}}))
+                .plot(columns(limited, x, 1), plots::PlotOptions(style::draw::points, {}))
+                .plot(columns(info.minima, x, 1), plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 12}}))
+            .save(folder + name + ext);
+        };
+        plot_limited(0, "cutoff [$\\sigma$]", "chi2_evaluated_points_limited");
+        if (settings::em::mass_axis) {plot_limited(2, "mass [kDa]", "chi2_evaluated_points_limited_mass");}
+
+        plots::PlotDataset::quick_plot(
+            columns(info.evaluated, 0, 1),
+            plots::PlotOptions(style::draw::points, {{"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "$\\chi_r^2$"}}), 
+            folder + "chi2_evaluated_points_full" + ext
+        );
+
+        if (settings::general::supplementary_plots) {
+            plots::PlotDataset::quick_plot(
+                columns(info.evaluated, 0, 2), 
+                plots::PlotOptions(style::draw::points, {{"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "mass [kDa]"}, {"title", "Mass as a function of cutoff"}}), 
+                folder + "mass" + ext
+            );
+            if (info.water_factors.size_rows() != 0) {
+                plots::PlotDataset::quick_plot(
+                    info.water_factors,
+                    plots::PlotOptions(style::draw::points, {{"xlabel", "Iteration"}, {"ylabel", "Scaling factor"}}),
+                    folder + "water_factors" + ext
+                );
+            }
+        }
+
+        // the cutoffs sampled around the minimum, with their mean and standard deviation
+        if (info.near_minimum.size_rows() == 0) {return;}
+        double mu = info.near_minimum.mean(1);
+        double sigma = info.near_minimum.std(1);
+        auto plot_near_minimum = [&] (int x, const std::string& xlabel, const std::string& name) {
+            Dataset optimum(0, 2);
+            optimum.push_back({x == 0 ? fit.level : fit.mass, fit.fval/fit.dof});
+            plots::PlotDataset(columns(info.near_minimum, x, 1), plots::PlotOptions(style::draw::points, {{"xlabel", xlabel}, {"ylabel", "$\\chi_r^2$"}}))
+                .hline(mu, plots::PlotOptions(style::draw::line, {{"color", style::color::red}}))
+                .hline(mu+sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
+                .hline(mu-sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
+                .plot(optimum, plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 9}}))
+            .save(folder + name + ext);
+        };
+        plot_near_minimum(0, "cutoff [$\\sigma$]", "chi2_near_minimum");
+        if (settings::em::mass_axis) {plot_near_minimum(2, "mass [kDa]", "chi2_near_minimum_mass");}
+    }
+
+    // the dummy structure of the optimum, and of the other minima of the scan
+    void save_models(em::ImageStack& map, const fitter::EMFitResult& fit, const io::Folder& folder) {
+        map.get_protein(map.from_level(fit.level))->save(folder + "model.pdb");
+
+        const auto& minima = fit.em_info.minima;
+        std::string info;
+        int enumerate = 0;
+        for (int i = 0; i < minima.size_rows(); ++i) {
+            double level = minima.index(i, 0);
+            if (std::abs(level - fit.level) < 0.5) {continue;}
+            map.get_protein(map.from_level(level))->save(folder + "models/model_" + std::to_string(++enumerate) + ".pdb");
+            info += "Model " + std::to_string(enumerate) + ": (σ, χ²/dof) = " + std::to_string(level) + " " + std::to_string(minima.index(i, 1)) + "\n";
+            info += "  Estimated mass = " + std::to_string(minima.index(i, 2)) + " kDa\n";
+        }
+        if (enumerate != 0) {std::ofstream(folder + "models/info.txt") << info;}
+    }
+}
 
 int cli_em_fitter(int argc, char const *argv[]) {
     settings::fit::verbose = true;
@@ -110,6 +201,8 @@ int cli_em_fitter(int argc, char const *argv[]) {
         em::ImageStack map(mapfile);
         auto res = map.fit(mfile);
 
+        if (settings::general::generate_plots) {plot_landscapes(*res, settings::general::output);}
+        if (settings::em::save_pdb) {save_models(map, *res, settings::general::output);}
         fitter::FitReporter::report(res.get());
         fitter::FitReporter::save(res.get(), {settings::general::output + "report.txt"}, argc, argv);
         res->curves.select_columns({0, 1, 2, 3}).save(
