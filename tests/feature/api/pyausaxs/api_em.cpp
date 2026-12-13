@@ -40,12 +40,11 @@ TEST_CASE("em_map_fit") {
     REQUIRE(status == 0);
     CHECK(0 < dof);
 
-    for (std::string name : {"evaluated", "smoothed", "minima", "near_minimum"}) {
+    for (auto get_landscape : {em_fit_get_landscape, em_fit_get_smoothed_landscape, em_fit_get_minima, em_fit_get_near_minimum}) {
         double *levels, *chi2r, *masses;
         int n;
-        em_fit_get_landscape(fit, name.c_str(), &levels, &chi2r, &masses, &n, &status);
+        get_landscape(fit, &levels, &chi2r, &masses, &n, &status);
         REQUIRE(status == 0);
-        INFO(name);
         REQUIRE(0 < n);
         CHECK(std::is_sorted(levels, levels+n));
         CHECK(std::all_of(levels, levels+n, [] (double l) {return 6 <= l && l <= 10;}));

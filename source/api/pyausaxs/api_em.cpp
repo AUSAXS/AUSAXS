@@ -57,36 +57,40 @@ void em_fit_get_info(int fit_id, double* level, double* mass, int* status) {exec
 }, status);}
 
 namespace {
-struct _em_fit_get_landscape_obj {
-    std::vector<double> level, chi2r, mass;
-};
-}
-int em_fit_get_landscape(
-    int fit_id, const char* name,
-    double** level, double** chi2r, double** mass, int* n_points,
-    int* status
-) {return execute_with_catch([&]() {
-    const auto& info = get_em_fit(fit_id).em_info;
-    std::string which(name);
-    const Dataset* landscape = nullptr;
-    if (which == "evaluated") {landscape = &info.evaluated;}
-    else if (which == "smoothed") {landscape = &info.smoothed;}
-    else if (which == "minima") {landscape = &info.minima;}
-    else if (which == "near_minimum") {landscape = &info.near_minimum;}
-    else {throw except::invalid_argument("Unknown EM landscape \"" + which + R"(". Choose one of "evaluated", "smoothed", "minima" or "near_minimum".)");}
+    struct _em_fit_get_landscape_obj {
+        std::vector<double> level, chi2r, mass;
+    };
 
-    _em_fit_get_landscape_obj data;
-    int n = landscape->size_rows();
-    if (n != 0) {
-        data.level = landscape->col(0);
-        data.chi2r = landscape->col(1);
-        data.mass = landscape->col(2);
+    int get_landscape(const Dataset& landscape, double** level, double** chi2r, double** mass, int* n_points) {
+        _em_fit_get_landscape_obj data;
+        int n = landscape.size_rows();
+        if (n != 0) {
+            data.level = landscape.col(0);
+            data.chi2r = landscape.col(1);
+            data.mass = landscape.col(2);
+        }
+        int data_id = api::ObjectStorage::register_object(std::move(data));
+        auto* ref = api::ObjectStorage::get_object<_em_fit_get_landscape_obj>(data_id);
+        *level = ref->level.data();
+        *chi2r = ref->chi2r.data();
+        *mass = ref->mass.data();
+        *n_points = n;
+        return data_id;
     }
-    int data_id = api::ObjectStorage::register_object(std::move(data));
-    auto* ref = api::ObjectStorage::get_object<_em_fit_get_landscape_obj>(data_id);
-    *level = ref->level.data();
-    *chi2r = ref->chi2r.data();
-    *mass = ref->mass.data();
-    *n_points = n;
-    return data_id;
+}
+
+int em_fit_get_landscape(int fit_id, double** level, double** chi2r, double** mass, int* n_points, int* status) {return execute_with_catch([&]() {
+    return get_landscape(get_em_fit(fit_id).em_info.evaluated, level, chi2r, mass, n_points);
+}, status);}
+
+int em_fit_get_smoothed_landscape(int fit_id, double** level, double** chi2r, double** mass, int* n_points, int* status) {return execute_with_catch([&]() {
+    return get_landscape(get_em_fit(fit_id).em_info.smoothed, level, chi2r, mass, n_points);
+}, status);}
+
+int em_fit_get_minima(int fit_id, double** level, double** chi2r, double** mass, int* n_points, int* status) {return execute_with_catch([&]() {
+    return get_landscape(get_em_fit(fit_id).em_info.minima, level, chi2r, mass, n_points);
+}, status);}
+
+int em_fit_get_near_minimum(int fit_id, double** level, double** chi2r, double** mass, int* n_points, int* status) {return execute_with_catch([&]() {
+    return get_landscape(get_em_fit(fit_id).em_info.near_minimum, level, chi2r, mass, n_points);
 }, status);}
