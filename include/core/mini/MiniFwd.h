@@ -14,6 +14,7 @@ namespace ausaxs::mini {
         SCAN,
         LIMITED_SCAN,
         LEVENBERG_MARQUARDT,
-        DEFAULT=LEVENBERG_MARQUARDT
+        GRID_LEVENBERG_MARQUARDT,
+        DEFAULT=GRID_LEVENBERG_MARQUARDT
     };
 }

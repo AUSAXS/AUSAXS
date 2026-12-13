@@ -7,6 +7,7 @@
 #include <mini/detail/Parameter.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -20,6 +21,10 @@ namespace {
     constexpr double xtol = 1e-10;      // stop when a step moves every parameter by less than this fraction of its scale
     constexpr double lambda_max = 1e16; // damping this strong means no step can lower chi2 any further
     const double sqrt_eps = std::sqrt(std::numeric_limits<double>::epsilon());
+
+    constexpr double flat_tol = 1e-6;   // a bound is flat if, to first order, crossing its whole span changes chi2 by less than this fraction
+    constexpr std::array escape_steps{0.02, 0.1, 0.3}; // inward probes from a flat bound, as fractions of the span
+    constexpr int max_escapes = 3;      // how many times a converged fit may leave a flat bound
 
     /**
      * @brief Solve A x = b for a small symmetric positive definite matrix by Cholesky decomposition.
@@ -88,10 +93,11 @@ Result LevenbergMarquardt::minimize_override() {
     const int m = static_cast<int>(r.size());
     std::vector<double> J(m*n);         // column-major, J[j*m + i] = dr_i/dx_j
     std::vector<double> A(n*n, 0), g(n, 0);
-    double lambda = 1e-3, nu = 2;
-    bool converged = false;
-    while (!converged && fevals < budget) {
-        // forward-difference Jacobian, stepping inwards from an upper bound
+    bool linearized_at_x = false;       // whether J, A and g belong to the current x
+
+    // forward-difference Jacobian, stepping inwards from an upper bound, and the normal equations A = J^T J, g = J^T r,
+    // so the gradient of chi2 is 2g
+    auto linearize = [&] () {
         for (int j = 0; j < n; ++j) {
             double h = sqrt_eps*std::max(std::abs(x[j]), typ[j]);
             if (hi[j] < x[j] + h) {h = -h;}
@@ -100,78 +106,121 @@ Result LevenbergMarquardt::minimize_override() {
             auto [rh, _] = evaluate(xh);
             for (int i = 0; i < m; ++i) {J[j*m+i] = (rh[i] - r[i])/h;}
         }
-
-        // normal equations: A = J^T J, g = J^T r, so the gradient of chi2 is 2g
         for (int a = 0; a < n; ++a) {
             g[a] = std::inner_product(J.begin()+a*m, J.begin()+(a+1)*m, r.begin(), 0.0);
             for (int b = 0; b <= a; ++b) {
                 A[a*n+b] = A[b*n+a] = std::inner_product(J.begin()+a*m, J.begin()+(a+1)*m, J.begin()+b*m, 0.0);
             }
         }
+        linearized_at_x = true;
+    };
 
-        // freeze parameters sitting on a bound with the descent direction -g pointing out of the box
-        std::vector<int> free;
-        double gmax = 0, dmax = 0;
-        for (int j = 0; j < n; ++j) {
-            if ((x[j] <= lo[j] && 0 < g[j]) || (hi[j] <= x[j] && g[j] < 0)) {continue;}
-            free.push_back(j);
-            gmax = std::max(gmax, std::abs(g[j])*std::max(std::abs(x[j]), typ[j]));
-            dmax = std::max(dmax, A[j*n+j]);
+    bool converged = false;
+    for (int escapes = 0;; ++escapes) {
+        double lambda = 1e-3, nu = 2;
+        converged = false;
+        while (!converged && fevals < budget) {
+            linearize();
+
+            // freeze parameters sitting on a bound with the descent direction -g pointing out of the box
+            std::vector<int> free;
+            double gmax = 0, dmax = 0;
+            for (int j = 0; j < n; ++j) {
+                if ((x[j] <= lo[j] && 0 < g[j]) || (hi[j] <= x[j] && g[j] < 0)) {continue;}
+                free.push_back(j);
+                gmax = std::max(gmax, std::abs(g[j])*std::max(std::abs(x[j]), typ[j]));
+                dmax = std::max(dmax, A[j*n+j]);
+            }
+            if (free.empty() || gmax <= gtol*F) {converged = true; break;}
+
+            // find a step which lowers chi2, adjusting the damping as we go
+            const int k = static_cast<int>(free.size());
+            const double dmin = 1e-12*dmax;
+            bool accepted = false;
+            while (!accepted && !converged && fevals < budget) {
+                // Marquardt's damping: (A + lambda diag(A)) d = -g
+                std::vector<double> M(k*k), d(k);
+                for (int a = 0; a < k; ++a) {
+                    for (int b = 0; b < k; ++b) {M[a*k+b] = A[free[a]*n+free[b]];}
+                    M[a*k+a] += lambda*std::max(A[free[a]*n+free[a]], dmin);
+                    d[a] = -g[free[a]];
+                }
+                if (!cholesky_solve(std::move(M), d, k)) {
+                    lambda *= nu; nu *= 2;
+                    converged = lambda_max < lambda;
+                    continue;
+                }
+
+                // project the step onto the box
+                auto xn = x;
+                std::vector<double> s(n, 0);
+                bool small = true;
+                for (int a = 0; a < k; ++a) {
+                    int j = free[a];
+                    xn[j] = std::clamp(x[j] + d[a], lo[j], hi[j]);
+                    s[j] = xn[j] - x[j];
+                    small &= std::abs(s[j]) <= xtol*(std::abs(x[j]) + typ[j]);
+                }
+                if (small) {converged = true; break;}
+
+                // the reduction predicted by the linearized model, F - |r + Js|^2
+                double pred = 0;
+                for (int a = 0; a < n; ++a) {
+                    pred -= 2*g[a]*s[a];
+                    for (int b = 0; b < n; ++b) {pred -= s[a]*A[a*n+b]*s[b];}
+                }
+
+                auto [rn, Fn] = evaluate(xn);
+                double rho = 0 < pred ? (F - Fn)/pred : -1;
+                if (0 < rho) {
+                    converged = F - Fn <= ftol*F;
+                    x = std::move(xn);
+                    r = std::move(rn);
+                    F = Fn;
+                    linearized_at_x = false;
+                    lambda *= std::max(1./3, 1 - std::pow(2*rho - 1, 3)); // Nielsen's update
+                    nu = 2;
+                    accepted = true;
+                } else {
+                    lambda *= nu; nu *= 2;
+                    converged = lambda_max < lambda;
+                }
+            }
         }
-        if (free.empty() || gmax <= gtol*F) {converged = true; break;}
 
-        // find a step which lowers chi2, adjusting the damping as we go
-        const int k = static_cast<int>(free.size());
-        const double dmin = 1e-12*dmax;
-        bool accepted = false;
-        while (!accepted && !converged && fevals < budget) {
-            // Marquardt's damping: (A + lambda diag(A)) d = -g
-            std::vector<double> M(k*k), d(k);
-            for (int a = 0; a < k; ++a) {
-                for (int b = 0; b < k; ++b) {M[a*k+b] = A[free[a]*n+free[b]];}
-                M[a*k+a] += lambda*std::max(A[free[a]*n+free[a]], dmin);
-                d[a] = -g[free[a]];
-            }
-            if (!cholesky_solve(std::move(M), d, k)) {
-                lambda *= nu; nu *= 2;
-                converged = lambda_max < lambda;
-                continue;
-            }
+        // A parameter on a bound where chi2 is flat passes the gradient test without being at a minimum, since every point of
+        // that face is stationary. Probe inwards from such a bound, and continue from the first probe which lowers chi2.
+        if (!converged || max_escapes <= escapes) {break;}
+        auto on_bound = [&] (int j) {
+            double span = hi[j] - lo[j];
+            return parameters[j].bounds.has_value() && (x[j] <= lo[j] + 1e-9*span || hi[j] - 1e-9*span <= x[j]);
+        };
+        bool any_on_bound = false;
+        for (int j = 0; j < n; ++j) {any_on_bound |= on_bound(j);}
+        if (!any_on_bound) {break;}
+        if (!linearized_at_x) {linearize();} // the gradient test needs the gradient at the final point
 
-            // project the step onto the box
-            auto xn = x;
-            std::vector<double> s(n, 0);
-            bool small = true;
-            for (int a = 0; a < k; ++a) {
-                int j = free[a];
-                xn[j] = std::clamp(x[j] + d[a], lo[j], hi[j]);
-                s[j] = xn[j] - x[j];
-                small &= std::abs(s[j]) <= xtol*(std::abs(x[j]) + typ[j]);
-            }
-            if (small) {converged = true; break;}
-
-            // the reduction predicted by the linearized model, F - |r + Js|^2
-            double pred = 0;
-            for (int a = 0; a < n; ++a) {
-                pred -= 2*g[a]*s[a];
-                for (int b = 0; b < n; ++b) {pred -= s[a]*A[a*n+b]*s[b];}
-            }
-
-            auto [rn, Fn] = evaluate(xn);
-            double rho = 0 < pred ? (F - Fn)/pred : -1;
-            if (0 < rho) {
-                converged = F - Fn <= ftol*F;
-                x = std::move(xn);
-                r = std::move(rn);
-                F = Fn;
-                lambda *= std::max(1./3, 1 - std::pow(2*rho - 1, 3)); // Nielsen's update
-                nu = 2;
-                accepted = true;
-            } else {
-                lambda *= nu; nu *= 2;
-                converged = lambda_max < lambda;
+        bool moved = false;
+        for (int j = 0; j < n && !moved; ++j) {
+            if (!on_bound(j)) {continue;}
+            double span = hi[j] - lo[j];
+            bool at_lo = x[j] <= lo[j] + 1e-9*span;
+            if (flat_tol*F < std::abs(g[j])*span) {continue;}
+            for (double frac : escape_steps) {
+                auto xn = x;
+                xn[j] = at_lo ? lo[j] + frac*span : hi[j] - frac*span;
+                auto [rn, Fn] = evaluate(xn);
+                if (Fn < F) {
+                    x = std::move(xn);
+                    r = std::move(rn);
+                    F = Fn;
+                    linearized_at_x = false;
+                    moved = true;
+                    break;
+                }
             }
         }
+        if (!moved) {break;}
     }
 
     // parameter errors from the curvature, cov = (J^T J)^-1, using the most recent Jacobian

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <mini/Golden.h>
+#include <mini/GridLevenbergMarquardt.h>
 #include <mini/LevenbergMarquardt.h>
 #include <mini/LimitedScan.h>
 #include <mini/MinimumExplorer.h>
@@ -29,6 +30,8 @@ namespace ausaxs::mini {
                     return std::make_unique<LimitedScan>();
                 case algorithm::LEVENBERG_MARQUARDT:
                     return std::make_unique<LevenbergMarquardt>();
+                case algorithm::GRID_LEVENBERG_MARQUARDT:
+                    return std::make_unique<GridLevenbergMarquardt>();
                 default:
                     assert(false && "all::create_minimizer: Unknown minimizer type.");
                     std::unreachable();
