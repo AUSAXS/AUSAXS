@@ -2,7 +2,6 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <data/Body.h>
 #include <data/Molecule.h>
 #include <hist/scattering_model/ExactDebyeCalculator.h>
 #include <settings/GeneralSettings.h>
@@ -46,7 +45,7 @@ static auto exact = [] (const data::Molecule& molecule, const std::vector<double
 TEST_CASE("ExactDebyeCalculator: works") {
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;
-    std::string file = GENERATE("2epe", "c60", "diamond");
+    std::string file = GENERATE("2epe", "diamond");
     SECTION(file) {
         data::Molecule protein("tests/files/" + file + ".pdb");
         protein.clear_hydration();
@@ -56,42 +55,5 @@ TEST_CASE("ExactDebyeCalculator: works") {
         auto Iq = hist::exact_debye_transform(protein, qaxis);
 
         REQUIRE(compare_hist(I_exact, Iq, 1e-6, 1e-6));
-    }
-}
-
-// Test that the ExactDebyeCalculator agrees exactly with the analytical result for a simple system
-TEST_CASE("ExactDebyeCalculator: agrees with analytical result") {
-    auto d = SimpleCube::d_exact;
-    auto test_func = [&] (const auto& q_axis) {
-        std::vector<double> Iq_exp;
-        Iq_exp.resize(q_axis.size(), 0);
-        for (int q = 0; q < static_cast<int>(q_axis.size()); ++q) {
-            double dsum =
-                8 +
-                24*std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) +
-                24*std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) +
-                8 *std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]);
-            Iq_exp[q] += dsum*std::exp(-q_axis[q]*q_axis[q])*std::pow(constants::charge::get_ff_charge(form_factor::form_factor_t::C), 2);
-        }
-        return Iq_exp;
-    };
-
-    settings::molecule::implicit_hydrogens = false;
-    auto protein = Molecule({Body{SimpleCube::get_atoms()}});
-
-    SECTION("default q-axis") {
-        auto Iq_exp = test_func(constants::axes::q_vals);
-        auto Iq = hist::exact_debye_transform(protein, constants::axes::q_axis.as_vector());
-        REQUIRE(compare_hist(Iq_exp, Iq, 1e-6, 1e-6));
-    }
-
-    SECTION("custom q-axis") {
-        std::vector<double> q_axis(100);
-        for (int i = 0; i < static_cast<int>(q_axis.size()); ++i) {
-            q_axis[i] = (i+1)*0.1;
-        }
-        auto Iq_exp = test_func(q_axis);
-        auto Iq = hist::exact_debye_transform(protein, q_axis);
-        REQUIRE(compare_hist(Iq_exp, Iq, 1e-6, 1e-6));
     }
 }

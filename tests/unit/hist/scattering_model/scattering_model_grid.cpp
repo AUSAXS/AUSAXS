@@ -4,7 +4,6 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <data/Molecule.h>
-#include <dataset/Dataset.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <form_factor/xray/XrayFormFactor.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGrid.h>
@@ -14,44 +13,13 @@
 #include <hist/scattering_model/ScatteringModelGridScalable.h>
 #include <hist/scattering_model/ScatteringModelGridSurface.h>
 #include <numbers>
-#include <plots/All.h>
 #include <settings/All.h>
 
 #include <support/grid_debug.h>
 #include <support/hist_test_helper.h>
 
-
 using namespace ausaxs;
 using namespace ausaxs::data;
-
-TEST_CASE("ScatteringModelGrid::volumes", "[manual]") {
-    settings::general::verbose = false;
-    data::Molecule protein("tests/files/2epe.pdb");
-
-    std::vector<double> volumes;
-    std::vector<double> rxs;
-    for (double rx = 0.1; rx < 1; rx += 0.1) {
-        settings::grid::cell_width = rx;
-        settings::grid::exv::width = rx;
-        protein.clear_grid();
-        volumes.push_back(protein.get_volume_grid());
-        rxs.push_back(rx);
-
-        // hist::ScatteringModelGrid::regenerate_table();
-        // auto h = hist::HistogramManagerMTFFGrid(&protein).calculate_all();
-        // auto h_cast = static_cast<hist::ScatteringModelGrid*>(h.get());
-        // auto ffx = h_cast->get_ff_table().index(form_factor::exv_bin, form_factor::exv_bin);
-
-        // auto gridx = protein.get_grid()->generate_excluded_volume();
-        // volumes.push_back(gridx.size()*ffx.evaluate(0)/constants::charge::density::water);
-        // rxs.push_back(rx);
-
-        // CHECK_THAT(V, Catch::Matchers::WithinRel(protein.get_volume_grid(), 1e-1));
-    }
-
-    Dataset dataset{rxs, volumes};
-    plots::PlotDataset::quick_plot(dataset, plots::PlotOptions({{"xlabel", "Grid width [Å]"}, {"ylabel", "Volume [Å³]"}, {"color", style::color::blue}}), "scattering_model_grid_volumes.png");
-}
 
 static auto calc_scat = [] (double k) {
     const auto& q_axis = constants::axes::q_vals;
@@ -94,30 +62,6 @@ static auto calc_scat = [] (double k) {
             cx*cx*24*std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) + 
             cx*cx*24*std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) + 
             cx*cx*8*std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]);
-
-        // if (q==0) {
-        //     std::cout << "aasum: " << aasum << std::endl;
-        //     std::cout << "\t9*1" << std::endl;
-        //     std::cout << "\t16*sin(" << q_axis[q] << "*" << d[1] << ")/(" << q_axis[q] << "*" << d[1] << ") = " << std::sin(q_axis[q]*d[1])/(q_axis[q]*d[1]) << std::endl;
-        //     std::cout << "\t24*sin(" << q_axis[q] << "*" << d[2] << ")/(" << q_axis[q] << "*" << d[2] << ") = " << std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) << std::endl;
-        //     std::cout << "\t24*sin(" << q_axis[q] << "*" << d[3] << ")/(" << q_axis[q] << "*" << d[3] << ") = " << std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) << std::endl;
-        //     std::cout << "\t8*sin(" << q_axis[q] << "*" << d[4] << ")/(" << q_axis[q] << "*" << d[4] << ") = " << std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]) << std::endl;
-
-        //     std::cout << "axsum: " << axsum << std::endl;
-        //     std::cout << "\t1" << std::endl;
-        //     std::cout << "\t" << 8*k << std::endl;
-        //     std::cout << "\t" << 24*k << "*sin(" << q_axis[q] << "*" << d[2] << ")/(" << q_axis[q] << "*" << d[2] << ") = " << std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) << std::endl;
-        //     std::cout << "\t" << 24*k << "*sin(" << q_axis[q] << "*" << d[3] << ")/(" << q_axis[q] << "*" << d[3] << ") = " << std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) << std::endl;
-        //     std::cout << "\t" << 8*k << " *sin(" << q_axis[q] << "*" << d[4] << ")/(" << q_axis[q] << "*" << d[4] << ") = " << std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]) << std::endl;
-
-        //     std::cout << "xxsum: " << xxsum << std::endl;
-        //     std::cout << "\t1" << std::endl;
-        //     std::cout << "\t" << 8*k*k << std::endl;
-        //     std::cout << "\t" << 16 << "*sin(" << q_axis[q] << "*" << d[1] << ")/(" << q_axis[q] << "*" << d[1] << ") = " << k*k*std::sin(q_axis[q]*d[1])/(q_axis[q]*d[1]) << std::endl;
-        //     std::cout << "\t" << 24*k*k << "*sin(" << q_axis[q] << "*" << d[2] << ")/(" << q_axis[q] << "*" << d[2] << ") = " << std::sin(q_axis[q]*d[2])/(q_axis[q]*d[2]) << std::endl;
-        //     std::cout << "\t" << 24*k*k << "*sin(" << q_axis[q] << "*" << d[3] << ")/(" << q_axis[q] << "*" << d[3] << ") = " << std::sin(q_axis[q]*d[3])/(q_axis[q]*d[3]) << std::endl;
-        //     std::cout << "\t" << 8*k*k << "*sin(" << q_axis[q] << "*" << d[4] << ")/(" << q_axis[q] << "*" << d[4] << ") = " << std::sin(q_axis[q]*d[4])/(q_axis[q]*d[4]) << std::endl;
-        // }
 
         Iq_exp[q] += aasum*std::pow(ff_C.evaluate(q_axis[q]), 2);               // + aa
         Iq_exp[q] -= 2*axsum*ff_C.evaluate(q_axis[q])*ffx.evaluate(q_axis[q]);  // -2ax
