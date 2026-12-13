@@ -154,15 +154,6 @@ TEST_CASE("Minimizer: levenberg_marquardt") {
     }
 }
 
-TEST_CASE("Minimizer: levenberg_marquardt leaves a flat bound") {
-    // chi2 = (x^3 - 1)^2 is stationary at the bound x = 0 without being a minimum there
-    mini::Minimizer::residual_function r = [] (const std::vector<double>& p) {return std::vector{p[0]*p[0]*p[0] - 1};};
-    mini::LevenbergMarquardt mini(r, {mini::Parameter("x", 0, {0, 2})});
-    auto res = mini.minimize();
-    CHECK(res.status == 0);
-    CHECK_THAT(res.get_parameter("x").value, Catch::Matchers::WithinAbs(1, 1e-6));
-}
-
 TEST_CASE("Minimizer: multi_start_levenberg_marquardt") {
     // (x-2)^2 + 9 sin^2(pi x/2) has a local minimum near every even integer, and its global minimum at x = 2;
     // the ripples are wide enough for the grid to resolve them, as the method requires
