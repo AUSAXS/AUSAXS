@@ -4,7 +4,6 @@ add_custom_target(feature_tests)
 set(REPORT_DIR "${CMAKE_BINARY_DIR}/tests/reports")
 set(TEST_BIN_DIR "${CMAKE_BINARY_DIR}/tests/feature/bin")
 foreach(test ${TEST_SRC})
-	# the tests of a class live in one <class>.cpp; a topic file (<class>.<topic>.cpp) is only for a test file that would otherwise pass ~1k lines
 	# LAST_ONLY keeps the topic in the target name (grid.volume_consistency.cpp -> ftest_grid.volume_consistency)
 	cmake_path(GET test STEM LAST_ONLY testname)
 	set(name "ftest_${testname}")
