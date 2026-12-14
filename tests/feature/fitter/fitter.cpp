@@ -165,6 +165,13 @@ TEST_CASE("fitter: correct dof") {
         CHECK(fitter.fit_chi2_only() == res->fval);
     }
 
+    SECTION("no hydration shell") {
+        settings::fit::fit_hydration = true;
+        protein.clear_hydration();
+        fitter::SmartFitter fitter(data, protein.get_histogram());
+        REQUIRE(fitter.fit()->dof == size-2);
+    }
+
     SECTION("SmartFitter") {
         auto fit_and_check = [size, &protein, &data] (int dof) {
             fitter::SmartFitter fitter(data);
