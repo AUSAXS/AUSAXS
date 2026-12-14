@@ -92,7 +92,6 @@ TEST_CASE("Distribution3D: triangular") {
         const auto& t = tri.index(i, j, k);
         const auto& s = square.index(std::min(i, j), std::max(i, j), k);
         CHECK(t.value == s.value);
-        CHECK(t.count == s.count);
         CHECK(t.bin_center == s.bin_center);
     }}}
     hist::Distribution3D<Tri> plain(tri);

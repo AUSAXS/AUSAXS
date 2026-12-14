@@ -69,8 +69,8 @@ std::unique_ptr<IScatteringModel> HistogramManagerMTFFGridSurface::calculate_all
     p_xx.interior = std::move(p_xx_lattice.first);
     p_xx.surface  = std::move(p_xx_lattice.second);
     p_xx.cross    = std::move(p_xx_lattice.cross);
-    p_xx.interior.add_index(0, detail::WeightedEntry(data_x_i.size(), data_x_i.size(), 0)); // self-correlations
-    p_xx.surface.add_index(0, detail::WeightedEntry(data_x_s.size(), data_x_s.size(), 0));  // self-correlations
+    p_xx.interior.add_index(0, detail::WeightedEntry(data_x_i.size(), 0)); // self-correlations
+    p_xx.surface.add_index(0, detail::WeightedEntry(data_x_s.size(), 0));  // self-correlations
     calculator.run();
 #else
     calculator.enqueue_calculate_self(data_x_i, xx_i);

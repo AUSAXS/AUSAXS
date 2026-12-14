@@ -242,7 +242,7 @@ void PartialHistogramManager<weighted_bins>::calc_self_correlation(int index) {
         total_weight += w*w;
     }
     if constexpr (weighted_bins) {
-        p_aa.add_index(0, WeightedEntry(total_weight, static_cast<std::int64_t>(total_weight), 0));
+        p_aa.add_index(0, WeightedEntry(total_weight, 0));
     } else {
         p_aa.add_index(0, total_weight);
     }
@@ -372,7 +372,7 @@ void PartialHistogramManager<weighted_bins>::calc_ww() {
     }
 
     if constexpr (weighted_bins) {
-        p_ww.add_index(0, WeightedEntry(total_weight, static_cast<std::int64_t>(total_weight), 0));
+        p_ww.add_index(0, WeightedEntry(total_weight, 0));
     } else {
         p_ww.add_index(0, total_weight);
     }

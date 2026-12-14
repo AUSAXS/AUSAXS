@@ -43,9 +43,9 @@ namespace {
         REQUIRE(compare_hist(expected.get_d_axis(), actual.get_weighted_axis(), settings::axes::bin_width, 0));
     }
 
-    double total_count(const WeightedDistribution1D& p) {
+    double total_value(const WeightedDistribution1D& p) {
         double sum = 0;
-        for (int i = 0; i < p.size(); ++i) {sum += static_cast<double>(p.index(i).count);}
+        for (int i = 0; i < p.size(); ++i) {sum += static_cast<double>(p.index(i).value);}
         return sum;
     }
 }
@@ -69,7 +69,7 @@ TEST_CASE("lattice::self_correlation: matches the pair loop") {
     double inv_bin_width = hist::detail::inv_bin_width();
     auto lattice = hist::detail::lattice::self_correlation(exv.interior_sites, {exv.spacing, exv.spacing, exv.spacing}, inv_bin_width, bin_count);
     int n = static_cast<int>(exv.interior.size());
-    CHECK(total_count(lattice) == static_cast<double>(n)*(n-1));
+    CHECK(total_value(lattice) == static_cast<double>(n)*(n-1));
 
     auto expected = pair_histogram(exv.interior);
     REQUIRE(compare_hist_approx(pair_counts(*expected, n), lattice.get_content()));

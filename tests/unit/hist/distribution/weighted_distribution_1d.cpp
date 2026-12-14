@@ -65,8 +65,8 @@ TEST_CASE("WeightedDistribution1D::get_content") {
 
 TEST_CASE("WeightedDistribution1D::add_index") {
     hist::WeightedDistribution1D dist(10);
-    hist::detail::WeightedEntry entry1(5, 1, 1.5);
-    hist::detail::WeightedEntry entry2(10, 2, 3.0);
+    hist::detail::WeightedEntry entry1(5, 1.5);
+    hist::detail::WeightedEntry entry2(10, 3.0);
     
     dist.add_index(0, entry1);
     dist.add_index(1, entry2);
@@ -88,14 +88,15 @@ TEST_CASE("WeightedDistribution1D::as_vector") {
 }
 
 TEST_CASE("WeightedDistribution1D::get_weighted_axis") {
+    const double w = settings::axes::bin_width;
     SECTION("basic weighted axis") {
         hist::WeightedDistribution1D dist(10);
         dist.index(0).add<1>(0.0f, 1);
-        dist.index(1).add<2>(1.25f, 1);
+        dist.index(1).add<2>(static_cast<float>(1.2*w), 1);
 
         auto weighted_bins = dist.get_weighted_axis();
-        REQUIRE_THAT(weighted_bins[0], Catch::Matchers::WithinAbs(0, 1e-3));
-        REQUIRE_THAT(weighted_bins[1], Catch::Matchers::WithinAbs(1.25, 1e-3));
+        REQUIRE_THAT(weighted_bins[0], Catch::Matchers::WithinAbs(0, 1e-6));
+        REQUIRE_THAT(weighted_bins[1], Catch::Matchers::WithinAbs(1.2*w, 1e-6));
     }
 
     SECTION("empty bins should return default axis values") {
@@ -109,25 +110,24 @@ TEST_CASE("WeightedDistribution1D::get_weighted_axis") {
         }
     }
 
-    SECTION("multiple increments should average correctly") {
+    SECTION("the mean distance is weighted by the pair weights") {
         hist::WeightedDistribution1D dist(10);
-        
-        // Add values to bin 2: distances 2.0 and 2.5, should average to 2.25
-        dist.index(2).add<1>(2.0f, 1);
-        dist.index(2).add<1>(2.5f, 1);
-        
-        auto weighted_bins = dist.get_weighted_axis();
-        REQUIRE_THAT(weighted_bins[2], Catch::Matchers::WithinAbs(2.25, 1e-3));
-    }
-}
+        dist.index(2).add<1>(static_cast<float>(1.9*w), 1);
+        dist.index(2).add<1>(static_cast<float>(2.3*w), 3);
 
-TEST_CASE("WeightedDistribution1D::set_bin_centers") {
-    hist::WeightedDistribution1D dist(5);
-    std::vector<double> centers{1.5, 2.5, 3.5, 4.5, 5.5};
-    dist.set_bin_centers(centers);
-    
-    auto weighted_axis = dist.get_weighted_axis();
-    CHECK(weighted_axis.size() == 5);
+        auto weighted_bins = dist.get_weighted_axis();
+        REQUIRE_THAT(weighted_bins[2], Catch::Matchers::WithinAbs(2.2*w, 1e-6));
+    }
+
+    SECTION("signed weights that nearly cancel stay inside the bin") {
+        hist::WeightedDistribution1D dist(10);
+        dist.index(2).add<1>(static_cast<float>(1.6*w), 1);
+        dist.index(2).add<1>(static_cast<float>(2.4*w), -0.999);
+
+        auto weighted_bins = dist.get_weighted_axis();
+        CHECK(1.5*w <= weighted_bins[2]);
+        CHECK(weighted_bins[2] <= 2.5*w);
+    }
 }
 
 TEST_CASE("WeightedDistribution1D::operator+=") {

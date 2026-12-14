@@ -43,19 +43,14 @@ const double& WeightedDistribution1D::get_content(int i) const {
 
 std::vector<double> WeightedDistribution1D::get_weighted_axis() const {
     auto d_vals = Axis(0, size()*settings::axes::bin_width, size()).as_vector();
+    const double half_width = settings::axes::bin_width/2;
     std::vector<double> weights(size());
     for (int i = 0; i < size(); i++) {
-        // NOLINTNEXTLINE - this is a small optimization to both avoid dividing by zero and correctly handle the case where count is zero
-        weights[i] = (!index(i).bin_center*d_vals[i] + index(i).bin_center)/(!index(i).count + index(i).count);
+        // the weight-weighted mean distance; signed weights that nearly cancel can place it outside the bin, so keep it inside
+        const auto& bin = index(i);
+        weights[i] = bin.value == 0 ? d_vals[i] : std::clamp(bin.bin_center/bin.value, d_vals[i] - half_width, d_vals[i] + half_width);
     }
     return weights;
-}
-
-void WeightedDistribution1D::set_bin_centers(const std::vector<double>& centers) {
-    assert(size() == static_cast<int>(centers.size()));
-    for (int i = 0; i < size(); i++) {
-        index(i).bin_center = centers[i];
-    }
 }
 
 WeightedDistribution1D& WeightedDistribution1D::operator+=(const WeightedDistribution1D& rhs) {

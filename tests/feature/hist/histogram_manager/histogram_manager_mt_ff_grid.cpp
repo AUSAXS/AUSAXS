@@ -309,6 +309,7 @@ TEST_CASE("HistogramManagerMTFFGrid: weighted_bins", "[gpu]") {
     }
 
     SECTION("real data") {
+        set_unity_charge(protein); // the plain manager weighs each bin's distances by the atom charges; the grid managers count them
         form_factor::manager::use_form_factors(protein);
         auto exv_grid = grid::exv::RawGridExv::create(protein.get_grid());
         std::vector<AtomFF> atoms(exv_grid.interior.size());

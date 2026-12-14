@@ -195,11 +195,10 @@ namespace {
                         } else {
                             distance = std::hypot(dxd*spacing[0], dyd*spacing[1], dzd*spacing[2]);
                         }
-                        // note that count is only 32 bits wide, exactly as in the pair loop this replaces
-                        auto count = static_cast<unsigned int>(std::llround(pairs));
+                        const double count = std::round(pairs);
                         auto index = static_cast<int32_t>(std::round(distance*inv_bin_width));
                         assert(index < static_cast<int32_t>(out.size()) && "lattice: distance bin out of range");
-                        out.add_index(index, WeightedEntry(count, count, count*distance));
+                        out.add_index(index, WeightedEntry(count, count*distance));
                     }
                 }
             }
