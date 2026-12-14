@@ -327,6 +327,7 @@ void Grid::remove_waters(const std::vector<bool>& to_remove) {
 }
 
 std::span<GridMember<AtomFF>> Grid::add(const Body& body, bool expand) {
+    assert(!body_start.contains(body.get_uid()) && "Grid::add: The body is already in the grid.");
     int start = static_cast<int>(a_members.size());
     body_start[body.get_uid()] = start;
     if (body.size_atom() == 0) {

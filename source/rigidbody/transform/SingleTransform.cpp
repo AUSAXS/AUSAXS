@@ -57,7 +57,6 @@ void SingleTransform::apply(
     // the symmetry deltas were generated from ibody's own symmetry list, and ibody is the body being moved
     if (par.symmetry_pars.has_value()) {apply_symmetry_delta(ibody, par.symmetry_pars.value());}
 
-    // re-add body and refresh grid
+    // put the body back into the grid
     rigidbody->refresh_grid();
-    rigidbody->molecule.get_grid()->add(body); // refresh_grid may reallocate the grid, so re-fetch the pointer
 }
