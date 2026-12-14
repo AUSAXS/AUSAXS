@@ -4,6 +4,7 @@
 #pragma once
 
 #include <api/pyausaxs/api_data.h>
+#include <api/pyausaxs/api_em.h>
 #include <api/pyausaxs/api_fit.h>
 #include <api/pyausaxs/api_form_factor.h>
 #include <api/pyausaxs/api_iterative_fit.h>
