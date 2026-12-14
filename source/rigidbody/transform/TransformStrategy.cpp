@@ -123,7 +123,7 @@ void TransformStrategy::apply(const parameter::BodyTransformParametersRelative& 
     // apply transformations
     auto& body = rigidbody->molecule.get_body(ibody);
     if (par.rotation.has_value() || par.translation.has_value()) {
-        body = rigidbody->conformation->initial_conformation[ibody];
+        body.set_conformation(rigidbody->conformation->initial_conformation[ibody]);
         rotate_and_translate(matrix::rotation_matrix(body_params.rotation), body_params.translation, body.get_cm(), body);
         restore_symmetry(ibody); // rebuilding from the initial conformation also reset the symmetries, so put the accumulated values back
     } // no transformation: nothing has touched the body, so it is already in the right state and is left alone
@@ -137,7 +137,7 @@ void TransformStrategy::apply(const parameter::BodyTransformParametersRelative& 
 
 void TransformStrategy::undo() {
     for (auto& body : bodybackup) {
-        rigidbody->molecule.get_body(body.index) = std::move(body.body);
+        rigidbody->molecule.get_body(body.index).set_conformation(body.body);
         rigidbody->conformation->absolute_parameters.parameters[body.index] = std::move(body.params);
     }
     bodybackup.clear();
