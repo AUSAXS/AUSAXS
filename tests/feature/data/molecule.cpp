@@ -148,29 +148,38 @@ TEST_CASE_METHOD(fixture, "Molecule::Molecule") {
 }
 
 TEST_CASE("Molecule::get_Rg") {
-    // tests without effective charge are compared against the electron Rg from CRYSOL
+    // tests without effective charge are compared against the electron Rg of the atoms from CRYSOL
     settings::general::verbose = false;
     settings::molecule::implicit_hydrogens = false;
 
     SECTION("2epe") {
         Molecule protein("tests/files/2epe.pdb");
-        REQUIRE_THAT(protein.get_Rg(), Catch::Matchers::WithinAbs(13.89, 0.01));
+        REQUIRE_THAT(protein.get_Rg(false), Catch::Matchers::WithinAbs(13.89, 0.01));
     }
 
     SECTION("6lyz") {
         Molecule protein("tests/files/6lyz.pdb");
-        REQUIRE_THAT(protein.get_Rg(), Catch::Matchers::WithinAbs(13.99, 0.01));
+        REQUIRE_THAT(protein.get_Rg(false), Catch::Matchers::WithinAbs(13.99, 0.01));
     }
 
     SECTION("LAR1-2") {
         Molecule protein("tests/files/LAR1-2.pdb");
-        REQUIRE_THAT(protein.get_Rg(), Catch::Matchers::WithinAbs(28.91, 0.02));
+        REQUIRE_THAT(protein.get_Rg(false), Catch::Matchers::WithinAbs(28.91, 0.02));
     }
 
     settings::molecule::allow_unknown_atoms = true;
     SECTION("SASDJQ4") {
         Molecule protein("tests/files/SASDJQ4.pdb");
-        REQUIRE_THAT(protein.get_Rg(), Catch::Matchers::WithinAbs(28.08, 0.02));
+        REQUIRE_THAT(protein.get_Rg(false), Catch::Matchers::WithinAbs(28.08, 0.02));
+    }
+
+    SECTION("hydrated equals waters as atoms") {
+        Molecule protein("tests/files/2epe.pdb");
+        protein.generate_new_hydration();
+        auto atoms = protein.get_atoms();
+        for (const auto& w : protein.get_waters()) {atoms.emplace_back(w.coordinates(), w.form_factor_type());}
+        Molecule merged({Body{atoms}});
+        REQUIRE_THAT(protein.get_Rg(), Catch::Matchers::WithinRel(merged.get_Rg(), 1e-9));
     }
 }
 
