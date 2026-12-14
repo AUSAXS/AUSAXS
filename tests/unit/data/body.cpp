@@ -533,6 +533,15 @@ TEST_CASE_METHOD(fixture, "Body::state") {
         protein.get_body(0).get_signaller()->modified_internal();
         CHECK(manager->get_internally_modified_bodies()[0] == true);
     }
+
+    SECTION("Body::set_conformation") {
+        Body moved = protein.get_body(0);
+        moved.translate(Vector3<double>(10, 0, 0));
+        protein.get_body(0).set_conformation(moved);
+        CHECK(protein.get_body(0).equals_content(moved));
+        CHECK(manager->get_externally_modified_bodies()[0] == true);
+        CHECK(manager->get_internally_modified_bodies()[0] == false);
+    }
 }
 
 TEST_CASE_METHOD(fixture, "Body::get_id") {

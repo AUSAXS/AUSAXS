@@ -198,6 +198,17 @@ double Body::get_absolute_mass(bool include_waters) const {
     return M;
 }
 
+void Body::set_conformation(const Body& conformation) {
+    assert(atoms.size() == conformation.atoms.size() && "Body::set_conformation: The conformation must hold the same atoms.");
+    assert(size_symmetry() == conformation.size_symmetry() && "Body::set_conformation: The conformation must have the same symmetries.");
+    atoms = conformation.atoms;
+    hydration = conformation.hydration->clone();
+    symmetries = conformation.symmetries->clone();
+    signal->modified_external();
+    signal->modified_hydration();
+    for (int i = 0; i < size_symmetry(); ++i) {signal->modified_symmetry(i);}
+}
+
 Body& Body::operator=(Body&& rhs) noexcept {
     atoms = std::move(rhs.atoms);
     metadata = std::move(rhs.metadata);

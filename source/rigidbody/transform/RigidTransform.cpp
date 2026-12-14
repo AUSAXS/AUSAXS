@@ -65,7 +65,7 @@ void RigidTransform::apply(
         for (int i = 0; i < static_cast<int>(group.bodies.size()); ++i) {
             int igroup = group.indices[i];
             auto& body_params = rigidbody->conformation->absolute_parameters.parameters[igroup];
-            *group.bodies[i] = rigidbody->conformation->initial_conformation[igroup];
+            group.bodies[i]->set_conformation(rigidbody->conformation->initial_conformation[igroup]);
             rotate_and_translate(matrix::rotation_matrix(body_params.rotation), body_params.translation, group.bodies[i]->get_cm(), *group.bodies[i]);
             restore_symmetry(igroup); // rebuilding from the initial conformation also reset the symmetries, so put the accumulated values back
         }
