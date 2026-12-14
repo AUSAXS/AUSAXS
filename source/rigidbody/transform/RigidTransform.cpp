@@ -74,11 +74,8 @@ void RigidTransform::apply(
     // apply the symmetry deltas to the body they were generated for
     if (par.symmetry_pars.has_value()) {apply_symmetry_delta(ibody, par.symmetry_pars.value());}
 
-    // re-add bodies and refresh grid
+    // put the bodies back into the grid
     rigidbody->refresh_grid();
-    // refresh_grid may reallocate the grid, so re-fetch the pointer
-    for (auto & bodie : group.bodies) {rigidbody->molecule.get_grid()->add(*bodie);}
-    if (symmetry_outside_group) {rigidbody->molecule.get_grid()->add(rigidbody->molecule.get_body(ibody));}
 }
 
 TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDistanceConstraint> pivot) {

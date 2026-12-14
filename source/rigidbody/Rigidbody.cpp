@@ -95,6 +95,10 @@ void Rigidbody::refresh_grid() {
         grid_bounds.x.min < water_bounds.first.x() && grid_bounds.x.max > water_bounds.second.x() &&
         grid_bounds.y.min < water_bounds.first.y() && grid_bounds.y.max > water_bounds.second.y() &&
         grid_bounds.z.min < water_bounds.first.z() && grid_bounds.z.max > water_bounds.second.z()) {
+        // the grid still fits, so only the bodies taken out of it to be moved have to be put back
+        for (const auto& body : molecule.get_bodies()) {
+            if (!grid->body_start.contains(body.get_uid())) {grid->add(body);}
+        }
         return;
     }
 

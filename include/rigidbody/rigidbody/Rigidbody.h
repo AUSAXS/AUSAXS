@@ -32,8 +32,8 @@ namespace ausaxs::rigidbody {
         std::shared_ptr<parameter::ParameterGenerationStrategy> parameter_generator;
 
         /**
-         * @brief Refresh the grid of the molecule if necessary. 
-         *        This guarantees that there is room for the current conformation. 
+         * @brief Bring the grid up to date with the current conformation: rebuild it if the molecule no longer fits, and
+         *        otherwise add back the bodies removed from it. Afterwards the grid holds every body exactly once.
          */
         void refresh_grid();
     };
