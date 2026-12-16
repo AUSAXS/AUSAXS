@@ -3,6 +3,7 @@ add_library(ausaxs_api OBJECT
 
     "api_helper.cpp"
     "api_sasview.cpp"
+    "api_shape2sas.cpp"
 
     "pyausaxs/api_data.cpp"
     "pyausaxs/api_em.cpp"
