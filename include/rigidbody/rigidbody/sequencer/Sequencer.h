@@ -10,7 +10,6 @@
 #include <rigidbody/controller/IController.h>
 #include <rigidbody/sequencer/detail/BodyNameRegistry.h>
 #include <rigidbody/sequencer/elements/LoopElement.h>
-#include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
 
 #include <memory>
 #include <string>
@@ -81,7 +80,7 @@ namespace ausaxs::rigidbody::sequencer {
             /**
              * @brief Resolve a name to the (body, symmetry, replica) selector it refers to. Accepts any known name, including a symmetry replica's tag.
              */
-            detail::BodySymmetrySelector _get_body_index(std::string_view name) const;
+            rigidbody::detail::BodySymmetrySelector _get_body_index(std::string_view name) const;
 
             /**
              * @brief Resolve a name to a base body's index. Throws if the name refers to a symmetry replica.

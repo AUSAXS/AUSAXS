@@ -4,8 +4,7 @@
 #pragma once
 
 #include <rigidbody/constraints/DistanceConstraint.h>
-
-#include <utility>
+#include <rigidbody/detail/BodySymmetrySelector.h>
 
 namespace ausaxs::rigidbody::constraints {
     /**
@@ -15,17 +14,13 @@ namespace ausaxs::rigidbody::constraints {
         public:
             /**
              * @param rigidbody The system this constraint belongs to.
-             * @param ibody1 Index of the first body.
+             * @param body1 The first body, or one of its symmetry copies.
              * @param iatom1 Index of the first atom in body1.
-             * @param ibody2 Index of the second body.
+             * @param body2 The second body, or one of its symmetry copies.
              * @param iatom2 Index of the second atom in body2.
-             * @param isym1 Symmetry and replica index for body1 (default: the body itself).
-             * @param isym2 Symmetry and replica index for body2 (default: the body itself).
              */
             DistanceConstraintAtom(
-                observer_ptr<const Rigidbody> rigidbody,
-                int ibody1, int iatom1, int ibody2, int iatom2,
-                std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1}
+                observer_ptr<const Rigidbody> rigidbody, detail::BodySymmetrySelector body1, int iatom1, detail::BodySymmetrySelector body2, int iatom2
             );
             ~DistanceConstraintAtom() override = default;
     };

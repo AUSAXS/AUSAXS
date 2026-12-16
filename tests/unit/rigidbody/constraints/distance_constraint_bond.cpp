@@ -48,8 +48,8 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintBond::constructor") {
     SECTION("selects the closest C-C pair between the two bodies") {
         constraints::DistanceConstraintBond c(&rb, 0, 1);
         // a1(-1,-1,-1) to a3(-1,-1,1): dist=2 is the closest pair (found first)
-        CHECK(c.anchor1.ibody == 0);
-        CHECK(c.anchor2.ibody == 1);
+        CHECK(c.anchor1.body.body == 0);
+        CHECK(c.anchor2.body.body == 1);
         CHECK_THAT(c.anchor1.position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
         CHECK_THAT(c.anchor2.position(rb).distance(a3.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
         CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(2.0, 1e-9));
@@ -124,7 +124,7 @@ TEST_CASE("DistanceConstraintBond: prefers sequential C-alpha pairs") {
 
     // index of the atom an anchor was placed at
     auto anchored_atom = [&rigidbody] (const constraints::Anchor& anchor) {
-        const auto& atoms = rigidbody.molecule.get_body(anchor.ibody).get_atoms();
+        const auto& atoms = rigidbody.molecule.get_body(anchor.body.body).get_atoms();
         auto position = anchor.position(rigidbody);
         auto it = std::ranges::find_if(atoms, [&position] (const AtomFF& atom) {return atom.coordinates().distance(position) < 1e-6;});
         REQUIRE(it != atoms.end());
@@ -134,8 +134,8 @@ TEST_CASE("DistanceConstraintBond: prefers sequential C-alpha pairs") {
     for (const auto& c : constraints) {
         int iatom1 = anchored_atom(c->anchor1);
         int iatom2 = anchored_atom(c->anchor2);
-        const auto& md1 = rigidbody.molecule.get_body(c->anchor1.ibody).get_metadata();
-        const auto& md2 = rigidbody.molecule.get_body(c->anchor2.ibody).get_metadata();
+        const auto& md1 = rigidbody.molecule.get_body(c->anchor1.body.body).get_metadata();
+        const auto& md2 = rigidbody.molecule.get_body(c->anchor2.body.body).get_metadata();
         REQUIRE((md1 && md1->backbone && md1->residue_seq));
         REQUIRE((md2 && md2->backbone && md2->residue_seq));
 

@@ -106,13 +106,13 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     REQUIRE(c != nullptr);
 
     SECTION("the anchors reference the two distinct bodies") {
-        CHECK(c->anchor1.ibody == 0);
-        CHECK(c->anchor2.ibody == 1);
+        CHECK(c->anchor1.body.body == 0);
+        CHECK(c->anchor2.body.body == 1);
     }
 
     SECTION("both anchors are on real (non-symmetry) bodies") {
-        CHECK((c->anchor1.isymmetry == -1 && c->anchor1.ireplica == 0));
-        CHECK((c->anchor2.isymmetry == -1 && c->anchor2.ireplica == 0));
+        CHECK((c->anchor1.body.symmetry == -1 && c->anchor1.body.replica == 0));
+        CHECK((c->anchor2.body.symmetry == -1 && c->anchor2.body.replica == 0));
     }
 }
 
@@ -138,16 +138,16 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     REQUIRE(c != nullptr);
 
     SECTION("both constrained atoms belong to body 0") {
-        CHECK(c->anchor1.ibody == 0);
-        CHECK(c->anchor2.ibody == 0);
+        CHECK(c->anchor1.body.body == 0);
+        CHECK(c->anchor2.body.body == 0);
     }
 
     SECTION("the first anchor tracks the first symmetry, first replica") {
-        CHECK((c->anchor1.isymmetry == 0 && c->anchor1.ireplica == 1));
+        CHECK((c->anchor1.body.symmetry == 0 && c->anchor1.body.replica == 1));
     }
 
     SECTION("the second anchor is on a real (non-symmetry) body") {
-        CHECK((c->anchor2.isymmetry == -1 && c->anchor2.ireplica == 0));
+        CHECK((c->anchor2.body.symmetry == -1 && c->anchor2.body.replica == 0));
     }
 }
 
@@ -174,12 +174,12 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     REQUIRE(c != nullptr);
 
     SECTION("body indices reference the two distinct bodies") {
-        CHECK(c->anchor1.ibody == 0);
-        CHECK(c->anchor2.ibody == 1);
+        CHECK(c->anchor1.body.body == 0);
+        CHECK(c->anchor2.body.body == 1);
     }
 
     SECTION("both anchors track the first symmetry, first replica of their respective bodies") {
-        CHECK((c->anchor1.isymmetry == 0 && c->anchor1.ireplica == 1));
-        CHECK((c->anchor2.isymmetry == 0 && c->anchor2.ireplica == 1));
+        CHECK((c->anchor1.body.symmetry == 0 && c->anchor1.body.replica == 1));
+        CHECK((c->anchor2.body.symmetry == 0 && c->anchor2.body.replica == 1));
     }
 }

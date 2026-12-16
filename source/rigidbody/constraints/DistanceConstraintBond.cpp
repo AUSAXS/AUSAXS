@@ -153,7 +153,7 @@ namespace {
             case BondSearch::Failure::None:
                 break;
         }
-        return {Anchor::at_atom(rigidbody, ibody1, result.iatom1), Anchor::at_atom(rigidbody, ibody2, result.iatom2)};
+        return {Anchor::at_atom(rigidbody, {.body = ibody1}, result.iatom1), Anchor::at_atom(rigidbody, {.body = ibody2}, result.iatom2)};
     }
 }
 

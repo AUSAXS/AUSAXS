@@ -107,9 +107,9 @@ int rigidbody_get_preview_structure(
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
     // endpoints are reported as atoms of copy 0, so each anchor is represented by the atom nearest to it
     auto nearest_atom = [&] (const rigidbody::constraints::Anchor& anchor) {
-        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[anchor.ibody].get_atoms();
+        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[anchor.body.body].get_atoms();
         auto nearest = std::ranges::min_element(atoms, {}, [&] (const data::AtomFF& atom) {return atom.coordinates().distance2(anchor.local);});
-        return body_atom0_starts[anchor.ibody] + static_cast<int>(std::distance(atoms.begin(), nearest));
+        return body_atom0_starts[anchor.body.body] + static_cast<int>(std::distance(atoms.begin(), nearest));
     };
     auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
         int idx1 = nearest_atom(c->anchor1);

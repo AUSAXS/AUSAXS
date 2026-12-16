@@ -12,12 +12,12 @@
 using namespace ausaxs;
 using namespace ausaxs::rigidbody;
 using namespace ausaxs::rigidbody::factory;
-using namespace ausaxs::rigidbody::sequencer::detail;
+using namespace ausaxs::rigidbody::detail;
 
 std::unique_ptr<constraints::Constraint> factory::create_constraint_cm(
     observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2
 ) {
-    return std::make_unique<constraints::DistanceConstraintCM>(owner, body1.body, body2.body, std::pair{body1.symmetry, body1.replica}, std::pair{body2.symmetry, body2.replica});
+    return std::make_unique<constraints::DistanceConstraintCM>(owner, body1, body2);
 }
 
 std::unique_ptr<constraints::Constraint> factory::create_constraint_bond(
@@ -29,26 +29,17 @@ std::unique_ptr<constraints::Constraint> factory::create_constraint_bond(
 std::unique_ptr<constraints::Constraint> factory::create_constraint_attractor(
     observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2, double target_distance
 ) {
-    return std::make_unique<constraints::AttractorConstraint>(
-        owner, target_distance, 
-        body1.body, body2.body, std::pair{body1.symmetry, body1.replica}, std::pair{body2.symmetry, body2.replica}
-    );
+    return std::make_unique<constraints::AttractorConstraint>(owner, target_distance, body1, body2);
 }
 
 std::unique_ptr<constraints::Constraint> factory::create_constraint_repeller(
     observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2, double target_distance
 ) {
-    return std::make_unique<constraints::RepellerConstraint>(
-        owner, target_distance, 
-        body1.body, body2.body, std::pair{body1.symmetry, body1.replica}, std::pair{body2.symmetry, body2.replica}
-    );
+    return std::make_unique<constraints::RepellerConstraint>(owner, target_distance, body1, body2);
 }
 
 std::unique_ptr<constraints::Constraint> factory::create_constraint(
     observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2, int iatom1, int iatom2
 ) {
-    return std::make_unique<constraints::DistanceConstraintAtom>(
-        owner, body1.body, iatom1, body2.body, iatom2, 
-        std::pair{body1.symmetry, body1.replica}, std::pair{body2.symmetry, body2.replica}
-    );
+    return std::make_unique<constraints::DistanceConstraintAtom>(owner, body1, iatom1, body2, iatom2);
 }

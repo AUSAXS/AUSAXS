@@ -429,7 +429,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
 
         // translate
         rigidbody::transform::SingleTransform transform(&rigidbody);
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.ibody);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         transform.undo();
@@ -437,7 +437,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.ibody);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 1, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1, -3, -1));
         transform.undo();
@@ -461,7 +461,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
 
         // single-body translate
         rigidbody::transform::RigidTransform transform(&rigidbody);
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.ibody);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         transform.undo();
@@ -469,7 +469,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // single-body rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.ibody);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 1, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1, -3, -1));
         transform.undo();
@@ -477,7 +477,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // multi-body translate
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->anchor1.ibody);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         CHECK(rigidbody.molecule.get_body(1).get_atom(0).coordinates() == Vector3<double>(2, -1, -1));
@@ -489,7 +489,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(1).get_atom(1).coordinates() == Vector3<double>( 1,  1, -1));
 
         // multi-body rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->anchor1.ibody);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->anchor1.body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 5, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>( 3, -3, -1));
         CHECK(rigidbody.molecule.get_body(1).get_atom(0).coordinates() == Vector3<double>( 5, -1, -1));
@@ -513,7 +513,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         rigidbody::transform::RigidTransform transform(&rigidbody);
 
         // Apply a rotation then check that parameters can reconstruct
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.ibody);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->anchor1.body.body);
 
         for (int ibody = 0; ibody < rigidbody.molecule.size_body(); ++ibody) {
             auto& current_body = rigidbody.molecule.get_body(ibody);
@@ -642,7 +642,7 @@ TEST_CASE_METHOD(fixture, "SingleTransform::apply: moves the selected body, whic
     auto& manager = rigidbody.constraints;
     manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 0));
     auto* constraint = manager->discoverable_constraints[0].get();
-    REQUIRE(constraint->anchor1.ibody == 1);
+    REQUIRE(constraint->anchor1.body.body == 1);
 
     auto coords = [&] (int ibody) {
         std::vector<Vector3<double>> out;
@@ -654,7 +654,7 @@ TEST_CASE_METHOD(fixture, "SingleTransform::apply: moves the selected body, whic
     for (int selected : {0, 1}) {
         int other = 1 - selected;
         auto before_sel = coords(selected), before_other = coords(other);
-        Vector3<double> pivot = (constraint->anchor1.ibody == selected ? constraint->anchor2 : constraint->anchor1).position(rigidbody);
+        Vector3<double> pivot = (constraint->anchor1.body.body == selected ? constraint->anchor2 : constraint->anchor1).position(rigidbody);
 
         // translate: the selected body moves, the other one does not
         transform.apply({{1, 0, 0}, {0, 0, 0}}, constraint, selected);

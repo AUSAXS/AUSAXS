@@ -4,8 +4,7 @@
 #pragma once
 
 #include <rigidbody/constraints/DistanceConstraint.h>
-
-#include <utility>
+#include <rigidbody/detail/BodySymmetrySelector.h>
 
 namespace ausaxs::rigidbody::constraints {
     /**
@@ -14,8 +13,7 @@ namespace ausaxs::rigidbody::constraints {
     class RepellerConstraint : public DistanceConstraint {
         public: 
             RepellerConstraint(
-                observer_ptr<const Rigidbody> rigidbody, double target_distance, 
-                int ibody1, int ibody2, std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1}
+                observer_ptr<const Rigidbody> rigidbody, double target_distance, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2
             );
             ~RepellerConstraint() override = default;
     };

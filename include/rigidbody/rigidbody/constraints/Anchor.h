@@ -5,6 +5,7 @@
 
 #include <math/Vector3.h>
 #include <rigidbody/RigidbodyFwd.h>
+#include <rigidbody/detail/BodySymmetrySelector.h>
 
 namespace ausaxs::rigidbody::constraints {
     /**
@@ -13,10 +14,8 @@ namespace ausaxs::rigidbody::constraints {
      * The point is given in the frame of the body's initial conformation, which has the centre of mass at its origin. It need not coincide with an atom.
      */
     struct Anchor {
-        int ibody;                          // the body carrying the point
+        detail::BodySymmetrySelector body;  // the body, or symmetry copy, carrying the point
         Vector3<double> local = {0, 0, 0};  // the point in the frame of the body's initial conformation
-        int isymmetry = -1;                 // -1: the body itself; otherwise the symmetry generating the copy carrying the point
-        int ireplica = 0;                   // which copy of that symmetry
 
         /**
          * @brief The current position of the point.
@@ -26,11 +25,11 @@ namespace ausaxs::rigidbody::constraints {
         /**
          * @brief Anchor at the position of an atom.
          */
-        [[nodiscard]] static Anchor at_atom(const Rigidbody& rigidbody, int ibody, int iatom, int isymmetry = -1, int ireplica = 0);
+        [[nodiscard]] static Anchor at_atom(const Rigidbody& rigidbody, detail::BodySymmetrySelector body, int iatom);
 
         /**
          * @brief Anchor at the centre of mass of a body.
          */
-        [[nodiscard]] static Anchor at_centre(int ibody, int isymmetry = -1, int ireplica = 0);
+        [[nodiscard]] static Anchor at_centre(detail::BodySymmetrySelector body);
     };
 }

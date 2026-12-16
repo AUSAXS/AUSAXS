@@ -7,11 +7,6 @@
 
 using namespace ausaxs::rigidbody::constraints;
 
-DistanceConstraintCM::DistanceConstraintCM(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2, std::pair<int, int> isym1, std::pair<int, int> isym2)
-    : DistanceConstraint(
-        rigidbody, 
-        Anchor::at_centre(ibody1, isym1.first, isym1.second), 
-        Anchor::at_centre(ibody2, isym2.first, isym2.second), 
-        functions::quartic
-    )
+DistanceConstraintCM::DistanceConstraintCM(observer_ptr<const Rigidbody> rigidbody, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2)
+    : DistanceConstraint(rigidbody, Anchor::at_centre(body1), Anchor::at_centre(body2), functions::quartic)
 {}

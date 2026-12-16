@@ -45,8 +45,8 @@ std::vector<std::unique_ptr<DistanceConstraint>> BackboneConstraints::generate()
     int nbodies = protein.size_body();
     std::vector<int> links(nbodies, 0);
     for (const auto& constraint : constraints) {
-        ++links[constraint->anchor1.ibody];
-        ++links[constraint->anchor2.ibody];
+        ++links[constraint->anchor1.body.body];
+        ++links[constraint->anchor2.body.body];
     }
 
     // more than two bonds means the forest assumption is broken, and with it the group count below

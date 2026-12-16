@@ -41,7 +41,7 @@ TEST_CASE_METHOD(fixture, "RepellerConstraint::evaluate") {
 
     double current = mol.get_body(0).get_cm().distance(mol.get_body(1).get_cm());
 
-    RepellerConstraint r(&rb, current + 0.5, 0, 1);
+    RepellerConstraint r(&rb, current + 0.5, {0}, {1});
     // since target > current, repeller should penalize (distance < target)
     CHECK(r.evaluate() > 0);
 }

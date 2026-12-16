@@ -8,11 +8,11 @@
 using namespace ausaxs::rigidbody::constraints;
 
 AttractorConstraint::AttractorConstraint(
-    observer_ptr<const Rigidbody> rigidbody, double target_distance, int ibody1, int ibody2, std::pair<int, int> isym1, std::pair<int, int> isym2
+    observer_ptr<const Rigidbody> rigidbody, double target_distance, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2
 ) : DistanceConstraint(
         rigidbody, 
-        Anchor::at_centre(ibody1, isym1.first, isym1.second), 
-        Anchor::at_centre(ibody2, isym2.first, isym2.second), 
+        Anchor::at_centre(body1), 
+        Anchor::at_centre(body2), 
         functions::attractor
     )
 {
