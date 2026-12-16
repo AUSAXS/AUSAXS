@@ -15,7 +15,7 @@ using namespace ausaxs::data;
 using namespace ausaxs::rigidbody;
 
 struct fixture {
-    // Single-C bodies: only one valid atom per body, selection is unambiguous.
+    // the centre of mass of each body lies between its two atoms
     AtomFF c1  = AtomFF({0, 0, 0}, form_factor::form_factor_t::C);
     AtomFF nh1 = AtomFF({8, 0, 0}, form_factor::form_factor_t::NH);
     AtomFF c2  = AtomFF({0, 0, 4}, form_factor::form_factor_t::C);
@@ -31,33 +31,17 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintCM::constructor") {
     Rigidbody rb{Molecule(ap)};
     auto& protein = rb.molecule;
 
-    SECTION("selects only C atoms, not NH") {
+    SECTION("anchors at the centres of mass") {
         constraints::DistanceConstraintCM c(&rb, 0, 1);
         CHECK(c.anchor1.ibody == 0);
         CHECK(c.anchor2.ibody == 1);
-        // With a single C per body, the unique C must be selected
-        CHECK(c.anchor1.iatom == 0);
-        CHECK(c.anchor2.iatom == 0);
+        CHECK_THAT(c.anchor1.position(rb).distance(protein.get_body(0).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK_THAT(c.anchor2.position(rb).distance(protein.get_body(1).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
     }
 
     SECTION("d_target is set to current distance at construction") {
         constraints::DistanceConstraintCM c(&rb, 0, 1);
-        CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(4.0, 1e-9)); // distance c1(0,0,0) to c2(0,0,4)
-    }
-
-    SECTION("selects C atom closest to CM in multi-C body") {
-        // Three C atoms: two at extremes and one near CM.
-        // Regardless of mass, the middle atom (near the average position) is closest to CM.
-        AtomFF c_left  = AtomFF({-10, 0, 0}, form_factor::form_factor_t::C);
-        AtomFF c_mid   = AtomFF({  0, 0, 0}, form_factor::form_factor_t::C);
-        AtomFF c_right = AtomFF({  1, 0, 0}, form_factor::form_factor_t::C);
-        Body b1_mc = Body(std::vector<AtomFF>{c_left, c_mid, c_right});
-        Body b2_s  = Body(std::vector<AtomFF>{AtomFF({0, 5, 0}, form_factor::form_factor_t::C)});
-        Rigidbody rb2{Molecule(std::vector<Body>{b1_mc, b2_s})};
-
-        constraints::DistanceConstraintCM c2(&rb2, 0, 1);
-        // CM of b1_mc is near (-10+0+1)/3 = -3; c_mid at 0 is at distance 3, c_right at distance 4, c_left at distance 7
-        CHECK(c2.anchor1.iatom == 1);
+        CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(4.0, 1e-9)); // the bodies are identical and 4A apart along z
     }
 
     SECTION("stores symmetry indices") {
@@ -95,6 +79,12 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintCM::evaluate") {
         CHECK(c.evaluate() != 0);
 
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(0, 0, -2);
+        CHECK(c.evaluate() == 0);
+    }
+
+    SECTION("rotating a body about its own centre does not affect constraint") {
+        constraints::DistanceConstraintCM c(&rb, 0, 1);
+        rb.conformation->absolute_parameters.parameters[0].rotation = {0.4, -0.9, 0.3};
         CHECK(c.evaluate() == 0);
     }
 

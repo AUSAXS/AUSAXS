@@ -8,23 +8,29 @@
 
 namespace ausaxs::rigidbody::constraints {
     /**
-     * @brief A point fixed in a body, or in one symmetry copy of that body. Constraint endpoints are anchors.
+     * @brief A point fixed in a body, or in one symmetry copy of that body. It follows the body through every transform.
+     *
+     * The point is given in the frame of the body's initial conformation, which has the centre of mass at its origin. It need not coincide with an atom.
      */
     struct Anchor {
-        int ibody;              // the body carrying the point
-        int iatom;              // the atom marking the point
-        int isymmetry = -1;     // -1: the body itself; otherwise the symmetry generating the copy carrying the point
-        int ireplica = 0;       // which copy of that symmetry
+        int ibody;                          // the body carrying the point
+        Vector3<double> local = {0, 0, 0};  // the point in the frame of the body's initial conformation
+        int isymmetry = -1;                 // -1: the body itself; otherwise the symmetry generating the copy carrying the point
+        int ireplica = 0;                   // which copy of that symmetry
 
         /**
-         * @brief The current position of the point: its place in the body's initial conformation, moved by the body's absolute transform.
+         * @brief The current position of the point.
          */
         [[nodiscard]] Vector3<double> position(const Rigidbody& rigidbody) const;
 
         /**
-         * @brief Anchor a body, or one of its symmetry copies, at the carbon nearest its centre of mass.
-         *        Throws if the body has no carbon.
+         * @brief Anchor at the position of an atom.
          */
-        [[nodiscard]] static Anchor nearest_centre(const Rigidbody& rigidbody, int ibody, int isymmetry = -1, int ireplica = 0);
+        [[nodiscard]] static Anchor at_atom(const Rigidbody& rigidbody, int ibody, int iatom, int isymmetry = -1, int ireplica = 0);
+
+        /**
+         * @brief Anchor at the centre of mass of a body.
+         */
+        [[nodiscard]] static Anchor at_centre(int ibody, int isymmetry = -1, int ireplica = 0);
     };
 }

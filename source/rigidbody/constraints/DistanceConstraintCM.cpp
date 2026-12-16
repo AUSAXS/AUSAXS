@@ -10,8 +10,8 @@ using namespace ausaxs::rigidbody::constraints;
 DistanceConstraintCM::DistanceConstraintCM(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2, std::pair<int, int> isym1, std::pair<int, int> isym2)
     : DistanceConstraint(
         rigidbody, 
-        Anchor::nearest_centre(*rigidbody, ibody1, isym1.first, isym1.second), 
-        Anchor::nearest_centre(*rigidbody, ibody2, isym2.first, isym2.second), 
+        Anchor::at_centre(ibody1, isym1.first, isym1.second), 
+        Anchor::at_centre(ibody2, isym2.first, isym2.second), 
         functions::quartic
     )
 {}

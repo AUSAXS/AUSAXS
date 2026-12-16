@@ -12,14 +12,18 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/AttractorConstraint.h>
 #include <rigidbody/constraints/ConstraintManager.h>
-#include <rigidbody/constraints/DistanceConstraintCM.h>
 #include <rigidbody/constraints/DistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraintCM.h>
 #include <rigidbody/constraints/RepellerConstraint.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
 #include <rigidbody/sequencer/detail/ValidElements.h>
 #include <rigidbody/sequencer/elements/LoopElement.h>
 #include <rigidbody/sequencer/elements/UpdateElement.h>
+
+#include <algorithm>
+#include <iterator>
 
 using namespace ausaxs;
 
@@ -101,10 +105,15 @@ int rigidbody_get_preview_structure(
     }
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
-    // user-generated constraints always use the base body (isym={-1,-1}, copy=0), so iatom directly indexes into copy 0's atom block
+    // endpoints are reported as atoms of copy 0, so each anchor is represented by the atom nearest to it
+    auto nearest_atom = [&] (const rigidbody::constraints::Anchor& anchor) {
+        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[anchor.ibody].get_atoms();
+        auto nearest = std::ranges::min_element(atoms, {}, [&] (const data::AtomFF& atom) {return atom.coordinates().distance2(anchor.local);});
+        return body_atom0_starts[anchor.ibody] + static_cast<int>(std::distance(atoms.begin(), nearest));
+    };
     auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
-        int idx1 = body_atom0_starts[c->anchor1.ibody] + c->anchor1.iatom;
-        int idx2 = body_atom0_starts[c->anchor2.ibody] + c->anchor2.iatom;
+        int idx1 = nearest_atom(c->anchor1);
+        int idx2 = nearest_atom(c->anchor2);
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}

@@ -18,6 +18,9 @@
 
 #include <support/rb_metadata.h>
 
+#include <algorithm>
+#include <iterator>
+
 using namespace ausaxs;
 using namespace ausaxs::data;
 using namespace ausaxs::rigidbody;
@@ -47,8 +50,8 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintBond::constructor") {
         // a1(-1,-1,-1) to a3(-1,-1,1): dist=2 is the closest pair (found first)
         CHECK(c.anchor1.ibody == 0);
         CHECK(c.anchor2.ibody == 1);
-        CHECK(c.anchor1.iatom == 0);
-        CHECK(c.anchor2.iatom == 0);
+        CHECK_THAT(c.anchor1.position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK_THAT(c.anchor2.position(rb).distance(a3.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
         CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(2.0, 1e-9));
     }
 
@@ -119,19 +122,30 @@ TEST_CASE("DistanceConstraintBond: prefers sequential C-alpha pairs") {
     const auto& constraints = rigidbody.constraints->discoverable_constraints;
     REQUIRE(constraints.size() == 4); // one bond between each of the 5 sequential bodies
 
+    // index of the atom an anchor was placed at
+    auto anchored_atom = [&rigidbody] (const constraints::Anchor& anchor) {
+        const auto& atoms = rigidbody.molecule.get_body(anchor.ibody).get_atoms();
+        auto position = anchor.position(rigidbody);
+        auto it = std::ranges::find_if(atoms, [&position] (const AtomFF& atom) {return atom.coordinates().distance(position) < 1e-6;});
+        REQUIRE(it != atoms.end());
+        return static_cast<int>(std::distance(atoms.begin(), it));
+    };
+
     for (const auto& c : constraints) {
+        int iatom1 = anchored_atom(c->anchor1);
+        int iatom2 = anchored_atom(c->anchor2);
         const auto& md1 = rigidbody.molecule.get_body(c->anchor1.ibody).get_metadata();
         const auto& md2 = rigidbody.molecule.get_body(c->anchor2.ibody).get_metadata();
         REQUIRE((md1 && md1->backbone && md1->residue_seq));
         REQUIRE((md2 && md2->backbone && md2->residue_seq));
 
         // both constrained atoms must be C-alpha backbone atoms...
-        CHECK((*md1->backbone)[c->anchor1.iatom] == data::backbone_t::c_alpha);
-        CHECK((*md2->backbone)[c->anchor2.iatom] == data::backbone_t::c_alpha);
+        CHECK((*md1->backbone)[iatom1] == data::backbone_t::c_alpha);
+        CHECK((*md2->backbone)[iatom2] == data::backbone_t::c_alpha);
 
         // ...belonging to sequential residues (adjacent residue sequence ids)
-        int seq1 = (*md1->residue_seq)[c->anchor1.iatom];
-        int seq2 = (*md2->residue_seq)[c->anchor2.iatom];
+        int seq1 = (*md1->residue_seq)[iatom1];
+        int seq2 = (*md2->residue_seq)[iatom2];
         INFO("constraint between residues " << seq1 << " and " << seq2);
         CHECK((seq1 - seq2 == 1 || seq2 - seq1 == 1));
     }

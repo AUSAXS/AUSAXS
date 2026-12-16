@@ -9,7 +9,7 @@
 
 namespace ausaxs::rigidbody::constraints {
     /**
-     * @brief Distance constraint between two given carbon atoms of different bodies, or of their symmetry copies.
+     * @brief Distance constraint between two given atoms of different bodies, or of their symmetry copies.
      */
     class DistanceConstraintAtom : public DistanceConstraint {
         public:

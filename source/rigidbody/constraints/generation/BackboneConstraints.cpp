@@ -3,7 +3,6 @@
 
 #include <rigidbody/constraints/generation/BackboneConstraints.h>
 
-#include <data/Body.h>
 #include <data/Molecule.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
@@ -28,13 +27,8 @@ std::vector<std::unique_ptr<DistanceConstraint>> BackboneConstraints::generate()
     for (int ibody1 = 0; ibody1 < protein.size_body(); ibody1++) {
         for (int ibody2 = ibody1 + 1; ibody2 < protein.size_body(); ibody2++) {
             if (!DistanceConstraintBond::can_bond(&protein, ibody1, ibody2)) {continue;}
-            auto constraint = std::make_unique<DistanceConstraintBond>(manager->rigidbody, ibody1, ibody2);
-            logging::log(
-                "Constraint created between bodies " + std::to_string(ibody1) + " and " + std::to_string(ibody2) + " on atoms "
-                + form_factor::to_string(protein.get_body(ibody1).get_atom(constraint->anchor1.iatom).form_factor_type()) + " and "
-                + form_factor::to_string(protein.get_body(ibody2).get_atom(constraint->anchor2.iatom).form_factor_type())
-            );
-            constraints.emplace_back(std::move(constraint));
+            constraints.emplace_back(std::make_unique<DistanceConstraintBond>(manager->rigidbody, ibody1, ibody2));
+            logging::log("Backbone bond created between bodies " + std::to_string(ibody1) + " and " + std::to_string(ibody2));
         }
     }
 

@@ -124,13 +124,13 @@ namespace {
     }
 
     // The anchors of the bond between two bodies; throws with the reason if they cannot bond.
-    std::pair<Anchor, Anchor> bond_anchors(const data::Molecule& molecule, int ibody1, int ibody2) {
-        const data::Body& body1 = molecule.get_body(ibody1);
-        const data::Body& body2 = molecule.get_body(ibody2);
+    std::pair<Anchor, Anchor> bond_anchors(const ausaxs::rigidbody::Rigidbody& rigidbody, int ibody1, int ibody2) {
+        const data::Body& body1 = rigidbody.molecule.get_body(ibody1);
+        const data::Body& body2 = rigidbody.molecule.get_body(ibody2);
         assert((body1.get_metadata() && body1.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
         assert((body2.get_metadata() && body2.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
 
-        BondSearch result = find_bond(&molecule, ibody1, ibody2);
+        BondSearch result = find_bond(&rigidbody.molecule, ibody1, ibody2);
         switch (result.failure) {
             case BondSearch::Failure::NoTerminalCalpha:
                 throw except::invalid_argument("DistanceConstraintBond::DistanceConstraintBond: Could not find suitable atoms to represent the bond between the two bodies!");
@@ -153,7 +153,7 @@ namespace {
             case BondSearch::Failure::None:
                 break;
         }
-        return {{.ibody = ibody1, .iatom = result.iatom1}, {.ibody = ibody2, .iatom = result.iatom2}};
+        return {Anchor::at_atom(rigidbody, ibody1, result.iatom1), Anchor::at_atom(rigidbody, ibody2, result.iatom2)};
     }
 }
 
@@ -162,7 +162,7 @@ bool DistanceConstraintBond::can_bond(observer_ptr<const data::Molecule> molecul
 }
 
 DistanceConstraintBond::DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2)
-    : DistanceConstraintBond(rigidbody, bond_anchors(rigidbody->molecule, ibody1, ibody2))
+    : DistanceConstraintBond(rigidbody, bond_anchors(*rigidbody, ibody1, ibody2))
 {}
 
 DistanceConstraintBond::DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, std::pair<Anchor, Anchor> anchors)

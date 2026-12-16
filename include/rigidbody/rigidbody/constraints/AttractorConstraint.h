@@ -9,13 +9,10 @@
 
 namespace ausaxs::rigidbody::constraints {
     /**
-     * @brief Pulls the centres of two bodies, represented as in DistanceConstraintCM, to within a target distance.
+     * @brief Pulls the centres of mass of two bodies to within a target distance.
      */
     class AttractorConstraint : public DistanceConstraint {
         public: 
-            /**
-             * Complexity: O(n)
-             */
             AttractorConstraint(
                 observer_ptr<const Rigidbody> rigidbody, double target_distance, 
                 int ibody1, int ibody2, std::pair<int, int> isym1 = {-1, -1}, std::pair<int, int> isym2 = {-1, -1}

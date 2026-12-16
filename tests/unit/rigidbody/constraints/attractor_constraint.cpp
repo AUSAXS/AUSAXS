@@ -39,10 +39,7 @@ TEST_CASE_METHOD(fixture, "AttractorConstraint::evaluate") {
     auto& mol = rb.molecule;
     test::mark_backbone_carbons(mol);
 
-    // compute current CM-atom distance used by DistanceConstraintCM
-    auto atom1 = mol.get_body(0).get_atom(0).coordinates();
-    auto atom2 = mol.get_body(1).get_atom(0).coordinates();
-    double current = atom1.distance(atom2);
+    double current = mol.get_body(0).get_cm().distance(mol.get_body(1).get_cm());
 
     AttractorConstraint a(&rb, current - 0.5, 0, 1);
     // since target < current, attractor should penalize (distance > target)

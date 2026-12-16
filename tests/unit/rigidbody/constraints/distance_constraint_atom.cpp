@@ -42,8 +42,8 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::constructor") {
         constraints::DistanceConstraintAtom c(&rb, 0, 0, 1, 1);
         CHECK(c.anchor1.ibody == 0);
         CHECK(c.anchor2.ibody == 1);
-        CHECK(c.anchor1.iatom == 0);
-        CHECK(c.anchor2.iatom == 1);
+        CHECK_THAT(c.anchor1.position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK_THAT(c.anchor2.position(rb).distance(a4.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
         CHECK(c.anchor1.isymmetry == -1);
         CHECK(c.anchor2.isymmetry == -1);
         CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(a1.coordinates().distance(a4.coordinates()), 1e-9));
@@ -57,8 +57,9 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::constructor") {
         CHECK(c.anchor2.isymmetry == -1);
     }
 
-    SECTION("throws with non-carbon atoms") {
-        CHECK_THROWS(constraints::DistanceConstraintAtom(&rb, 0, 0, 3, 1));
+    SECTION("throws with an invalid atom index") {
+        CHECK_THROWS(constraints::DistanceConstraintAtom(&rb, 0, 0, 1, 2));
+        CHECK_THROWS(constraints::DistanceConstraintAtom(&rb, 0, -1, 1, 0));
     }
 
     SECTION("throws within same body") {
