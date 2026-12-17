@@ -19,6 +19,37 @@
 using namespace ausaxs;
 using namespace ausaxs::md;
 
+static std::pair<int, int> find_all_atoms(const GROFile& gro) {
+    std::ifstream f(gro.absolute_path());
+    if (!f) {throw std::runtime_error("find_all_atoms: cannot open " + gro.path());}
+
+    std::string line;
+    std::getline(f, line); // title line
+    std::getline(f, line); // atom count line
+
+    int first_atom = 1, last_atom = -1, atom_idx = 0;
+    while (std::getline(f, line)) {
+        if (line.size() < 20) {break;} // The last (box) line is shorter than a real atom line; stop there.
+
+        // GRO format: cols 10-14 (5 chars) hold the atom name, left-padded.
+        std::string atom_name = line.substr(10, 5);
+        // Trim whitespace
+        auto trim = [](std::string& s) {
+            s.erase(0, s.find_first_not_of(' '));
+            auto last = s.find_last_not_of(' ');
+            if (last != std::string::npos) {s.erase(last + 1);}
+        };
+        trim(atom_name);
+
+        if (atom_name == "OW") { // first solvent
+            last_atom = atom_idx;
+            break;
+        }
+        ++atom_idx;
+    }
+    return {first_atom, last_atom};
+}
+
 static std::pair<int, int> find_terminal_ca_atoms(const GROFile& gro) {
     std::ifstream f(gro.absolute_path());
     if (!f) {throw std::runtime_error("find_terminal_ca_atoms: cannot open " + gro.path());}
@@ -29,8 +60,7 @@ static std::pair<int, int> find_terminal_ca_atoms(const GROFile& gro) {
 
     int first_ca = -1, last_ca = -1, atom_idx = 0;
     while (std::getline(f, line)) {
-        // The last (box) line is shorter than a real atom line; stop there.
-        if (line.size() < 20) {break;}
+        if (line.size() < 20) {break;} // The last (box) line is shorter than a real atom line; stop there.
         ++atom_idx;
 
         // GRO format: cols 10-14 (5 chars) hold the atom name, left-padded.
@@ -51,6 +81,7 @@ static std::pair<int, int> find_terminal_ca_atoms(const GROFile& gro) {
     return {first_ca, last_ca};
 }
 
+enum class constraint_type { ete, rg};
 // ---------------------------------------------------------------------------
 // Generate the PLUMED input file content.
 //
@@ -68,39 +99,47 @@ static std::pair<int, int> find_terminal_ca_atoms(const GROFile& gro) {
 // ---------------------------------------------------------------------------
 static std::string make_plumed_input(
         int atom1, int atom2,
-        double target_d_nm, double kappa, double temp,
-        int n_replicas)
-{
+        double target_d_nm, double kappa, double tau,
+        int n_replicas, constraint_type type
+) {
     std::ostringstream s;
-    s << "# PLUMED input: MaxEnt bias on the ensemble-averaged end-to-end distance\n"
-      << "# N replicas: " << n_replicas << "  |  target <ete>: " << target_d_nm << " nm\n\n";
+    std::string cv_name = (type == constraint_type::ete) ? "ete" : "rg";
+    std::string long_name = (type == constraint_type::ete) ? "end-to-end distance" : "radius of gyration";
+    std::string ens_name = "ens_" + cv_name;
 
-    // Keep molecule whole across PBC up to the last end-to-end atom.
+    s << "# PLUMED input: MaxEnt bias on the ensemble-averaged " << long_name << "\n"
+      << "# N replicas: " << n_replicas << "  |  target <" << cv_name << ">: " << target_d_nm << " nm\n\n";
+
+    // Keep molecule whole across PBC up to the last atom.
     s << "WHOLEMOLECULES ENTITY0=1-" << atom2 << "\n\n";
 
-    // Per-replica end-to-end distance (Cα N-term → Cα C-term).
-    s << "# End-to-end distance for this replica\n"
-      << "ete: DISTANCE ATOMS=" << atom1 << "," << atom2 << "\n\n";
+    // Per-replica CV.
+    s << "# " << long_name << " for this replica\n";
+    if (type == constraint_type::ete) {
+        s << cv_name << ": DISTANCE ATOMS=" << atom1 << "," << atom2 << "\n\n";
+    } else {
+        s << cv_name << ": GYRATION_FAST TYPE=RADIUS ATOMS=1-" << atom2 << "\n\n";
+    }
 
     // Replica-averaged CV.
     s << "# Ensemble average over all " << n_replicas << " replicas\n"
-      << "ens_ete: ENSEMBLE ARG=ete\n\n";
+      << ens_name << ": ENSEMBLE ARG=" << cv_name << "\n\n";
 
     // Maximum entropy restraint.
-    s << "# MaxEnt restraint: adapts lambda so that <ete> = " << target_d_nm << " nm\n"
+    s << "# MaxEnt restraint: adapts lambda so that <" << cv_name << "> = " << target_d_nm << " nm\n"
       << "MAXENT ...\n"
-      << "  LABEL=maxent\n"
-      << "  TYPE=GAUSS\n"
-      << "  ARG=ens_ete.ete\n"
+      << "  LABEL=restraint\n"
+      << "  ARG=" << ens_name << "." << cv_name << "\n"
+      << "  TYPE=EQUAL\n"
       << "  AT=" << target_d_nm << "\n"
       << "  KAPPA=" << kappa << "\n"
-      << "  TEMP=" << temp << "\n"
-      << "  TAU=1000.0\n"
+      << "  TAU=" << tau << "\n"
+      << "  SIGMA=0\n"
       << "... MAXENT\n\n";
 
     // Output.
-    s << "# Write per-replica distance, ensemble average, and lambda to COLVAR\n"
-      << "PRINT ARG=ete,ens_ete.ete,maxent.* STRIDE=100 FILE=COLVAR\n";
+    s << "# Write per-replica " << long_name << ", ensemble average, and lambda to COLVAR\n"
+      << "PRINT ARG=" << cv_name << "," << ens_name << "." << cv_name << ",restraint.* STRIDE=100 FILE=COLVAR\n";
 
     return s.str();
 }
@@ -109,18 +148,20 @@ static std::string make_plumed_input(
 int main(int argc, char const* argv[]) {
     io::ExistingFile s_pdb, s_settings;
     int    N           = 4;
-    long   nsteps      = 500000;  // prod steps; override with --nsteps for quick debug runs
+    long   nsteps      = 5000000;  // prod steps; override with --nsteps for quick debug runs
     double target_d    = 3.0;   // nm
-    double kappa       = 10.0;  // kJ/mol/nm² per ps (lambda learning rate)
-    double temperature = 300.0; // K
+    double kappa       = 1000;  // kJ/mol/nm² per ps (lambda learning rate)
+    double tau         = 1000;
+    std::string constraint_str = "ete";
 
     CLI::App app{"GROMACS+PLUMED multi-replica MaxEnt end-to-end distance bias."};
     app.add_option("input", s_pdb, "PDB structure file.")->required()->check(CLI::ExistingFile);
     app.add_option("-N,--replicas",  N,         "Number of replicas (default: 4).")->default_val(4);
     app.add_option("-d,--distance",  target_d,  "Target ensemble-averaged end-to-end distance (nm).")->required();
     app.add_option("--nsteps",       nsteps,    "Production steps (default: 500000; use a small value for debugging).");
-    app.add_option("--kappa",        kappa,     "MaxEnt lambda learning rate (kJ/mol/nm²/ps, default: 10).")->default_val(10.0);
-    app.add_option("--temp",         temperature, "Simulation temperature in K (default: 300).")->default_val(300.0);
+    app.add_option("--kappa",        kappa,     "MaxEnt lambda learning rate (kJ/mol/nm²/ps).");
+    app.add_option("--tau",          tau,       "Ramping time")->default_val(1000);
+    app.add_option("--constraint",   constraint_str, "Constraint type: 'ete' for end-to-end distance (default) or 'rg' for radius of gyration.");
 
     auto p_settings = app.add_option("-s,--settings", s_settings, "Path to the settings file.")->check(CLI::ExistingFile);
     app.add_flag_callback("--licence", [] () {std::cout << constants::licence << std::endl; exit(0);}, "Print the licence.");
@@ -134,21 +175,25 @@ int main(int argc, char const* argv[]) {
             CLI11_PARSE(app, argc, argv);
         }
     }
+    constraint_type constraint = constraint_str == "ete" ? constraint_type::ete : constraint_type::rg;
 
-    if (!gmx().valid_executable()) {
-        throw except::io_error("Invalid GROMACS path \"" + settings::md::gmx_path + "\"");
-    }
+    if (!gmx().valid_executable()) {throw except::io_error("Invalid GROMACS path \"" + settings::md::gmx_path + "\"");}
 
-    settings::general::output += "md/plumed_maxent/" + s_pdb.stem() + "_" + std::to_string(N) + "/";
+    // Solvation, minimization and equilibration depend only on the structure,
+    // not on (N, target, kappa, tau), so they are built once per system in a
+    // shared _prep/<stem>/ directory and reused by every subsequent run of it.
+    // Runs of the same system must therefore be launched sequentially; runs of
+    // different systems are independent and may go in parallel.
+    std::string prep_dir = settings::general::output + "md/plumed_maxent/_prep/" + s_pdb.stem() + "/";
+    settings::general::output += "md/plumed_maxent/" + constraint_str + "/" + s_pdb.stem() + "_N" + std::to_string(N) + "_d" + std::to_string(int(target_d*100)) + "_k" + std::to_string(int(kappa)) + "_t" + std::to_string(int(tau)) + "/";
     if (io::Folder tmp("temp/md"); !tmp.exists()) {tmp.create();}
-    gmx::gmx::set_logfile(settings::general::output + "output.log",
-                           settings::general::output + "cmd.log");
+    gmx::gmx::set_logfile(settings::general::output + "output.log", settings::general::output + "cmd.log");
 
     PDBFile pdb(s_pdb);
     console::print_info("\nMaxEnt multi-replica simulation for " + pdb.filename() + " (" + std::to_string(N) + " replicas, target d = " + std::to_string(target_d) + " nm)");
 
-    std::unique_ptr<executor::type> em_runner = executor::templated::construct("temp/md/lusiTemplate.sh");
-    std::unique_ptr<executor::type> eq_runner = executor::templated::construct("temp/md/lusiTemplate.sh");
+    std::unique_ptr<executor::type> em_runner = executor::templated::construct("temp/md/lusiTemplateMPI.sh");
+    std::unique_ptr<executor::type> eq_runner = executor::templated::construct("temp/md/lusiTemplateMPI.sh");
     std::unique_ptr<executor::type> prod_runner = executor::multi::slurm(N, "temp/md/SmaugTemplateMPI.sh", "plumed");
 
     //##################################//
@@ -211,11 +256,16 @@ int main(int argc, char const* argv[]) {
     //##################################//
     //###           SETUP            ###//
     //##################################//
-    io::Folder setup_path = settings::general::output + "setup/";
-    io::Folder em_path    = settings::general::output + "em/";
-    io::Folder eq_path    = settings::general::output + "eq/";
+    // Shared across every run of this system (structure-dependent only).
+    io::Folder setup_path = prep_dir + "setup/";
+    io::Folder em_path    = prep_dir + "em/";
+    io::Folder eq_path    = prep_dir + "eq/";
+    io::Folder prep_mdp   = prep_dir + "mdp/";
+    // Per-run (prod.mdp carries nsteps, which the sweep varies).
     io::Folder mdp_folder = settings::general::output + "mdp/";
-    setup_path.create(); em_path.create(); eq_path.create(); mdp_folder.create();
+    setup_path.create(); em_path.create(); eq_path.create();
+    prep_mdp.create(); mdp_folder.create();
+    auto mdp_prod_file = mdp_prod.write(mdp_folder + "prod.mdp");
 
     GROFile solv_ion(setup_path + "solv_ion.gro");
     TOPFile top(setup_path + "topol.top");
@@ -277,7 +327,7 @@ int main(int argc, char const* argv[]) {
     GROFile emgro(em_path + "em.gro");
     if (!emgro.exists()) {
         console::print_text("Running energy minimization...");
-        MDPFile mdp_em = mdp::templates::minimize::base().write(mdp_folder + "em.mdp");
+        MDPFile mdp_em = mdp::templates::minimize::base().write(prep_mdp + "em.mdp");
         auto [emtpr] = grompp(mdp_em, top, solv_ion)
             .output(em_path + "em.tpr")
             .restraints(solv_ion)
@@ -310,7 +360,7 @@ int main(int argc, char const* argv[]) {
 
         MDPFile mdp_eq = mdp_prod
             .add(MDPOptions::nsteps = "50000")
-        .write(mdp_folder + "eq.mdp");
+        .write(prep_mdp + "eq.mdp");
 
         auto [eqtpr] = grompp(mdp_eq, top, emgro)
             .output(eq_path + "eq.tpr")
@@ -328,14 +378,19 @@ int main(int argc, char const* argv[]) {
     //##################################//
     //###   END-TO-END ATOM INDICES  ###//
     //##################################//
-    auto [ca_first, ca_last] = find_terminal_ca_atoms(eqgro);
-    if (ca_first < 0 || ca_last < 0) {
-        throw std::runtime_error(
-            "Could not identify Cα atoms for end-to-end distance. "
-            "Please specify --atom1 and --atom2 explicitly.");
+    int first_atom, last_atom;
+    if (constraint == constraint_type::ete) {
+        std::tie(first_atom, last_atom) = find_terminal_ca_atoms(eqgro);
+        if (first_atom == -1 || last_atom == -1) {
+            throw std::runtime_error("Could not find CA atoms in " + eqgro.path() + " for end-to-end distance constraint. Make sure the input structure has CA atoms and is correctly processed through the setup steps.");
+        }
+        console::print_text("Identified terminal CA atoms for end-to-end distance constraint: "
+            + std::to_string(first_atom) + " and " + std::to_string(last_atom) + ".");
+    } else {
+        std::tie(first_atom, last_atom) = find_all_atoms(eqgro);
+        console::print_text("Identified " + std::to_string(last_atom)
+            + " atoms in the molecule for radius of gyration calculation.");
     }
-    console::print_text("End-to-end atoms: index " + std::to_string(ca_first)
-        + " (first Cα) and " + std::to_string(ca_last) + " (last Cα)");
 
     //##################################//
     //###        PLUMED FILE         ###//
@@ -344,7 +399,7 @@ int main(int argc, char const* argv[]) {
     {
         std::ofstream out(plumed_file.path());
         if (!out) {throw std::runtime_error("Could not create PLUMED input file at " + plumed_file.path());}
-        out << make_plumed_input(ca_first, ca_last, target_d, kappa, temperature, N);
+        out << make_plumed_input(first_atom, last_atom, target_d, kappa, tau, N, constraint);
     }
     console::print_text("PLUMED input written to " + plumed_file.path());
 
@@ -354,7 +409,6 @@ int main(int argc, char const* argv[]) {
     // Each replica gets its own sub-directory containing a TPR file.
     // GROMACS -multidir requires all TPR files to have the same deffnm.
     io::Folder prod_base(settings::general::output + "prod/");
-    auto mdp_prod_file = mdp_prod.write(mdp_folder + "prod.mdp");
     prod_base.create();
 
     std::vector<io::Folder> rep_dirs;
@@ -385,14 +439,36 @@ int main(int argc, char const* argv[]) {
     // The PLUMED ENSEMBLE action exchanges CV values between replicas every
     // step, so they must all be on the same compute node (MPI ranks) or
     // connected via the PLUMED multi-sim infrastructure.
-    console::print_info("Launching " + std::to_string(N)
-        + "-replica PLUMED MaxEnt production run...");
+    // prod.gro is only written when mdrun completes, so it marks a finished
+    // run; prod/job.sh is written when the executor is constructed, so it marks
+    // one that has already been submitted. Between them the three states are
+    // distinguishable without tracking job ids.
+    bool prod_done = true;
+    for (const auto& rep_dir : rep_dirs) {
+        if (!GROFile(rep_dir + "prod.gro").exists()) {prod_done = false; break;}
+    }
 
-    auto job = mdrun()
-        .multidir(rep_dirs)
-        .plumed(plumed_file)
-        .run_multi(std::move(prod_runner));
-    job->wait();
+    if (!prod_done) {
+        if (SHFile(prod_base + "job.sh").exists()) {
+            console::print_text("Production run already submitted; waiting on the scheduler."
+                "\n  Re-run this command once it has finished to post-process.");
+            return 0;
+        }
+
+        console::print_info("Submitting " + std::to_string(N)
+            + "-replica PLUMED MaxEnt production run...");
+
+        auto job = mdrun()
+            .multidir(rep_dirs)
+            .plumed(plumed_file)
+            .run_multi(std::move(prod_runner));
+        job->submit();
+
+        console::print_info("Submitted. Re-run this command once the job has finished"
+            " to strip and re-center the trajectories.");
+        return 0;
+    }
+    console::print_text("Reusing previously generated production run.");
 
     //##################################//
     //###      POST-PROCESSING       ###//
@@ -404,6 +480,11 @@ int main(int argc, char const* argv[]) {
         GROFile prodgro(rep_dir + "prod.gro");
         XTCFile prodxtc(rep_dir + "prod.xtc");
         TPRFile prodtpr(rep_dir + "prod.tpr");
+
+        if (XTCFile(rep_dir + "protein.xtc").exists()) {
+            console::print_text("Reusing previously post-processed rep" + std::to_string(i) + ".");
+            continue;
+        }
 
         auto [ndx_protein] = md::select(prodgro)
             .group("Protein")

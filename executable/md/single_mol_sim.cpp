@@ -58,7 +58,7 @@ int main(int argc, char const *argv[]) {
     auto mdp_prod = mdp::templates::production::mol()
         .add(MDPOptions::integrator = "sd")
         .add(MDPOptions::dt = "0.004")
-        .add(MDPOptions::nsteps = "500000")
+        .add(MDPOptions::nsteps = "250000000")
         .add(MDPOptions::define = "") // remove posresbackbone
 
         // stochastic dynamics settings to get good sampling without caring about physical accuracy at all
@@ -100,7 +100,12 @@ int main(int argc, char const *argv[]) {
         .pdbfile = pdb,
         .mdp_equilibration = mdp_eq_file,
         .mdp_production = mdp_prod_file,
-        .minimize_runner = executor::templated::construct("temp/md/lusiTemplate.sh"),
+        // lusiTemplate.sh passes "-nt 12", which only thread-MPI builds accept;
+        // the gmx on PATH here is an MPI build, so it aborts with "Setting the
+        // total number of threads is only supported with thread-MPI". The MPI
+        // template passes "-ntomp 12" instead, which is what plumed.cpp already
+        // uses for its minimization step on this machine.
+        .minimize_runner = executor::templated::construct("temp/md/lusiTemplateMPI.sh"),
 //        .equilibrate_runner = executor::templated::construct("temp/md/lusiTemplate.sh"),
         .equilibrate_runner = executor::slurm::construct("temp/md/SmaugTemplateSampling.sh", pdb.stem() + "_eq"),
         .production_runner = executor::slurm::construct("temp/md/SmaugTemplateSampling.sh", pdb.stem() + "_prod"),

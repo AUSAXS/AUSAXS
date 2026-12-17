@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """
-Visualise end-to-end distance evolution from a PLUMED MaxEnt multi-replica run.
+Visualise collective-variable evolution from a PLUMED MaxEnt multi-replica run.
+Supports both end-to-end distance ('ete') and radius-of-gyration ('rg') workflows;
+the CV type is detected automatically from the COLVAR header.
 
-Usage:
-    python scripts/plot_plumed_ete.py <prod_dir> [--target <nm>] [--out <file.png>]
-
-where <prod_dir> contains rep0/, rep1/, … each with a COLVAR.<i> file.
+Scans "output/md/plumed_maxent" for finished simulations (directories containing
+rep*/COLVAR.* files) and generates a PNG for each one that does not already have a
+plot.  Plots are written next to the simulation directory, e.g.:
+    output/md/plumed_maxent/sim1/  →  output/md/plumed_maxent/sim1.png
 
 Panels:
-  Top    – Per-replica ete(t) traces + ensemble average + target (time series)
-  Middle – Evolving ete distribution: 2-D histogram (time × ete) for the joint
+  Top    – Per-replica CV(t) traces + ensemble average + target (time series)
+  Middle – Evolving CV distribution: 2-D histogram (time × CV) for the joint
            sample of all replicas, overlaid with a rolling ensemble mean.
   Bottom – Lambda (Lagrange multiplier) evolution per replica.
 """
 
-import argparse
 import glob
 import os
 import sys
@@ -41,10 +42,45 @@ def load_colvar(path: str) -> dict[str, np.ndarray]:
     return {f: data[:, i] for i, f in enumerate(fields)}
 
 
+# Human-readable labels for supported CV types
+_CV_LABELS: dict[str, str] = {
+    "ete": "End-to-end distance (nm)",
+    "rg":  "Radius of gyration (nm)",
+}
+
+
+def detect_cv(fields: list[str]) -> tuple[str, str]:
+    """
+    Given COLVAR field names, return (cv_col, ens_col).
+    Raises ValueError if no known CV is found.
+    """
+    for cv in ("ete", "rg"):
+        if cv in fields:
+            return cv, f"ens_{cv}.{cv}"
+    raise ValueError(
+        f"Cannot detect CV type from COLVAR fields: {fields}. "
+        "Expected a column named 'ete' or 'rg'."
+    )
+
+
 def find_colvar_files(prod_dir: str) -> list[tuple[int, str]]:
-    """Return sorted (replica_index, path) pairs."""
+    """Return sorted (replica_index, path) pairs for COLVAR files."""
     results = []
     for path in glob.glob(os.path.join(prod_dir, "rep*", "COLVAR.*")):
+        rep_dir = os.path.basename(os.path.dirname(path))
+        try:
+            idx = int(rep_dir.replace("rep", ""))
+        except ValueError:
+            continue
+        results.append((idx, path))
+    results.sort()
+    return results
+
+
+def find_lagmult_files(prod_dir: str) -> list[tuple[int, str]]:
+    """Return sorted (replica_index, path) pairs for maxent.LAGMULT files."""
+    results = []
+    for path in glob.glob(os.path.join(prod_dir, "rep*", "maxent.LAGMULT.*")):
         rep_dir = os.path.basename(os.path.dirname(path))
         try:
             idx = int(rep_dir.replace("rep", ""))
@@ -59,46 +95,51 @@ def find_colvar_files(prod_dir: str) -> list[tuple[int, str]]:
 # Main
 # ---------------------------------------------------------------------------
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("prod_dir",
-                        help="Production directory containing rep0/, rep1/, …")
-    parser.add_argument("--target", type=float, default=None,
-                        help="MaxEnt target distance in nm (drawn as dashed line).")
-    parser.add_argument("--out", default=None,
-                        help="Save figure to this path instead of showing it.")
-    parser.add_argument("--bin-dt", type=float, default=None,
-                        help="Time bin width for the 2-D histogram in ps (default: auto).")
+SCAN_ROOT = os.path.join("output", "md", "plumed_maxent")
 
-    args = parser.parse_args()
 
-    colvar_files = find_colvar_files(args.prod_dir)
+def plot_simulation(prod_dir: str, out_path: str, target: float | None = None,
+                    bin_dt: float | None = None) -> None:
+    """Generate and save a plot for a single simulation directory."""
+    colvar_files = find_colvar_files(prod_dir)
     if not colvar_files:
-        sys.exit(f"No COLVAR files found under {args.prod_dir}")
+        print(f"  Skipping {prod_dir}: no COLVAR files found.")
+        return
 
     n_rep = len(colvar_files)
     colors = plt.cm.tab10(np.linspace(0, 0.9, n_rep))
 
-    # ---- load data --------------------------------------------------------
+    # ---- load COLVAR data -------------------------------------------------
     replicas: list[dict] = []
     for idx, path in colvar_files:
         d = load_colvar(path)
         d["_rep"] = idx
         replicas.append(d)
 
+    # ---- detect CV type ---------------------------------------------------
+    cv_col, ens_col = detect_cv(list(replicas[0].keys()))
+    cv_label = _CV_LABELS.get(cv_col, cv_col)
+
+    # ---- load LAGMULT data ------------------------------------------------
+    lagmult_files = find_lagmult_files(prod_dir)
+    lagmults: list[dict] = []
+    for idx, path in lagmult_files:
+        d = load_colvar(path)
+        d["_rep"] = idx
+        lagmults.append(d)
+
+    # Detect lambda column name from the first LAGMULT file (if available)
+    lambda_col: str | None = None
+    if lagmults:
+        lambda_col = next(
+            (k for k in lagmults[0] if "coupling" in k), None
+        )
+
     time = replicas[0]["time"]  # same for all replicas
     t_max = time[-1]
 
     # Ensemble average is the same in every COLVAR (PLUMED broadcasts it)
-    ens_ete = replicas[0]["ens_ete.ete"]
-
-    # Lambda column name
-    lambda_col = "maxent.ens_ete.ete_coupling"
-
-    # ---- rolling ensemble mean (window ≈ 5 % of trajectory) ---------------
-    win = max(1, len(time) // 20)
-    rolled_mean = np.convolve(ens_ete, np.ones(win) / win, mode="same")
+    ens_cv = replicas[0][ens_col]
 
     # ---- figure layout ----------------------------------------------------
     fig = plt.figure(figsize=(13, 11))
@@ -111,21 +152,19 @@ def main():
     # Panel 1 – Time series
     # -----------------------------------------------------------------------
     for r, col in zip(replicas, colors):
-        ax_ts.plot(r["time"], r["ete"], color=col, lw=0.8, alpha=0.7,
+        ax_ts.plot(r["time"], r[cv_col], color=col, lw=0.8, alpha=0.7,
                    label=f"rep{r['_rep']}")
 
-    ax_ts.plot(time, ens_ete, color="black", lw=1.8, ls="-",
-               label="ensemble ⟨ete⟩", zorder=5)
-    ax_ts.plot(time, rolled_mean, color="black", lw=0.9, ls="--",
-               alpha=0.5, label=f"rolling mean (±{win} frames)")
+    ax_ts.plot(time, ens_cv, color="black", lw=1.8, ls="-",
+               label=f"ensemble ⟨{cv_col}⟩", zorder=5)
 
-    if args.target is not None:
-        ax_ts.axhline(args.target, color="red", ls=":", lw=1.5,
-                      label=f"target {args.target} nm")
+    if target is not None:
+        ax_ts.axhline(target, color="red", ls=":", lw=1.5,
+                      label=f"target {target} nm")
 
     ax_ts.set_xlabel("Time (ps)")
-    ax_ts.set_ylabel("End-to-end distance (nm)")
-    ax_ts.set_title("Per-replica $r_{\\mathrm{ete}}(t)$ and ensemble average")
+    ax_ts.set_ylabel(cv_label)
+    ax_ts.set_title(f"Per-replica {cv_col}(t) and ensemble average")
     ax_ts.legend(fontsize=7, ncol=2, loc="upper right")
     ax_ts.set_xlim(0, t_max)
 
@@ -133,18 +172,18 @@ def main():
     # Panel 2 – 2-D histogram: sampled state density vs time
     # -----------------------------------------------------------------------
     all_time = np.concatenate([r["time"] for r in replicas])
-    all_ete  = np.concatenate([r["ete"]  for r in replicas])
+    all_cv   = np.concatenate([r[cv_col] for r in replicas])
 
     n_t_bins  = min(200, len(time))
-    dt_bin    = args.bin_dt if args.bin_dt else t_max / n_t_bins
-    ete_min   = max(0, all_ete.min() - 0.05)
-    ete_max   = all_ete.max() + 0.05
-    n_ete_bins = 80
+    dt_bin    = bin_dt if bin_dt else t_max / n_t_bins
+    cv_min    = max(0, all_cv.min() - 0.05)
+    cv_max    = all_cv.max() + 0.05
+    n_cv_bins = 80
 
     h, t_edges, e_edges = np.histogram2d(
-        all_time, all_ete,
-        bins=[n_t_bins, n_ete_bins],
-        range=[[0, t_max], [ete_min, ete_max]]
+        all_time, all_cv,
+        bins=[n_t_bins, n_cv_bins],
+        range=[[0, t_max], [cv_min, cv_max]]
     )
     # Normalise each time-column to a probability density
     col_sum = h.sum(axis=1, keepdims=True)
@@ -159,47 +198,83 @@ def main():
     )
     plt.colorbar(im, ax=ax_2d, label="Normalised density (per time bin)")
 
-    ax_2d.plot(time, ens_ete, color="black", lw=1.5, label="ensemble ⟨ete⟩")
-    if args.target is not None:
-        ax_2d.axhline(args.target, color="red", ls=":", lw=1.5,
-                      label=f"target {args.target} nm")
+    ax_2d.plot(time, ens_cv, color="black", lw=1.5, label=f"ensemble ⟨{cv_col}⟩")
+    if target is not None:
+        ax_2d.axhline(target, color="red", ls=":", lw=1.5,
+                      label=f"target {target} nm")
 
     ax_2d.set_xlabel("Time (ps)")
-    ax_2d.set_ylabel("End-to-end distance (nm)")
+    ax_2d.set_ylabel(cv_label)
     ax_2d.set_title("Evolving sampled-state distribution (all replicas, normalised per time bin)")
     ax_2d.legend(fontsize=8, loc="upper right")
     ax_2d.set_xlim(0, t_max)
-    ax_2d.set_ylim(ete_min, ete_max)
+    ax_2d.set_ylim(cv_min, cv_max)
 
     # -----------------------------------------------------------------------
     # Panel 3 – Lambda (Lagrange multiplier) evolution
     # -----------------------------------------------------------------------
-    for r, col in zip(replicas, colors):
-        if lambda_col in r:
-            ax_lam.plot(r["time"], r[lambda_col], color=col, lw=0.9, alpha=0.85,
-                        label=f"rep{r['_rep']}")
+    if lagmults and lambda_col:
+        for lm, col in zip(lagmults, colors):
+            ax_lam.plot(lm["time"], lm[lambda_col], color=col, lw=0.9, alpha=0.85,
+                        label=f"rep{lm['_rep']}")
+        lam_t_max = lagmults[0]["time"][-1]
+    else:
+        ax_lam.text(0.5, 0.5, "No LAGMULT files found",
+                    ha="center", va="center", transform=ax_lam.transAxes)
+        lam_t_max = t_max
 
     ax_lam.axhline(0, color="grey", ls="--", lw=0.8)
     ax_lam.set_xlabel("Time (ps)")
-    ax_lam.set_ylabel("λ (kJ mol⁻¹ nm⁻¹)")
+    ax_lam.set_ylabel("λ")
     ax_lam.set_title("MaxEnt Lagrange multiplier per replica")
     ax_lam.legend(fontsize=7, ncol=2, loc="upper left")
-    ax_lam.set_xlim(0, t_max)
+    ax_lam.set_xlim(0, lam_t_max)
 
     # -----------------------------------------------------------------------
     # Finish
     # -----------------------------------------------------------------------
-    target_str = f"  |  target = {args.target} nm" if args.target else ""
+    target_str = f"  |  target = {target} nm" if target else ""
     fig.suptitle(
         f"PLUMED MaxEnt multi-replica run  ({n_rep} replicas, {t_max:.0f} ps){target_str}",
         fontsize=12, y=0.995
     )
 
-    if args.out:
-        fig.savefig(args.out, dpi=150, bbox_inches="tight")
-        print(f"Saved to {args.out}")
-    else:
-        plt.show()
+    fig.savefig(out_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved {out_path}")
+
+
+def main():
+    if not os.path.isdir(SCAN_ROOT):
+        sys.exit(f"Scan root not found: {SCAN_ROOT}")
+
+    # Structure: SCAN_ROOT / [ete|rg] / <sim> / prod / rep* / COLVAR.*
+    generated = 0
+    skipped = 0
+    for cv_type in sorted(e.name for e in os.scandir(SCAN_ROOT) if e.is_dir()):
+        cv_root = os.path.join(SCAN_ROOT, cv_type)
+        sims = sorted(e.name for e in os.scandir(cv_root) if e.is_dir())
+        if not sims:
+            continue
+        for sim_name in sims:
+            prod_dir = os.path.join(cv_root, sim_name, "prod")
+            out_path = os.path.join(cv_root, f"{sim_name}.png")
+
+            if os.path.exists(out_path):
+                print(f"  Skipping {cv_type}/{sim_name}: plot already exists.")
+                skipped += 1
+                continue
+
+            if not os.path.isdir(prod_dir):
+                print(f"  Skipping {cv_type}/{sim_name}: no prod/ directory.")
+                skipped += 1
+                continue
+
+            print(f"  Plotting {cv_type}/{sim_name} …")
+            plot_simulation(prod_dir, out_path)
+            generated += 1
+
+    print(f"\nDone. Generated {generated} plot(s), skipped {skipped}.")
 
 
 if __name__ == "__main__":

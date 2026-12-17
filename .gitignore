@@ -4,6 +4,8 @@
 /data
 temp
 config.txt
+.venv
+*.png
 
 # CodeQL artifacts
 _codeql_build_dir/
