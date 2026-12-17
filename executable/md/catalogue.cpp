@@ -344,16 +344,26 @@ namespace {
         return b.str();
     }
 
+    // Fills the template line by line: the body replaces the one line that is exactly $(body), and $(jobname) and
+    // $(output) are replaced on #SBATCH lines and commands only. Comments are left alone, so documentation in the
+    // template that mentions the placeholders cannot pull the body above the #SBATCH header (sbatch ignores every
+    // directive after the first command).
     void write_job(const fs::path& part, const std::string& jobname, const std::string& tmpl, const std::string& body) {
-        std::string s = read_file(tmpl);
-        auto replace_all = [&s](const std::string& from, const std::string& to) {
-            for (std::size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + to.size())) {s.replace(p, from.size(), to);}
-        };
-        if (!contains(s, "$(body)")) {throw std::runtime_error("job template has no $(body) placeholder: " + tmpl);}
-        replace_all("$(jobname)", jobname);
-        replace_all("$(output)", fs::absolute(part).string());
-        replace_all("$(body)", body);
-        write_file(part / "job.sh", s);
+        std::istringstream in(read_file(tmpl));
+        std::string line, out;
+        int bodies = 0;
+        while (std::getline(in, line)) {
+            if (trim(line) == "$(body)") {out += body; ++bodies; continue;}
+            bool comment = line.rfind("#", 0) == 0 && line.rfind("#SBATCH", 0) != 0;
+            if (!comment) {
+                for (auto [from, to] : std::vector<std::pair<std::string, std::string>>{{"$(jobname)", jobname}, {"$(output)", fs::absolute(part).string()}}) {
+                    for (std::size_t p = line.find(from); p != std::string::npos; p = line.find(from, p + to.size())) {line.replace(p, from.size(), to);}
+                }
+            }
+            out += line + "\n";
+        }
+        if (bodies != 1) {throw std::runtime_error("job template must have exactly one line that is just $(body): " + tmpl);}
+        write_file(part / "job.sh", out);
         fs::permissions(part / "job.sh", fs::perms::owner_exec, fs::perm_options::add);
     }
 
@@ -612,7 +622,7 @@ namespace {
                 + "\t" + std::to_string(mol.long_bonds)
                 + "\t" + std::to_string(seed_from_name(name)) + "\t" + joined + "\t" + err.substr(0, 400);
         }
-        std::string out = "system\tsetup\tmolecule_atoms\tbuffer_atoms\tlong_bonds\tseed\tcleaning\terror\n";
+        std::string out = "system\tsetup\tmolecule_atoms\tbuffer_atoms\tlong_bond_warnings\tseed\tcleaning\terror\n";
         for (auto& [k, v] : rows) {out += v + "\n";}
         write_file(report, out);
         console::print_info("\nprepared " + std::to_string(n_ok) + ", failed " + std::to_string(n_fail) + "; report in " + report.string());
@@ -636,6 +646,25 @@ namespace {
         return q;
     }
 
+    // sbatch stops reading #SBATCH directives at the first command, so a directive after one is silently ignored
+    // (no GPU, default time limit, ...). Refuse to submit such a script.
+    bool sbatch_header_ok(const fs::path& job, std::string& why) {
+        std::istringstream in(read_file(job));
+        std::string line;
+        bool command_seen = false;
+        int n = 0, directives = 0;
+        while (std::getline(in, line)) {
+            ++n;
+            std::string t = trim(line);
+            if (t.rfind("#SBATCH", 0) == 0) {
+                ++directives;
+                if (command_seen) {why = "#SBATCH on line " + std::to_string(n) + " comes after a command"; return false;}
+            } else if (!t.empty() && t[0] != '#') {command_seen = true;}
+        }
+        if (directives == 0) {why = "no #SBATCH directives"; return false;}
+        return true;
+    }
+
     int submit(const fs::path& runs, const std::vector<std::string>& only, bool go) {
         auto q = queue();
         int n = 0;
@@ -648,6 +677,10 @@ namespace {
                 if (!fs::exists(dir / "job.sh")) {continue;}
                 if (fs::exists(dir / "DONE") || fs::exists(dir / "FAILED")) {continue;}
                 if (q.count(job)) {continue;}
+                if (std::string why; !sbatch_header_ok(dir / "job.sh", why)) {
+                    console::print_warning(job + ": not submitted, " + why + "; re-run prepare to rewrite job.sh");
+                    continue;
+                }
                 ++n;
                 if (!go) {std::cout << "would submit " << (dir / "job.sh").string() << "\n"; continue;}
                 std::string cmd = "cd '" + fs::absolute(dir).string() + "' && sbatch job.sh";

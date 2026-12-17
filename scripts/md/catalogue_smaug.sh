@@ -1,5 +1,6 @@
 #!/bin/bash
-# Job template for `catalogue prepare --template` on Smaug. catalogue fills in $(jobname), $(output) and $(body).
+# Job template for `catalogue prepare --template` on Smaug. catalogue fills in the job name and output folder on the
+# #SBATCH lines, and puts the job body on the line at the end. All #SBATCH lines must come before that line.
 # The body needs GMX, GMXLIB, NT (OpenMP threads for the one GPU) and MAXH (hours before mdrun checkpoints and the
 # job resubmits itself); keep MAXH below the --time limit.
 #
