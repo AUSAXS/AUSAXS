@@ -294,29 +294,39 @@ void TOPFile::fix_relative_includes(const io::File& path) {
 }
 
 void TOPFile::standardize_itp_names() {
+    if (includes.empty()) {includes = discover_includes();}
+
+    // Rename in two phases. Going straight to the final names can overwrite a file that has not been renamed yet:
+    // for a protein-DNA complex pdb2gmx writes topol_Protein_chain_{A,B,C,D} and topol_DNA_chain_{E,F} in atom order
+    // A B E F C D, so the third include would become topol_Protein_chain_C.itp while the real chain C still has that name.
+    std::vector<std::pair<std::string, std::string>> renames; // original filename -> final filename
+    std::vector<ITPFile> staged;
+    for (unsigned int i = 0; i < includes.size(); ++i) {
+        ITPFile itp(this->directory() + includes[i].filename());
+        std::string original = itp.filename();
+        itp.standardize_name("standardize_tmp" + std::to_string(i));
+        staged.push_back(itp);
+        renames.emplace_back(original, "");
+    }
     char chainID = 'A';
-    for (auto& itp : includes) {
-        std::string postfix = "Protein_chain_" + std::string(1, chainID++);
-        ITPFile itp_copy(this->directory() + itp.filename());
-        itp_copy.standardize_name(postfix);
+    for (unsigned int i = 0; i < staged.size(); ++i) {
+        renames[i].second = staged[i].standardize_name("Protein_chain_" + std::string(1, chainID++));
     }
 
-    // rename the includes in the topology file
+    // rewrite each include line through the exact filename mapping
     std::ifstream in(path());
     std::string line;
     std::vector<std::string> contents;
-    chainID = 'A';
     while (std::getline(in, line)) {
-        if (line.find("#include") != std::string::npos) {
-            for (auto& itp : includes) {
-                if (line.find(itp.filename()) != std::string::npos) {
-                    std::string prefix = itp.filename();
-                    assert(prefix.find_first_of('_') != std::string::npos && "ITPFile::standardize_name: could not identify filename prefix.");
-                    prefix = prefix.substr(0, prefix.find_first_of('_'));
-                    std::string postfix = "Protein_chain_" + std::string(1, chainID++);
-                    std::string new_name = prefix + "_" + std::string(postfix) + ".itp";
-                    line.replace(line.find(itp.filename()), itp.filename().length(), new_name);
-                    console::print_text_minor("Topology: renaming \"" + itp.filename() + "\" to \"" + new_name + "\".");
+        auto q1 = line.find('"');
+        auto q2 = q1 == std::string::npos ? std::string::npos : line.find('"', q1 + 1);
+        if (line.find("#include") != std::string::npos && q2 != std::string::npos) {
+            std::string include = line.substr(q1 + 1, q2 - q1 - 1);
+            for (const auto& [from, to] : renames) {
+                if (include == from && from != to) {
+                    line.replace(q1 + 1, include.size(), to);
+                    console::print_text_minor("Topology: renaming \"" + from + "\" to \"" + to + "\".");
+                    break;
                 }
             }
         }

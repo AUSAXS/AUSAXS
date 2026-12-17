@@ -30,6 +30,14 @@ namespace ausaxs::md {
                 return *this;
             }
 
+            /**
+             * @brief The index group to restrain. Defaults to "Backbone", which only exists for proteins.
+             */
+            genrestr& group(const std::string& name) {
+                restrained_group = name;
+                return *this;
+            }
+
             genrestr& force(int x, int y, int z) {
                 options.push_back(std::make_shared<shell::Argument>("-fc", std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(z)));
                 return *this;
@@ -39,10 +47,10 @@ namespace ausaxs::md {
              * @brief Get the command object.
              * 
              * This is overridden since genrestr would otherwise require user input.
-             * Currently only backbone restraints are supported.
+             * The restrained group is "Backbone" unless set with group().
              */
             shell::Command& command() override {
-                return gmx::command().prepend("echo 'Backbone' |");
+                return gmx::command().prepend("echo '" + restrained_group + "' |");
             }
 
             std::tuple<ITPFile> run() {
@@ -52,6 +60,7 @@ namespace ausaxs::md {
 
         private: 
             ITPFile itp;
+            std::string restrained_group = "Backbone";
 
             void validate() const override {}
     };

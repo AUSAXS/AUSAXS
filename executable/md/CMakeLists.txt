@@ -24,3 +24,6 @@ target_link_libraries(single_mol_sim ausaxs_core ausaxs_math ausaxs_md CLI11::CL
 
 add_executable(plumed plumed.cpp)
 target_link_libraries(plumed ausaxs_core ausaxs_math ausaxs_md CLI11::CLI11)
+
+add_executable(catalogue catalogue.cpp)
+target_link_libraries(catalogue ausaxs_core ausaxs_math ausaxs_md CLI11::CLI11)

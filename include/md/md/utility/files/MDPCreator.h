@@ -82,6 +82,8 @@ namespace ausaxs::md {
         const inline static detail::Option gen_vel              = "gen-vel";          // generate velocities
         const inline static detail::Option gen_temp             = "gen-temp";         // temperature for velocity generation
         const inline static detail::Option gen_seed             = "gen-seed";         // random seed for velocity generation
+        const inline static detail::Option ld_seed              = "ld-seed";          // random seed for the thermostat / stochastic integrators
+        const inline static detail::Option continuation         = "continuation";     // do not constrain the start configuration (continuing a run)
 
         const inline static detail::Option constraints          = "constraints";      // constraints
         const inline static detail::Option constraint_algorithm = "constraint_algorithm"; // constraints
