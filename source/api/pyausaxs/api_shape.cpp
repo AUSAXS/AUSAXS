@@ -78,7 +78,7 @@ void shape_debye_rectangular_userq(
     assert(max_distance*inv_width < std::numeric_limits<int>::max() - 2. && "shape_debye_rectangular_userq: the distance histogram is too large");
     int bin_count = static_cast<int>(std::ceil(max_distance*inv_width)) + 2;
     auto p = hist::detail::lattice::self_correlation(sites, spacing, inv_width, bin_count);
-    p.add_index(0, hist::detail::WeightedEntry(n_cells, n_cells, 0)); // self-pairs
+    p.add_index(0, hist::detail::WeightedEntry(n_cells, 0)); // self-pairs
 
     // every cell scatters with the Gaussian form factor of its volume, as in the Grid excluded volume model
     std::vector<double> q_vals(q, q + n_q);

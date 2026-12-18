@@ -9,6 +9,6 @@ using namespace ausaxs;
 using namespace ausaxs::hist::detail;
 
 std::ostream& hist::detail::operator<<(std::ostream& os, const WeightedEntry& entry) {
-    os << "WeightedEntry(" << entry.value << ", " << entry.count << ", " << entry.bin_center << ")";
+    os << "WeightedEntry(" << entry.value << ", " << entry.bin_center << ")";
     return os;
 }

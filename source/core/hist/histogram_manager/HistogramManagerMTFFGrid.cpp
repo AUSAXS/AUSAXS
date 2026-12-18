@@ -62,7 +62,7 @@ std::unique_ptr<IScatteringModel> HistogramManagerMTFFGrid::calculate_all() {
     WeightedDistribution1D p_xx_generic = detail::lattice::self_correlation(
         exv.interior_sites, {exv.spacing, exv.spacing, exv.spacing}, detail::inv_bin_width(), bin_count
     );
-    p_xx_generic.add_index(0, detail::WeightedEntry(data_x.size(), data_x.size(), 0)); // self-correlations
+    p_xx_generic.add_index(0, detail::WeightedEntry(data_x.size(), 0)); // self-correlations
     calculator.run();
 #else
     calculator.enqueue_calculate_self(data_x, xx);

@@ -194,7 +194,7 @@ namespace ausaxs::hist::distance_calculator::detail {
                         auto row = rows[slot];
                         for (int i = 0; i < bin_count; ++i) {
                             const auto& bin = out[static_cast<std::size_t>(slot)*bin_count + i];
-                            row[i] = hist::detail::WeightedEntry{bin.value, bin.count, bin.center};
+                            row[i] = hist::detail::WeightedEntry{bin.value, bin.center};
                         }
                         store->assign_diagonal(row, diagonal[slot]);
                     }
