@@ -304,3 +304,22 @@ TEST_CASE("SmartFitter: consistent fits using different q-ranges") {
         }
     }
 }
+
+TEST_CASE("SmartFitter: grid excluded volume fit") {
+    settings::general::verbose = false;
+    settings::general::warnings = false;
+    settings::exv::exv_method = settings::exv::ExvMethod::GridSurface;
+    settings::fit::fit_hydration = true;
+    settings::fit::fit_excluded_volume = true;
+
+    // chi2 is flat along the cx = 0 face, where a local fit from the default start (cw, cx) = (1, 1) can stop at chi2 ~308;
+    // the best fit is near (0.05, 0.84) at chi2 ~115
+    Molecule protein("tests/files/2epe.pdb");
+    for (int i = 0; i < 10; ++i) {
+        protein.generate_new_hydration();
+        fitter::SmartFitter fitter({"tests/files/2epe.dat"}, protein.get_histogram());
+        auto fit = fitter.fit();
+        CHECK(0.5 < fit->get_parameter(constants::fit::Parameters::SCALING_EXV).value);
+        CHECK(fit->fval < 120);
+    }
+}
