@@ -33,23 +33,23 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintCM::constructor") {
 
     SECTION("anchors at the centres of mass") {
         constraints::DistanceConstraintCM c(&rb, {0}, {1});
-        CHECK(c.anchor1.body.body == 0);
-        CHECK(c.anchor2.body.body == 1);
-        CHECK_THAT(c.anchor1.position(rb).distance(protein.get_body(0).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
-        CHECK_THAT(c.anchor2.position(rb).distance(protein.get_body(1).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK(c.get_anchor1().body.body == 0);
+        CHECK(c.get_anchor2().body.body == 1);
+        CHECK_THAT(c.get_anchor1().position(rb).distance(protein.get_body(0).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK_THAT(c.get_anchor2().position(rb).distance(protein.get_body(1).get_cm()), Catch::Matchers::WithinAbs(0, 1e-9));
     }
 
     SECTION("d_target is set to current distance at construction") {
         constraints::DistanceConstraintCM c(&rb, {0}, {1});
-        CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(4.0, 1e-9)); // the bodies are identical and 4A apart along z
+        CHECK_THAT(c.get_target_distance(), Catch::Matchers::WithinAbs(4.0, 1e-9)); // the bodies are identical and 4A apart along z
     }
 
     SECTION("stores symmetry indices") {
         protein.get_body(0).symmetry().add(symmetry::type::c2);
         constraints::DistanceConstraintCM c(&rb, {0, 0, 1}, {1});
-        CHECK(c.anchor1.body.symmetry == 0);
-        CHECK(c.anchor1.body.replica == 1);
-        CHECK(c.anchor2.body.symmetry == -1);
+        CHECK(c.get_anchor1().body.symmetry == 0);
+        CHECK(c.get_anchor1().body.replica == 1);
+        CHECK(c.get_anchor2().body.symmetry == -1);
     }
 }
 

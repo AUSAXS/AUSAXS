@@ -12,9 +12,8 @@ RepellerConstraint::RepellerConstraint(
 ) : DistanceConstraint(
         rigidbody, 
         Anchor::at_centre(body1), 
-        Anchor::at_centre(body2), 
+        Anchor::at_centre(body2),
+        target_distance,
         functions::repeller
     )
-{
-    d_target = target_distance;
-}
+{}

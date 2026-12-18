@@ -47,7 +47,7 @@ TEST_CASE("RigidTransform::apply single body group") {
         auto cm1_before = rigidbody.molecule.get_body(1).get_cm();
         
         // Apply transformation
-        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint, constraint->anchor1.body.body);
+        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint, constraint->get_anchor1().body.body);
         
         // At least one body should have changed position
         auto cm0_after = rigidbody.molecule.get_body(0).get_cm();
@@ -98,7 +98,7 @@ TEST_CASE("RigidTransform::apply multi-body group") {
         auto cm2_before = rigidbody.molecule.get_body(2).get_cm();
         auto cm3_before = rigidbody.molecule.get_body(3).get_cm();
         
-        transformer.apply({{0, 1, 0}, {0, 0, 0}}, constraint, constraint->anchor1.body.body);
+        transformer.apply({{0, 1, 0}, {0, 0, 0}}, constraint, constraint->get_anchor1().body.body);
         
         // At least some bodies should have moved
         auto cm0_after = rigidbody.molecule.get_body(0).get_cm();
@@ -142,7 +142,7 @@ TEST_CASE("RigidTransform::apply multi-body group") {
                             rigidbody.molecule.get_body(1).get_cm()).norm();
         
         // Apply 90-degree rotation
-        transformer.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->anchor1.body.body);
+        transformer.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->get_anchor1().body.body);
         
         // Distance between bodies 0 and 1 should be preserved (rigid)
         auto final_dist = (rigidbody.molecule.get_body(0).get_cm() - 
@@ -188,7 +188,7 @@ TEST_CASE("RigidTransform::apply branched structure") {
         
         // Transform at constraint 0 - should move only body 0
         auto* constraint0 = rigidbody.constraints->discoverable_constraints[0].get();
-        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint0, constraint0->anchor1.body.body);
+        transformer.apply({{0, 2, 0}, {0, 0, 0}}, constraint0, constraint0->get_anchor1().body.body);
         
         // Body 0 moved
         REQUIRE_THAT(rigidbody.molecule.get_body(0).get_cm().y(), Catch::Matchers::WithinAbs(2.0, 1e-10));
@@ -231,7 +231,7 @@ TEST_CASE("RigidTransform::undo") {
         auto params1_before = rigidbody.conformation->absolute_parameters.parameters[1];
         
         // Apply transformation
-        transformer.apply({{5, 5, 5}, {0.5, 0.5, 0.5}}, constraint, constraint->anchor1.body.body);
+        transformer.apply({{5, 5, 5}, {0.5, 0.5, 0.5}}, constraint, constraint->get_anchor1().body.body);
         
         // Undo
         transformer.undo();
@@ -339,7 +339,7 @@ TEST_CASE("RigidTransform: Internal constraints within group preserved") {
     // Record initial constraint distances
     std::vector<double> initial_distances;
     for (const auto& constraint : rigidbody.constraints->discoverable_constraints) {
-        auto dist = (constraint->anchor1.position(rigidbody) - constraint->anchor2.position(rigidbody)).norm();
+        auto dist = (constraint->get_anchor1().position(rigidbody) - constraint->get_anchor2().position(rigidbody)).norm();
         initial_distances.push_back(dist);
     }
 
@@ -351,7 +351,7 @@ TEST_CASE("RigidTransform: Internal constraints within group preserved") {
 
     // Check constraint 1 (not the hinge) is preserved
     auto* c1 = rigidbody.constraints->discoverable_constraints[1].get();
-    double new_distance_1 = (c1->anchor1.position(rigidbody) - c1->anchor2.position(rigidbody)).norm();
+    double new_distance_1 = (c1->get_anchor1().position(rigidbody) - c1->get_anchor2().position(rigidbody)).norm();
     INFO("Constraint 1 (internal to non-moving group) should be preserved");
     REQUIRE_THAT(new_distance_1, Catch::Matchers::WithinAbs(initial_distances[1], 0.1));
 }
@@ -388,7 +388,7 @@ TEST_CASE("RigidTransform: Orbital motion correctness") {
 
     // Rotate body 0 by 90 degrees around Z axis (body 1 is at origin)
     auto* constraint = rigidbody.constraints->discoverable_constraints[0].get();
-    transformer->apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->anchor1.body.body);
+    transformer->apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, constraint, constraint->get_anchor1().body.body);
 
     // Verify distance is preserved (rigid relationship maintained)
     auto final_cm_0 = rigidbody.molecule.get_body(0).get_cm();

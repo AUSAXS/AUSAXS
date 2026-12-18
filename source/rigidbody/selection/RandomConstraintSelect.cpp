@@ -32,7 +32,7 @@ BodySelectStrategy::Target RandomConstraintSelect::next(const ParameterMask& mas
     std::uniform_int_distribution<int> distribution(0, static_cast<int>(rigidbody->constraints->discoverable_constraints.size())-1);
     int iconstraint = distribution(random::generator());
     const auto& constraint = rigidbody->constraints->discoverable_constraints[iconstraint];
-    int ibody = constraint->anchor1.body.body;
+    int ibody = constraint->get_anchor1().body.body;
 
     // find the index of the constraint in the list of constraints for the body
     for (int i = 0; i < static_cast<int>(rigidbody->constraints->get_body_constraints(ibody).size()); i++) {

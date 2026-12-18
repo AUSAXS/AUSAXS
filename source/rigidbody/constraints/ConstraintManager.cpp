@@ -82,8 +82,8 @@ void ConstraintManager::refresh() const {
     }
 
     for (const auto& constraint : discoverable_constraints) {
-        assert(distance_constraints_map.contains(constraint->anchor1.body.body) && distance_constraints_map.contains(constraint->anchor2.body.body));
-        distance_constraints_map[constraint->anchor1.body.body].emplace_back(constraint.get());
-        distance_constraints_map[constraint->anchor2.body.body].emplace_back(constraint.get());
+        assert(distance_constraints_map.contains(constraint->get_anchor1().body.body) && distance_constraints_map.contains(constraint->get_anchor2().body.body));
+        distance_constraints_map[constraint->get_anchor1().body.body].emplace_back(constraint.get());
+        distance_constraints_map[constraint->get_anchor2().body.body].emplace_back(constraint.get());
     }
 }

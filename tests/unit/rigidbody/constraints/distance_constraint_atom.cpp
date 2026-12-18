@@ -40,21 +40,21 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::constructor") {
 
     SECTION("basic constructor") {
         constraints::DistanceConstraintAtom c(&rb, {0}, 0, {1}, 1);
-        CHECK(c.anchor1.body.body == 0);
-        CHECK(c.anchor2.body.body == 1);
-        CHECK_THAT(c.anchor1.position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
-        CHECK_THAT(c.anchor2.position(rb).distance(a4.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
-        CHECK(c.anchor1.body.symmetry == -1);
-        CHECK(c.anchor2.body.symmetry == -1);
-        CHECK_THAT(c.d_target, Catch::Matchers::WithinAbs(a1.coordinates().distance(a4.coordinates()), 1e-9));
+        CHECK(c.get_anchor1().body.body == 0);
+        CHECK(c.get_anchor2().body.body == 1);
+        CHECK_THAT(c.get_anchor1().position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK_THAT(c.get_anchor2().position(rb).distance(a4.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
+        CHECK(c.get_anchor1().body.symmetry == -1);
+        CHECK(c.get_anchor2().body.symmetry == -1);
+        CHECK_THAT(c.get_target_distance(), Catch::Matchers::WithinAbs(a1.coordinates().distance(a4.coordinates()), 1e-9));
     }
 
     SECTION("constructor stores symmetry indices") {
         protein.get_body(0).symmetry().add(symmetry::type::c2);
         constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
-        CHECK(c.anchor1.body.symmetry == 0);
-        CHECK(c.anchor1.body.replica == 1);
-        CHECK(c.anchor2.body.symmetry == -1);
+        CHECK(c.get_anchor1().body.symmetry == 0);
+        CHECK(c.get_anchor1().body.replica == 1);
+        CHECK(c.get_anchor2().body.symmetry == -1);
     }
 
     SECTION("throws with an invalid atom index") {
@@ -265,7 +265,7 @@ TEST_CASE("DistanceConstraint: a symmetry replica is placed on the body's centre
     };
 
     constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0); // body 0, atom 0, against copy 1 of its symmetry 0
-    REQUIRE_THAT(c.d_target, Catch::Matchers::WithinAbs(explicit_distance(), 1e-9));
+    REQUIRE_THAT(c.get_target_distance(), Catch::Matchers::WithinAbs(explicit_distance(), 1e-9));
 
     SECTION("and follows the body through a rigid motion") {
         // move the body the way a transform does: update its absolute parameters, then rebuild it from its initial conformation

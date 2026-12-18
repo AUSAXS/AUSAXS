@@ -25,8 +25,8 @@ void SingleTransform::apply(
 ) {
     // the selected body is the one that moves, pivoting about the constraint's anchor on the *other* body. The constraint was drawn from ibody's own list,
     // so ibody is one of its two ends; which end it is depends only on the order the constraint was declared in, so it must not decide what moves
-    assert((constraint->anchor1.body.body == ibody || constraint->anchor2.body.body == ibody) && "SingleTransform::apply: the constraint does not involve the selected body.");
-    Vector3<double> pivot = (constraint->anchor1.body.body == ibody ? constraint->anchor2 : constraint->anchor1).position(*rigidbody);
+    assert((constraint->get_anchor1().body.body == ibody || constraint->get_anchor2().body.body == ibody) && "SingleTransform::apply: the constraint does not involve the selected body.");
+    Vector3<double> pivot = (constraint->get_anchor1().body.body == ibody ? constraint->get_anchor2() : constraint->get_anchor1()).position(*rigidbody);
 
     // remove body from grid since it does not track transforms
     auto* grid = rigidbody->molecule.get_grid();

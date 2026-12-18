@@ -128,7 +128,7 @@ TEST_CASE("Backup: Constraint-based transforms update all affected body paramete
         // For constraint-based transforms, the pivot is the constraining atom position
         // t_new = R_delta * (t_old - pivot) + pivot + t_delta
         auto R_delta = matrix::rotation_matrix(delta_rotation);
-        Vector3<double> pivot = constraint->anchor2.position(rigidbody);
+        Vector3<double> pivot = constraint->get_anchor2().position(rigidbody);
         auto expected_translation = R_delta * (original_params[ibody].translation - pivot) + pivot + delta_translation;
         
         transformer->apply(delta_params, constraint, ibody);

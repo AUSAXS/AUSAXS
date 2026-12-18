@@ -112,8 +112,8 @@ int rigidbody_get_preview_structure(
         return body_atom0_starts[anchor.body.body] + static_cast<int>(std::distance(atoms.begin(), nearest));
     };
     auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
-        int idx1 = nearest_atom(c->anchor1);
-        int idx2 = nearest_atom(c->anchor2);
+        int idx1 = nearest_atom(c->get_anchor1());
+        int idx2 = nearest_atom(c->get_anchor2());
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}

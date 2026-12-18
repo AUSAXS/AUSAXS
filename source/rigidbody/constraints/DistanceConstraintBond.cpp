@@ -125,11 +125,6 @@ namespace {
 
     // The anchors of the bond between two bodies; throws with the reason if they cannot bond.
     std::pair<Anchor, Anchor> bond_anchors(const ausaxs::rigidbody::Rigidbody& rigidbody, int ibody1, int ibody2) {
-        const data::Body& body1 = rigidbody.molecule.get_body(ibody1);
-        const data::Body& body2 = rigidbody.molecule.get_body(ibody2);
-        assert((body1.get_metadata() && body1.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
-        assert((body2.get_metadata() && body2.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
-
         BondSearch result = find_bond(&rigidbody.molecule, ibody1, ibody2);
         switch (result.failure) {
             case BondSearch::Failure::NoTerminalCalpha:
@@ -140,8 +135,8 @@ namespace {
                     "and within " + std::to_string(max_residue_gap) + " residues of each other could be found!"
                 );
             case BondSearch::Failure::TooFar: {
-                const auto& atom1 = body1.get_atom(result.iatom1);
-                const auto& atom2 = body2.get_atom(result.iatom2);
+                const auto& atom1 = rigidbody.molecule.get_body(ibody1).get_atom(result.iatom1);
+                const auto& atom2 = rigidbody.molecule.get_body(ibody2).get_atom(result.iatom2);
                 throw except::invalid_argument(
                     "DistanceConstraint::DistanceConstraint: The atoms being constrained are too far apart!\n"
                     "Separated by " + std::to_string(result.gap) + " residue step(s), which at most " + std::to_string(max_distance_per_step) + "A each allows "

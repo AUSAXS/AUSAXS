@@ -84,11 +84,11 @@ TEST_CASE("TransformGroup::TransformGroup") {
         auto* constraint = rigidbody.constraints->discoverable_constraints[0].get();
         std::vector<observer_ptr<data::Body>> bodies = {&rigidbody.molecule.get_body(0)};
         std::vector<int> indices = {0};
-        Vector3<double> pivot = constraint->anchor1.position(rigidbody);
+        Vector3<double> pivot = constraint->get_anchor1().position(rigidbody);
         
         rigidbody::transform::TransformGroup group(bodies, indices, constraint, pivot);
         
         CHECK(group.target == constraint);
-        CHECK(group.pivot == constraint->anchor1.position(rigidbody));
+        CHECK(group.pivot == constraint->get_anchor1().position(rigidbody));
     }
 }
