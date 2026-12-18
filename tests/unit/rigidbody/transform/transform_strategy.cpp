@@ -10,7 +10,7 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/detail/MoleculeTransformParametersAbsolute.h>
 #include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/parameters/BodyTransformParametersAbsolute.h>
@@ -422,14 +422,14 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         Rigidbody rigidbody(Molecule{bodies}); test::mark_backbone_carbons(rigidbody.molecule);
         auto& manager = rigidbody.constraints;
 
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)); // 0 <-- this one
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)); // 1
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3)); // 2
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 4)); // 3
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1)); // 0 <-- this one
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 2)); // 1
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 2, 3)); // 2
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 4)); // 3
 
         // translate
         rigidbody::transform::SingleTransform transform(&rigidbody);
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->ibody1);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         transform.undo();
@@ -437,7 +437,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->ibody1);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 1, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1, -3, -1));
         transform.undo();
@@ -453,15 +453,15 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         Rigidbody rigidbody(Molecule{std::vector<Body>{b1, b2, b3, b4, b5, b6}}); test::mark_backbone_carbons(rigidbody.molecule);
         auto& manager = rigidbody.constraints;
 
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)); // 0 <-- first this one
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 5)); // 1 <-- then this one
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 5, 2)); // 2
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3)); // 3
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 4)); // 4
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1)); // 0 <-- first this one
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 5)); // 1 <-- then this one
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 5, 2)); // 2
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 2, 3)); // 3
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 4)); // 4
 
         // single-body translate
         rigidbody::transform::RigidTransform transform(&rigidbody);
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->ibody1);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         transform.undo();
@@ -469,7 +469,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // single-body rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->ibody1);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 1, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1, -3, -1));
         transform.undo();
@@ -477,7 +477,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(-1,  1, -1));
 
         // multi-body translate
-        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->ibody1);
+        transform.apply({{1, 0, 0}, {0, 0, 0}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>(0, -1, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>(0,  1, -1));
         CHECK(rigidbody.molecule.get_body(1).get_atom(0).coordinates() == Vector3<double>(2, -1, -1));
@@ -489,7 +489,7 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         CHECK(rigidbody.molecule.get_body(1).get_atom(1).coordinates() == Vector3<double>( 1,  1, -1));
 
         // multi-body rotate
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->ibody1);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[1].get(), manager->discoverable_constraints[1]->get_anchor1().body.body);
         CHECK(rigidbody.molecule.get_body(0).get_atom(0).coordinates() == Vector3<double>( 5, -3, -1));
         CHECK(rigidbody.molecule.get_body(0).get_atom(1).coordinates() == Vector3<double>( 3, -3, -1));
         CHECK(rigidbody.molecule.get_body(1).get_atom(0).coordinates() == Vector3<double>( 5, -1, -1));
@@ -505,15 +505,15 @@ TEST_CASE_METHOD(fixture, "TransformStrategy::apply") {
         Rigidbody rigidbody(Molecule{bodies}); test::mark_backbone_carbons(rigidbody.molecule);
         auto& manager = rigidbody.constraints;
 
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1));
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2));
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3));
-        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 4));
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1));
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 2));
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 2, 3));
+        manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 4));
 
         rigidbody::transform::RigidTransform transform(&rigidbody);
 
         // Apply a rotation then check that parameters can reconstruct
-        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->ibody1);
+        transform.apply({{0, 0, 0}, {0, 0, std::numbers::pi/2}}, manager->discoverable_constraints[0].get(), manager->discoverable_constraints[0]->get_anchor1().body.body);
 
         for (int ibody = 0; ibody < rigidbody.molecule.size_body(); ++ibody) {
             auto& current_body = rigidbody.molecule.get_body(ibody);
@@ -554,10 +554,10 @@ TEST_CASE_METHOD(fixture, "RigidTransform::get_connected") {
             Rigidbody rigidbody(Molecule{bodies}); test::mark_backbone_carbons(rigidbody.molecule);
             auto& manager = rigidbody.constraints;
 
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)); // 0
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)); // 1
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3)); // 2
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 4)); // 3
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1)); // 0
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 2)); // 1
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 2, 3)); // 2
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 4)); // 3
 
             TestRigidTransform transform(&rigidbody);
 
@@ -587,13 +587,13 @@ TEST_CASE_METHOD(fixture, "RigidTransform::get_connected") {
             Rigidbody rigidbody(Molecule{bodies}); test::mark_backbone_carbons(rigidbody.molecule);
             auto& manager = rigidbody.constraints;
 
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 0, 1)); // 0
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 2)); // 1
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 2, 3)); // 2
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 4)); // 3
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 5)); // 4
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 5, 6)); // 5
-            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 3, 7)); // 6
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 0, 1)); // 0
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 2)); // 1
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 2, 3)); // 2
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 4)); // 3
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 5)); // 4
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 5, 6)); // 5
+            manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 3, 7)); // 6
 
             //             5 - 6            //
             //             |                //
@@ -640,9 +640,9 @@ TEST_CASE_METHOD(fixture, "SingleTransform::apply: moves the selected body, whic
     // declared "b2-b1": body 1 is the constraint's ibody1, so HEAD moved body 1 whichever body was selected
     Rigidbody rigidbody(Molecule{bodies}); test::mark_backbone_carbons(rigidbody.molecule);
     auto& manager = rigidbody.constraints;
-    manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, 1, 0));
+    manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, 1, 0));
     auto* constraint = manager->discoverable_constraints[0].get();
-    REQUIRE(constraint->ibody1 == 1);
+    REQUIRE(constraint->get_anchor1().body.body == 1);
 
     auto coords = [&] (int ibody) {
         std::vector<Vector3<double>> out;
@@ -654,7 +654,7 @@ TEST_CASE_METHOD(fixture, "SingleTransform::apply: moves the selected body, whic
     for (int selected : {0, 1}) {
         int other = 1 - selected;
         auto before_sel = coords(selected), before_other = coords(other);
-        Vector3<double> pivot = (constraint->ibody1 == selected ? constraint->get_atom2() : constraint->get_atom1()).coordinates();
+        Vector3<double> pivot = (constraint->get_anchor1().body.body == selected ? constraint->get_anchor2() : constraint->get_anchor1()).position(rigidbody);
 
         // translate: the selected body moves, the other one does not
         transform.apply({{1, 0, 0}, {0, 0, 0}}, constraint, selected);

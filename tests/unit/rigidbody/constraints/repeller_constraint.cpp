@@ -3,6 +3,7 @@
 
 #include <data/Body.h>
 #include <data/Molecule.h>
+#include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/RepellerConstraint.h>
 #include <settings/All.h>
 
@@ -34,15 +35,13 @@ struct fixture {
 };
 
 TEST_CASE_METHOD(fixture, "RepellerConstraint::evaluate") {
-    Molecule mol(ap);
+    rigidbody::Rigidbody rb{Molecule(ap)};
+    auto& mol = rb.molecule;
     test::mark_backbone_carbons(mol);
 
-    // compute current CM-atom distance used by DistanceConstraintCM
-    auto atom1 = mol.get_body(0).get_atom(0).coordinates();
-    auto atom2 = mol.get_body(1).get_atom(0).coordinates();
-    double current = atom1.distance(atom2);
+    double current = mol.get_body(0).get_cm().distance(mol.get_body(1).get_cm());
 
-    RepellerConstraint r(&mol, current + 0.5, 0, 1);
+    RepellerConstraint r(&rb, current + 0.5, {0}, {1});
     // since target > current, repeller should penalize (distance < target)
     CHECK(r.evaluate() > 0);
 }

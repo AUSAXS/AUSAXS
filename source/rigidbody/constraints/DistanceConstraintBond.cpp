@@ -5,6 +5,7 @@
 
 #include <data/Body.h>
 #include <data/Molecule.h>
+#include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/DistanceConstraintFunctions.h>
 
 #include <array>
@@ -55,8 +56,7 @@ namespace {
     // Largest residue-id difference still read as one backbone connection, i.e. at most two consecutive residues may be absent from the deposited model.
     constexpr int max_residue_gap = 3;
 
-    // Plain (non-symmetry) distance between an atom of each body, needed to rank candidates before the
-    // constraint object (which owns the symmetry-aware evaluate_distance) exists.
+    // Distance between an atom of each body, used to rank the candidates.
     double distance_between(observer_ptr<const data::Molecule> molecule, int ibody1, int iatom1, int ibody2, int iatom2) {
         return molecule->get_body(ibody1).get_atom(iatom1).coordinates().distance(molecule->get_body(ibody2).get_atom(iatom2).coordinates());
     }
@@ -122,51 +122,44 @@ namespace {
         }
         return {.failure = BondSearch::Failure::None, .iatom1 = iatom1, .iatom2 = iatom2, .distance = best_distance, .gap = best_gap};
     }
+
+    // The anchors of the bond between two bodies; throws with the reason if they cannot bond.
+    std::pair<Anchor, Anchor> bond_anchors(const ausaxs::rigidbody::Rigidbody& rigidbody, int ibody1, int ibody2) {
+        BondSearch result = find_bond(&rigidbody.molecule, ibody1, ibody2);
+        switch (result.failure) {
+            case BondSearch::Failure::NoTerminalCalpha:
+                throw except::invalid_argument("DistanceConstraintBond::DistanceConstraintBond: Could not find suitable atoms to represent the bond between the two bodies!");
+            case BondSearch::Failure::NotAdjacent:
+                throw except::invalid_argument(
+                    "DistanceConstraintBond::DistanceConstraintBond: The two bodies are not backbone-adjacent; no terminal C-alpha pair sharing a chain "
+                    "and within " + std::to_string(max_residue_gap) + " residues of each other could be found!"
+                );
+            case BondSearch::Failure::TooFar: {
+                const auto& atom1 = rigidbody.molecule.get_body(ibody1).get_atom(result.iatom1);
+                const auto& atom2 = rigidbody.molecule.get_body(ibody2).get_atom(result.iatom2);
+                throw except::invalid_argument(
+                    "DistanceConstraint::DistanceConstraint: The atoms being constrained are too far apart!\n"
+                    "Separated by " + std::to_string(result.gap) + " residue step(s), which at most " + std::to_string(max_distance_per_step) + "A each allows "
+                    + std::to_string(max_distance_per_step*result.gap) + "A, but they are " + std::to_string(result.distance) + "A apart.\n"
+                    "Atom 1: " + form_factor::to_string(atom1.form_factor_type()) + " in body " + std::to_string(ibody1) + " at " + atom1.coordinates().to_string() + "\n"
+                    "Atom 2: " + form_factor::to_string(atom2.form_factor_type()) + " in body " + std::to_string(ibody2) + " at " + atom2.coordinates().to_string() + "\n"
+                );
+            }
+            case BondSearch::Failure::None:
+                break;
+        }
+        return {Anchor::at_atom(rigidbody, {.body = ibody1}, result.iatom1), Anchor::at_atom(rigidbody, {.body = ibody2}, result.iatom2)};
+    }
 }
 
 bool DistanceConstraintBond::can_bond(observer_ptr<const data::Molecule> molecule, int ibody1, int ibody2) {
     return find_bond(molecule, ibody1, ibody2).failure == BondSearch::Failure::None;
 }
 
-DistanceConstraintBond::DistanceConstraintBond(observer_ptr<const data::Molecule> molecule, int ibody1, int ibody2)
-    : DistanceConstraintAtom(molecule, ibody1, ibody2) {
-    const data::Body& body1 = molecule->get_body(ibody1);
-    const data::Body& body2 = molecule->get_body(ibody2);
+DistanceConstraintBond::DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2)
+    : DistanceConstraintBond(rigidbody, bond_anchors(*rigidbody, ibody1, ibody2))
+{}
 
-    assert((body1.get_metadata() && body1.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
-    assert((body2.get_metadata() && body2.get_metadata()->backbone) && "Backbone metadata must be present for DistanceConstraintBond to work.");
-
-    BondSearch result = find_bond(molecule, ibody1, ibody2);
-    switch (result.failure) {
-        case BondSearch::Failure::NoTerminalCalpha:
-            throw except::invalid_argument("DistanceConstraintBond::DistanceConstraintBond: Could not find suitable atoms to represent the bond between the two bodies!");
-        case BondSearch::Failure::NotAdjacent:
-            throw except::invalid_argument(
-                "DistanceConstraintBond::DistanceConstraintBond: The two bodies are not backbone-adjacent; no terminal C-alpha pair sharing a chain "
-                "and within " + std::to_string(max_residue_gap) + " residues of each other could be found!"
-            );
-        case BondSearch::Failure::TooFar: {
-            const auto& atom1 = body1.get_atom(result.iatom1);
-            const auto& atom2 = body2.get_atom(result.iatom2);
-            throw except::invalid_argument(
-                "DistanceConstraint::DistanceConstraint: The atoms being constrained are too far apart!\n"
-                "Separated by " + std::to_string(result.gap) + " residue step(s), which at most " + std::to_string(max_distance_per_step) + "A each allows "
-                + std::to_string(max_distance_per_step*result.gap) + "A, but they are " + std::to_string(result.distance) + "A apart.\n"
-                "Atom 1: " + form_factor::to_string(atom1.form_factor_type()) + " in body " + std::to_string(ibody1) + " at " + atom1.coordinates().to_string() + "\n"
-                "Atom 2: " + form_factor::to_string(atom2.form_factor_type()) + " in body " + std::to_string(ibody2) + " at " + atom2.coordinates().to_string() + "\n"
-            );
-        }
-        case BondSearch::Failure::None:
-            break;
-    }
-    iatom1 = result.iatom1;
-    iatom2 = result.iatom2;
-    cache_cm_offsets();
-    d_target = result.distance;
-}
-
-double DistanceConstraintBond::evaluate() const {
-    double distance = evaluate_distance(iatom1, iatom2);
-    double offset = distance - d_target;
-    return functions::between_atoms(offset);
-}
+DistanceConstraintBond::DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, std::pair<Anchor, Anchor> anchors)
+    : DistanceConstraint(rigidbody, anchors.first, anchors.second, functions::quartic)
+{}
