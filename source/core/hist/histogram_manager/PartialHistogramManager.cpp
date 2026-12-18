@@ -18,7 +18,6 @@
 #include <utility/Logging.h>
 
 #include <algorithm>
-#include <cstdint>
 
 using namespace ausaxs;
 using namespace ausaxs::hist;
