@@ -14,8 +14,6 @@ namespace ausaxs::mini {
      * The Jacobian of the residuals is approximated by forward differences, so each iteration costs one evaluation per free parameter
      * plus one per trial step. Bounded parameters are handled by projecting each step onto the box, and freezing any parameter which
      * sits on a bound while the gradient points out of it.
-     *
-     * This is a local method: it finds the minimum of the basin it starts in. See MultiStartLevenbergMarquardt for a global search.
      */
     class LevenbergMarquardt : public Minimizer {
         public:
