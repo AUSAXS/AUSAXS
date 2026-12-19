@@ -23,6 +23,12 @@ namespace ausaxs::mini {
             ~MultiStartLevenbergMarquardt() override = default;
 
             /**
+             * @brief The number of grid points along each parameter, bounds included, whatever the number of parameters.
+             *        The grid thus has grid_points^n points for n parameters.
+             */
+            int grid_points = 11;
+
+            /**
              * @brief The maximum number of grid minima used as starting points, in addition to the guess.
              */
             int max_starts = 10;

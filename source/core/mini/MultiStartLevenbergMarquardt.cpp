@@ -6,6 +6,7 @@
 #include <mini/detail/Parameter.h>
 
 #include <algorithm>
+#include <cassert>
 #include <optional>
 #include <ranges>
 
@@ -36,7 +37,8 @@ Result MultiStartLevenbergMarquardt::minimize_override() {
 
     if (std::ranges::all_of(parameters, [] (const Parameter& p) {return p.bounds.has_value();})) {
         // the grid includes the bounds, where minima often lie
-        const int k = n == 1 ? 21 : n == 2 ? 11 : n == 3 ? 7 : n == 4 ? 5 : 4;
+        assert(2 <= grid_points && "MultiStartLevenbergMarquardt::minimize_override: grid_points must be at least 2.");
+        const int k = grid_points;
         int N = 1;
         for (int j = 0; j < n; ++j) {N *= k;}
 
