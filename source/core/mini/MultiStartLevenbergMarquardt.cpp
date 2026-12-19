@@ -63,8 +63,6 @@ Result MultiStartLevenbergMarquardt::minimize_override() {
             }
             if (is_min) {minima.push_back(i);}
         }
-        std::ranges::sort(minima, {}, [&F] (int i) {return F[i];});
-        if (max_starts < static_cast<int>(minima.size())) {minima.resize(max_starts);}
         for (int i : minima) {starts_list.push_back(X[i]);}
     }
 
