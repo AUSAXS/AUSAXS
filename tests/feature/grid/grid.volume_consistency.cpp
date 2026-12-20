@@ -47,7 +47,7 @@ namespace {
         settings::grid::cell_width = cell_width;
         settings::grid::scaling = 0.25;
         settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
-        hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+        settings::hydrate::hydration_noise = 0;
     }
 }
 

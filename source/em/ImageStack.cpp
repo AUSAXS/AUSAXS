@@ -10,7 +10,6 @@
 #include <em/manager/ProteinManager.h>
 #include <fitter/SmartFitter.h>
 #include <hist/scattering_model/IScatteringModel.h>  // IWYU pragma: keep
-#include <hydrate/generation/RadialHydration.h>
 #include <math/PeakFinder.h>
 #include <math/Vector3.h>
 #include <mini/Golden.h>
@@ -99,7 +98,6 @@ std::function<std::vector<double>(const std::vector<double>&)> ImageStack::prepa
 
     // fitter is captured by value to guarantee its lifetime will be the same as the lambda
     // 'this' is ok since prepare_function is private and thus only used within the class itself
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};}); // ensure hydration shell is deterministic
     return [this, fitter = std::move(_fitter)] (const std::vector<double>& params) -> std::vector<double> {
         if (settings::em::hydrate) {
             // pointer cast is ok since the type should always be HydrationFitter when hydration is enabled

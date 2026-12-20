@@ -16,7 +16,7 @@ using namespace ausaxs::data;
 
 TEST_CASE("RadialHydration: consistency") {
     settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     SECTION("single body") {
         Molecule protein("tests/files/2epe.pdb");
@@ -58,7 +58,7 @@ TEST_CASE("RadialHydration: atoms without a form factor still exclude water") {
     // molecule_from_arrays and the C++ Body(std::vector<Atom>) constructor give every atom the UNKNOWN form factor;
     // the grid must still give those atoms a volume, or the shell is placed inside the molecule
     settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     // the 2 Å floor below is a 1 Å-grid property: occupancy is only resolved per cell, so on 1.75 Å cells ~1% of the
     // waters of an ordinary PDB structure also end up closer than 2 Å to some atom
