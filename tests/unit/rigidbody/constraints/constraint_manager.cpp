@@ -7,9 +7,9 @@
 #include <rigidbody/constraints/ConstraintManager.h>
 #include <rigidbody/constraints/DistanceConstraintAtom.h>
 #include <rigidbody/constraints/DistanceConstraintBond.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
-#include <rigidbody/detail/SystemSpecification.h>
 #include <settings/All.h>
 
 #include <support/rb_metadata.h>
@@ -67,14 +67,14 @@ TEST_CASE_METHOD(fixture, "ConstraintManager::add_constraint") {
     SECTION("DistanceConstraintAtom") {
         constraints::ConstraintManager cm(&protein);
         auto initial_non_disc = cm.non_discoverable_constraints.size();
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, rigidbody::detail::BodySymmetrySelector{0}, 0, rigidbody::detail::BodySymmetrySelector{1}, 0));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, rigidbody::detail::BodySymmetrySelector{.body = 0}, 0, rigidbody::detail::BodySymmetrySelector{.body = 1}, 0));
         CHECK(cm.non_discoverable_constraints.size() == initial_non_disc + 1);
     }
 
     SECTION("Multiple") {
         constraints::ConstraintManager cm(&protein);
         auto initial_non_disc = cm.non_discoverable_constraints.size();
-        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, rigidbody::detail::BodySymmetrySelector{0}, 0, rigidbody::detail::BodySymmetrySelector{1}, 0));
+        cm.add_constraint(std::make_unique<constraints::DistanceConstraintAtom>(&protein, rigidbody::detail::BodySymmetrySelector{.body = 0}, 0, rigidbody::detail::BodySymmetrySelector{.body = 1}, 0));
         cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         cm.add_constraint(std::make_unique<constraints::DistanceConstraintBond>(&protein, 0, 1));
         CHECK(cm.non_discoverable_constraints.size() == initial_non_disc + 1);

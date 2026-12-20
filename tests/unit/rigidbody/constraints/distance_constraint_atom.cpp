@@ -39,7 +39,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::constructor") {
     auto& protein = rb.molecule;
 
     SECTION("basic constructor") {
-        constraints::DistanceConstraintAtom c(&rb, {0}, 0, {1}, 1);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0}, 0, {.body = 1}, 1);
         CHECK(c.get_anchor1().body.body == 0);
         CHECK(c.get_anchor2().body.body == 1);
         CHECK_THAT(c.get_anchor1().position(rb).distance(a1.coordinates()), Catch::Matchers::WithinAbs(0, 1e-9));
@@ -51,7 +51,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::constructor") {
 
     SECTION("constructor stores symmetry indices") {
         protein.get_body(0).symmetry().add(symmetry::type::c2);
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
         CHECK(c.get_anchor1().body.symmetry == 0);
         CHECK(c.get_anchor1().body.replica == 1);
         CHECK(c.get_anchor2().body.symmetry == -1);
@@ -73,15 +73,15 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate") {
     auto& protein = rb.molecule;
 
     SECTION("relaxed") {
-        constraints::DistanceConstraintAtom c13(&rb, {0}, 0, {1}, 0);
-        constraints::DistanceConstraintAtom c24(&rb, {0}, 1, {1}, 1);
+        constraints::DistanceConstraintAtom c13(&rb, {.body = 0}, 0, {.body = 1}, 0);
+        constraints::DistanceConstraintAtom c24(&rb, {.body = 0}, 1, {.body = 1}, 1);
         CHECK(c13.evaluate() == 0);
         CHECK(c24.evaluate() == 0);
     }
 
     SECTION("stretched") {
-        constraints::DistanceConstraintAtom c13(&rb, {0}, 0, {1}, 0);
-        constraints::DistanceConstraintAtom c24(&rb, {0}, 1, {1}, 1);
+        constraints::DistanceConstraintAtom c13(&rb, {.body = 0}, 0, {.body = 1}, 0);
+        constraints::DistanceConstraintAtom c24(&rb, {.body = 0}, 1, {.body = 1}, 1);
 
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(1, 0, 0);
         CHECK(c13.evaluate() != 0);
@@ -93,8 +93,8 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate") {
     }
 
     SECTION("only affected body changes penalty") {
-        constraints::DistanceConstraintAtom c13(&rb, {0}, 0, {1}, 0);
-        constraints::DistanceConstraintAtom c35(&rb, {1}, 0, {2}, 0);
+        constraints::DistanceConstraintAtom c13(&rb, {.body = 0}, 0, {.body = 1}, 0);
+        constraints::DistanceConstraintAtom c35(&rb, {.body = 1}, 0, {.body = 2}, 0);
 
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(1, 0, 0);
         CHECK(c13.evaluate() != 0);
@@ -108,7 +108,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate") {
     }
 
     SECTION("symmetries on unrelated body do not affect real-real constraint") {
-        constraints::DistanceConstraintAtom c(&rb, {0}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0}, 0, {.body = 1}, 0);
         protein.get_body(2).symmetry().add(symmetry::type::c2);
         auto* sym2 = static_cast<symmetry::CyclicSymmetry*>(protein.get_body(2).symmetry().get(0));
         sym2->_initial_relation.translation = {3, 0, 0};
@@ -133,12 +133,12 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate with symmetry") {
 
     SECTION("relaxed") {
         // isym1 = {0, 1}: symmetry #0 of body0, replica 1
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
         CHECK(c.evaluate() == 0);
     }
 
     SECTION("stretched") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
 
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(1, 0, 0);
         CHECK(c.evaluate() != 0);
@@ -148,14 +148,14 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate with symmetry") {
     }
 
     SECTION("unrelated body translation does not affect constraint") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
 
         rb.conformation->absolute_parameters.parameters[2].translation += Vector3<double>(1, 0, 0);
         CHECK(c.evaluate() == 0);
     }
 
     SECTION("changing tracked symmetry translation changes result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
         sym->_initial_relation.translation = {7, 0, 0}; // was 5
         CHECK(c.evaluate() != 0);
         sym->_initial_relation.translation = {5, 0, 0};
@@ -166,7 +166,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate with symmetry") {
         protein.get_body(0).symmetry().add(symmetry::type::c2); // sym index 1, not tracked by isym1={0,1}
         auto* sym1 = static_cast<symmetry::CyclicSymmetry*>(protein.get_body(0).symmetry().get(1));
         sym1->_initial_relation.translation = {3, 0, 0};
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0);
         sym1->_initial_relation.translation = {9, 0, 0}; // modify sym1 - constraint tracks sym0
         CHECK(c.evaluate() == 0);
     }
@@ -187,12 +187,12 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate symmetry-symmetry") 
     sym_b1->_initial_relation.translation = {0.5, 0, 0};
 
     SECTION("relaxed") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         CHECK(c.evaluate() == 0);
     }
 
     SECTION("translating body0 changes result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(1, 0, 0);
         CHECK(c.evaluate() != 0);
         rb.conformation->absolute_parameters.parameters[0].translation += Vector3<double>(-1, 0, 0);
@@ -200,7 +200,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate symmetry-symmetry") 
     }
 
     SECTION("translating body1 changes result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         rb.conformation->absolute_parameters.parameters[1].translation += Vector3<double>(1, 0, 0);
         CHECK(c.evaluate() != 0);
         rb.conformation->absolute_parameters.parameters[1].translation += Vector3<double>(-1, 0, 0);
@@ -208,13 +208,13 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate symmetry-symmetry") 
     }
 
     SECTION("translating unrelated body does not affect result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         rb.conformation->absolute_parameters.parameters[2].translation += Vector3<double>(5, 0, 0);
         CHECK(c.evaluate() == 0);
     }
 
     SECTION("changing tracked symmetry on body0 changes result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         sym_b0->_initial_relation.translation = {1.5, 0, 0};
         CHECK(c.evaluate() != 0);
         sym_b0->_initial_relation.translation = {0.5, 0, 0};
@@ -222,7 +222,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate symmetry-symmetry") 
     }
 
     SECTION("changing tracked symmetry on body1 changes result") {
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         sym_b1->_initial_relation.translation = {1.5, 0, 0};
         CHECK(c.evaluate() != 0);
         sym_b1->_initial_relation.translation = {0.5, 0, 0};
@@ -233,7 +233,7 @@ TEST_CASE_METHOD(fixture, "DistanceConstraintAtom::evaluate symmetry-symmetry") 
         protein.get_body(0).symmetry().add(symmetry::type::c2); // sym index 1, not tracked
         auto* sym1_b0 = static_cast<symmetry::CyclicSymmetry*>(protein.get_body(0).symmetry().get(1));
         sym1_b0->_initial_relation.translation = {0.5, 0, 0};
-        constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1, 0, 1}, 0);
+        constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1, .symmetry = 0, .replica = 1}, 0);
         sym1_b0->_initial_relation.translation = {3, 0, 0}; // modify sym1 - constraint tracks sym0
         CHECK(c.evaluate() == 0);
     }
@@ -264,7 +264,7 @@ TEST_CASE("DistanceConstraint: a symmetry replica is placed on the body's centre
         return structure.atoms[mol.get_body(0).size_atom()].coordinates().distance(mol.get_body(1).get_atom(0).coordinates());
     };
 
-    constraints::DistanceConstraintAtom c(&rb, {0, 0, 1}, 0, {1}, 0); // body 0, atom 0, against copy 1 of its symmetry 0
+    constraints::DistanceConstraintAtom c(&rb, {.body = 0, .symmetry = 0, .replica = 1}, 0, {.body = 1}, 0); // body 0, atom 0, against copy 1 of its symmetry 0
     REQUIRE_THAT(c.get_target_distance(), Catch::Matchers::WithinAbs(explicit_distance(), 1e-9));
 
     SECTION("and follows the body through a rigid motion") {

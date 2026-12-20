@@ -41,7 +41,7 @@ TEST_CASE_METHOD(fixture, "AttractorConstraint::evaluate") {
 
     double current = mol.get_body(0).get_cm().distance(mol.get_body(1).get_cm());
 
-    AttractorConstraint a(&rb, current - 0.5, {0}, {1});
+    AttractorConstraint a(&rb, current - 0.5, {.body = 0}, {.body = 1});
     // since target < current, attractor should penalize (distance > target)
     CHECK(a.evaluate() > 0);
 }

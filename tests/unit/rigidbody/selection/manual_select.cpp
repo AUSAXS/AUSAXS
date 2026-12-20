@@ -33,13 +33,13 @@ struct SelectionStrategiesFixture {
         
         // Add some constraints for constraint-based selection
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{0}, rigidbody::detail::BodySymmetrySelector{1})
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{.body = 0}, rigidbody::detail::BodySymmetrySelector{.body = 1})
         );
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{1}, rigidbody::detail::BodySymmetrySelector{2})
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{.body = 1}, rigidbody::detail::BodySymmetrySelector{.body = 2})
         );
         rb->constraints->add_constraint(
-            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{2}, rigidbody::detail::BodySymmetrySelector{3})
+            std::make_unique<constraints::DistanceConstraintCM>(rb.get(), rigidbody::detail::BodySymmetrySelector{.body = 2}, rigidbody::detail::BodySymmetrySelector{.body = 3})
         );
     }
     
