@@ -15,7 +15,6 @@
 #include <rigidbody/sequencer/detail/BodyNameRegistry.h>
 #include <rigidbody/sequencer/detail/SymmetryFit.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
-#include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
 

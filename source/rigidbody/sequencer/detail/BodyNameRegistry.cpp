@@ -3,8 +3,6 @@
 
 #include <rigidbody/sequencer/detail/BodyNameRegistry.h>
 
-#include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
-
 #include <algorithm>
 #include <cassert>
 #include <utility/Exceptions.h>
@@ -116,7 +114,7 @@ bool BodyNameRegistry::contains(std::string_view name) const {
     return lookup.contains(std::string{name});
 }
 
-BodySymmetrySelector BodyNameRegistry::resolve(std::string_view name) const {
+ausaxs::rigidbody::detail::BodySymmetrySelector BodyNameRegistry::resolve(std::string_view name) const {
     auto it = lookup.find(std::string{name});
     if (it == lookup.end()) {
         std::string known;

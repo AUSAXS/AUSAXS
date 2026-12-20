@@ -16,6 +16,6 @@ namespace ausaxs::rigidbody::transform {
             ~SingleTransform() override;
 
             ///< @copydoc TransformStrategy::apply
-            void apply(const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::IDistanceConstraint> constraint, int ibody) override;
+            void apply(const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::DistanceConstraint> constraint, int ibody) override;
     };
 }
