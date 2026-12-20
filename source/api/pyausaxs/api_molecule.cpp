@@ -237,6 +237,7 @@ void molecule_debye_userq(
     double* q, double* I, int n_points,
     int* status
 ) {execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("molecule_debye_userq: at least one q value is required.");}
     auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
     molecule.reset_histogram_manager();
     std::vector<double> q_vals(q, q + n_points);
@@ -262,6 +263,7 @@ namespace {
     }
 
     void amplitude_userq(int molecule_id, const Centre& centre, const double* q, double* A, int n_points) {
+        if (n_points <= 0) {throw except::invalid_argument("molecule_amplitude_userq: at least one q value is required.");}
         auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
         molecule.reset_histogram_manager();
         std::ranges::copy(molecule.get_scattering_amplitude()->evaluate(std::vector<double>(q, q + n_points), centre), A);
@@ -332,6 +334,7 @@ void molecule_debye_raw_userq(
     double* q, double* I, int n_points,
     int* status
 ) {execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("molecule_debye_raw_userq: at least one q value is required.");}
     std::vector<double> q_vals(q, q + n_points);
     auto debye_I = raw_histogram(molecule_id).debye_transform(q_vals);
     assert(debye_I.size() == n_points && "Raw Debye transform returned an unexpected number of points.");
@@ -358,6 +361,7 @@ void molecule_debye_exact_userq(
     double* q, double* I, int n_points,
     int* status
 ) {execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("molecule_debye_exact_userq: at least one q value is required.");}
     auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
     std::vector<double> q_vals(q, q + n_points);
     auto Iq = hist::exact_debye_transform(molecule, q_vals);
@@ -391,6 +395,7 @@ void molecule_debye_raw_vjp(
     double* gx, double* gy, double* gz, int n_atoms,
     int* status
 ) {execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("molecule_debye_raw_vjp: at least one q value is required.");}
     auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
     if (n_atoms != molecule.size_atom()) {
         throw except::size_error("molecule_debye_raw_vjp: expected " + std::to_string(molecule.size_atom()) + " atoms, got " + std::to_string(n_atoms) + ".");
