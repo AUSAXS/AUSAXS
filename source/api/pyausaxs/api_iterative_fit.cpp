@@ -41,6 +41,7 @@ int iterative_fit_init_userq(
     double* q, int n_points,
     int* status
 ) {return execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("iterative_fit_init_userq: at least one q value is required.");}
     auto& molecule = api::ObjectStorage::get<Molecule>(molecule_id, "molecule");
     molecule.reset_histogram_manager();
     auto obj = _iterative_fit_state_obj(&molecule);
@@ -83,6 +84,7 @@ void iterative_fit_evaluate_userq(
     double* q, double* I, int n_points,
     int* status
 ) {execute_with_catch([&]() {
+    if (n_points <= 0) {throw except::invalid_argument("iterative_fit_evaluate_userq: at least one q value is required.");}
     auto& iterative_fit_state = api::ObjectStorage::get<_iterative_fit_state_obj>(iterative_fit_id, "iterative fit");
     auto& enabled_pars = iterative_fit_state.enabled_pars;
     if (n_pars != enabled_pars.get_enabled_pars_count()) {

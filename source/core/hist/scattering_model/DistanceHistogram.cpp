@@ -90,6 +90,7 @@ ScatteringProfile DistanceHistogram::debye_transform() const {
 }
 
 Dataset DistanceHistogram::debye_transform(const std::vector<double>& q) const {
+    assert(!q.empty() && "DistanceHistogram::debye_transform: no q values were supplied");
     // 1. q within the current range: interpolate the model
     Axis debye_axis = constants::axes::q_axis.sub_axis_covering(settings::axes::qmin, settings::axes::qmax);
     if (debye_axis.front() <= q.front() && q.back() <= debye_axis.back()) {
