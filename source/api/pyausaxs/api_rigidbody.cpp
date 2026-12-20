@@ -101,10 +101,20 @@ int rigidbody_get_preview_structure(
     }
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
-    // user-generated constraints always use the base body (isym={-1,-1}, copy=0), so iatom directly indexes into copy 0's atom block
+    // an endpoint on a symmetry replica (isym = {symmetry, replica}, e.g. "b1s1r2") is measured on that replica's image of iatom, so it
+    // must point into the replica's copy block; explicit_structure() lays the copies out symmetry by symmetry, replicas 1..reps within each
+    auto atom_index = [&] (int ibody, int iatom, std::pair<int, int> isym) {
+        int copy = 0;
+        if (isym.first != -1) {
+            const auto& symmetries = molecule->get_body(ibody).symmetry().get();
+            for (int s = 0; s < isym.first; ++s) {copy += symmetries[s]->repetitions();}
+            copy += isym.second;
+        }
+        return body_atom0_starts[ibody] + copy*static_cast<int>(molecule->get_body(ibody).size_atom()) + iatom;
+    };
     auto emit_constraint = [&] (const rigidbody::constraints::IDistanceConstraint* c) {
-        int idx1 = body_atom0_starts[c->ibody1] + c->iatom1;
-        int idx2 = body_atom0_starts[c->ibody2] + c->iatom2;
+        int idx1 = atom_index(c->ibody1, c->iatom1, c->isym1);
+        int idx2 = atom_index(c->ibody2, c->iatom2, c->isym2);
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}
