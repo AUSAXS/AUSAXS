@@ -2,13 +2,13 @@
 // Author: Kristian Lytje
 
 #include <mini/MultiStartLevenbergMarquardt.h>
+
 #include <mini/LevenbergMarquardt.h>
 #include <mini/detail/Parameter.h>
 
 #include <algorithm>
 #include <cassert>
 #include <optional>
-#include <ranges>
 
 using namespace ausaxs;
 using namespace ausaxs::mini;
