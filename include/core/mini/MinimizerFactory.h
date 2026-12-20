@@ -7,6 +7,7 @@
 #include <mini/LevenbergMarquardt.h>
 #include <mini/LimitedScan.h>
 #include <mini/MinimumExplorer.h>
+#include <mini/MultiStartLevenbergMarquardt.h>
 #include <mini/Scan.h>
 #include <mini/detail/Parameter.h>
 
@@ -29,6 +30,8 @@ namespace ausaxs::mini {
                     return std::make_unique<LimitedScan>();
                 case algorithm::LEVENBERG_MARQUARDT:
                     return std::make_unique<LevenbergMarquardt>();
+                case algorithm::MULTI_START_LEVENBERG_MARQUARDT:
+                    return std::make_unique<MultiStartLevenbergMarquardt>();
                 default:
                     assert(false && "all::create_minimizer: Unknown minimizer type.");
                     std::unreachable();
