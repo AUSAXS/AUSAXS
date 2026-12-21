@@ -62,7 +62,7 @@ Molecule& Molecule::operator=(Molecule&& other) noexcept {
     grid = std::move(other.grid);
     grid_atom_count = other.grid_atom_count; // must follow the grid, or it would immediately be considered stale and discarded
     auto_weighted_bins = other.auto_weighted_bins; // a property of the structure, which moved along
-    weights_probe = other.weights_probe; // likewise, the weights moved along with the bodies
+    weights_version = other.weights_version; // likewise, the weights moved along with the bodies
     initialize(); // reinitialize since some of the members contains pointers to the old object
     return *this;
 }
@@ -102,28 +102,10 @@ void Molecule::reset_histogram_manager() {
     bind_body_signallers(); // the bodies would otherwise keep signalling into the destroyed manager
 }
 
-Molecule::ProbeState Molecule::ProbeState::current() {
-    return {
-        settings::scattering::radiation,
-        settings::scattering::xray::solvent_density,
-        settings::scattering::neutron::solvent_density,
-        settings::scattering::neutron::exchange_efficiency
-    };
-}
-
-bool Molecule::ProbeState::weights_differ(const ProbeState& other) const {
-    if (radiation != other.radiation) {return true;}
-    if (radiation == settings::scattering::Radiation::XRay) {return false;} // the X-ray weights do not depend on the solvent
-    return neutron_solvent_density != other.neutron_solvent_density || neutron_exchange_efficiency != other.neutron_exchange_efficiency;
-}
-
 void Molecule::refresh_weights() const {
-    auto state = ProbeState::current();
-    if (weights_probe == state) {return;}
-    bool weights_changed = weights_probe.weights_differ(state);
-    weights_probe = state;
+    if (weights_version == settings::internal_state::scattering_weights_version) {return;}
+    weights_version = settings::internal_state::scattering_weights_version;
     phm = nullptr; // every cached histogram depends on the weights and the solvent density, so let the lazy init rebuild the manager
-    if (!weights_changed) {return;}
 
     int unchanged = 0;
     for (auto& body : const_cast<std::vector<Body>&>(bodies)) {

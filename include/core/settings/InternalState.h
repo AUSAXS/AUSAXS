@@ -16,6 +16,7 @@ namespace ausaxs::settings {
         static Setting<bool> gpu_expose_cpu;                // Whether to offer the GPU backend's host CPU device as a GPU, for testing the backend without one.
         static Setting<bool> suggest_rebinning;             // Whether reading a large measurement suggests rebinning it. Off where rebinning would destroy the data, e.g. for diffraction patterns.
         static double solvent_density();    // The solvent density of the active probe, in its units. Derived from the settings::scattering values on every call.
+        static unsigned int scattering_weights_version; // Bumped whenever the probe or solvent changes, so a molecule can tell that its weights are stale. Never reset.
 
         /**
          * @brief Restore the flags above to their defaults. Called by settings::reset().
