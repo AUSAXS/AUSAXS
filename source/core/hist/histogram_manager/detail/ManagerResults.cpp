@@ -157,22 +157,25 @@ std::unique_ptr<IScatteringModel> hist::detail::make_simple_model(
     double w_water = w[form_factor::water_bin];
     int n_ff = form_factor::get_active_count();
 
-    Distribution3D<hist::Shape::Triangular> p_aa_ff(std::move(d.p_aa));
-    Distribution2D p_aw_ff(std::move(d.p_aw));
     int bins = static_cast<int>(d.p_tot.size());
-    Distribution1D p_aa(bins), p_aw(bins), p_ww(std::move(d.p_ww));
+    typename GenericDistribution1D<wb>::type p_aa(bins), p_aw(bins), p_ww(std::move(d.p_ww));
     for (int ff1 = form_factor::start_index_for_explicit_exv(); ff1 < n_ff; ++ff1) {
         for (int ff2 = ff1; ff2 < n_ff; ++ff2) {
-            for (int i = 0; i < bins; ++i) {p_aa.index(i) += w[ff1]*w[ff2]*p_aa_ff.index(ff1, ff2, i);}
+            for (int i = 0; i < bins; ++i) {p_aa.index(i) += w[ff1]*w[ff2]*d.p_aa.index(ff1, ff2, i);}
         }
 
         // the form factor histograms count each atom-water pair once, the plain ones in both orders
-        for (int i = 0; i < bins; ++i) {p_aw.index(i) += 2*w[ff1]*w_water*p_aw_ff.index(ff1, i);}
+        for (int i = 0; i < bins; ++i) {p_aw.index(i) += 2*w[ff1]*w_water*d.p_aw.index(ff1, i);}
     }
-    for (int i = 0; i < bins; ++i) {p_ww.index(i) *= w_water*w_water;}
+    for (int i = 0; i < bins; ++i) {p_ww.index(i) = w_water*w_water*p_ww.index(i);}
 
-    // the total of the form factor managers is a count; it only lends its axis and bin centres, and the values are rebuilt from the parts
-    auto h = std::make_unique<ScatteringModelSimple>(std::move(p_aa), std::move(p_aw), std::move(p_ww), std::move(d.p_tot));
+    // the total only lends its axis and bin centres, which must be weighted as in the plain managers; the values are rebuilt from the parts
+    auto p_tot = p_aa;
+    p_tot += p_aw;
+    p_tot += p_ww;
+    auto h = std::make_unique<ScatteringModelSimple>(
+        Distribution1D(std::move(p_aa)), Distribution1D(std::move(p_aw)), Distribution1D(std::move(p_ww)), std::move(p_tot)
+    );
     h->apply_water_scaling_factor(1);
     return h;
 }
