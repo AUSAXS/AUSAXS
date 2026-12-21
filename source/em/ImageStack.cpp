@@ -17,7 +17,6 @@
 #include <mini/LimitedScan.h>
 #include <mini/MinimumExplorer.h>
 #include <mini/detail/Parameter.h>
-#include <plots/PlotDataset.h>
 #include <plots/PlotLandscape.h>
 #include <settings/All.h>
 #include <settings/EMSettings.h>
@@ -27,7 +26,7 @@
 #include <utility/Logging.h>
 
 #include <cassert>
-#include <fstream>
+#include <map>
 
 using namespace ausaxs;
 using namespace ausaxs::em;
@@ -65,11 +64,16 @@ std::unique_ptr<EMFitResult> ImageStack::fit(const io::ExistingFile& file) {
 
 std::unique_ptr<EMFitResult> ImageStack::fit(const io::ExistingFile& file, mini::Parameter& param) {
     if (!param.bounds.has_value()) {return fit(file);} // ensure parameter bounds are present
-    logging::log("ImageStack: Preparing fit to file \"" + file.str() + "\" with cutoff bounds [" + std::to_string(param.bounds->min) + ", " + std::to_string(param.bounds->max) + "]");
+    logging::log("ImageStack: Preparing fit to file \"" + file.str() + "\"");
     SimpleDataset data(file);
     if (settings::axes::rebin) {data.rebin();}
-    std::unique_ptr<SmartFitter> fitter = std::make_unique<SmartFitter>(std::move(data));
-    return fit_helper(std::move(fitter), param);
+    return fit(data, param);
+}
+
+std::unique_ptr<EMFitResult> ImageStack::fit(const SimpleDataset& data, mini::Parameter& param) {
+    assert(param.bounds.has_value() && "ImageStack::fit: The cutoff parameter must be bounded.");
+    logging::log("ImageStack: Preparing fit with cutoff bounds [" + std::to_string(param.bounds->min) + ", " + std::to_string(param.bounds->max) + "]");
+    return fit_helper(std::make_shared<SmartFitter>(data), param);
 }
 
 namespace {
@@ -133,10 +137,18 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         fitter->set_algorithm(mini::algorithm::SCAN);
     }
 
+    if (param.bounds->max <= param.bounds->min) {
+        throw except::invalid_argument(
+            "ImageStack::fit: The lower level " + std::to_string(to_level(param.bounds->min)) + " must be below the upper level " + std::to_string(to_level(param.bounds->max)) + "."
+        );
+    }
+
+    evals.clear();
+    water_factors.clear();
     update_charge_levels(*param.bounds);
     set_minimum_bounds(param.bounds->min);
     auto func = prepare_function(fitter);
-    mini::Landscape evals; // since we'll be using multiple minimizers, we'll need to store the evaluated points manually
+    mini::Landscape scanned; // since we'll be using multiple minimizers, we'll need to store the evaluated points manually
     int dof = fitter->dof()-1; // minus one because we're also fitting the cutoff
     double mass_max = get_mass(param.bounds->max);
     if (mass_max == 0) { // an empty model leaves the fit nothing to scale
@@ -146,7 +158,33 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
     }
     console::print_text("The mass range [" + std::to_string(get_mass(param.bounds->min)) + ", " + std::to_string(mass_max) + "] kDa will be scanned.");
 
-    EMFitResult::EMFitInfo plots;
+    // [cutoff | mass] of every cutoff evaluated so far
+    auto mass_table = [this] () {
+        std::map<double, double> masses;
+        for (const auto& eval : evals) {masses[eval.cutoff] = eval.mass;}
+        Dataset table(static_cast<int>(masses.size()), 2);
+        int i = 0;
+        for (auto [cutoff, mass] : masses) {
+            table.index(i, 0) = cutoff;
+            table.index(i++, 1) = mass;
+        }
+        return table;
+    };
+
+    // [level | chi2/dof | mass] of the given cutoffs, sorted by level
+    auto as_landscape = [this, dof] (const std::vector<double>& cutoffs, const std::vector<double>& chi2, const Dataset& masses) {
+        auto mass = masses.interpolate(cutoffs);
+        Dataset landscape(static_cast<int>(cutoffs.size()), 3);
+        for (int i = 0; i < static_cast<int>(cutoffs.size()); ++i) {
+            landscape.index(i, 0) = to_level(cutoffs[i]);
+            landscape.index(i, 1) = chi2[i]/dof;
+            landscape.index(i, 2) = mass.index(i, 1);
+        }
+        landscape.sort(0);
+        return landscape;
+    };
+
+    EMFitResult::EMFitInfo info;
 
     //##########################################################//
     //###                DETERMINE LANDSCAPE                 ###//
@@ -157,7 +195,7 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
     {
         logging::log("ImageStack: running scan with " + std::to_string(settings::fit::max_iterations) + " iterations");
         auto l = minimizer.landscape(settings::fit::max_iterations);
-        evals.append(l);
+        scanned.append(l);
         chi2_data = l.as_dataset();
     }
 
@@ -184,7 +222,7 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         mini::LimitedScan mini2(func, mini::Parameter("cutoff", bounds), settings::fit::max_iterations/4);
         {
             auto l = mini2.landscape(settings::fit::max_iterations/2);
-            evals.append(l);
+            scanned.append(l);
             chi2_data = l.as_dataset();
         }
         chi2_data.sort(0);
@@ -197,17 +235,17 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         }
     }
 
+    Dataset scan_masses = mass_table();
+    {
+        auto l = scanned.as_dataset();
+        info.evaluated = as_landscape(l.x(), l.y(), scan_masses);
+    }
+
     //##########################################################//
     //###         AVERAGE & INTERPLATE MORE POINTS           ###//
     //##########################################################//
-    NamedDataset data_avg_int; // cutoff, chi2, mass
-    {
-        auto ra = chi2_data.rolling_average(7).interpolate(5); // impose a moving average filter
-        data_avg_int = Dataset(ra.size(), 3);
-        data_avg_int.set_col_names({"cutoff", "chi2", "mass"});
-        data_avg_int.col("cutoff") = ra.x();
-        data_avg_int.col("chi2") = ra.y();
-    }
+    Dataset data_avg_int = chi2_data.rolling_average(7).interpolate(5); // impose a moving average filter
+    info.smoothed = as_landscape(data_avg_int.x(), data_avg_int.y(), scan_masses);
 
     double spacing = data_avg_int.x(1)-data_avg_int.x(0); 
     auto minima = math::find_minima(data_avg_int.x(), data_avg_int.y(), static_cast<int>(0.1*data_avg_int.size()), 0.1); // find all minima. they should be fairly spaced out (10% seems reasonable?)
@@ -217,160 +255,26 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
             console::print_warning("Warning: Absolute minimum in the smoothed landscape is different from the original minimum. Using the smoothed minimum.");
             console::print_text("Original: " + std::to_string(min_abs.x) + " " + std::to_string(min_abs.y));
             console::print_text("Smoothed: " + std::to_string(tmp[0]) + " " + std::to_string(tmp[1]));
-            min_abs = {tmp[0], tmp[1], tmp[2]};
+            min_abs = {tmp[0], tmp[1]};
         }
     }
 
-    // prepare the mass axis
-    if (settings::em::mass_axis) {
-        Dataset mass_data(this->evals.size(), 2);
-        for (int i = 0; i < static_cast<int>(this->evals.size()); ++i) {
-            mass_data.index(i, 0) = this->evals[i].cutoff;
-            mass_data.index(i, 1) = this->evals[i].mass;
-        }
-        mass_data.sort(0);
-        data_avg_int.col("mass") = mass_data.interpolate(data_avg_int.x()).y();
-    }
-
-    { // remove minima that are too far away from the absolute minimum
-        std::vector<int> to_keep;
+    { // keep the minima near the absolute minimum; one close to it counts as the absolute minimum itself if that is lower
+        std::vector<double> cutoffs, chi2;
         for (auto m : minima) {
-            if (data_avg_int.y(m) < min_abs.y*2) {to_keep.push_back(m);}
+            if (min_abs.y*2 <= data_avg_int.y(m)) {continue;}
+            Point2D p{data_avg_int.x(m), data_avg_int.y(m)};
+            if (std::abs(p.x - min_abs.x) < from_level(0.5) && min_abs.y < p.y) {p = min_abs;}
+            if (!cutoffs.empty() && cutoffs.back() == p.x) {continue;}
+            cutoffs.push_back(p.x);
+            chi2.push_back(p.y);
         }
-        minima = std::move(to_keep);
+        info.minima = as_landscape(cutoffs, chi2, scan_masses);
     }
-    
+
     // update our parameter since we interpolated more points
     param.guess = min_abs.x;
     param.bounds = Limit(min_abs.x-3*spacing, min_abs.x+3*spacing); // uncertainty is 3*spacing between points
-
-    // save .pdb structures of the other minima
-    if (settings::em::save_pdb && 1 < minima.size()) {
-        int enumerate = 0;
-        std::string info;
-        for (auto m : minima) {
-            if (data_avg_int.x(m) == min_abs.x) {continue;}
-            auto* temp_protein = get_protein_manager()->get_protein(data_avg_int.x(m));
-            if (settings::em::hydrate) {
-                temp_protein->clear_grid();
-                temp_protein->generate_new_hydration();
-            }
-            temp_protein->save(settings::general::output + "models/model_" + std::to_string(++enumerate) + ".pdb");
-            info += "Model " + std::to_string(enumerate) + ": (σ, χ²) = " + std::to_string(to_level(data_avg_int.x(m))) + " " + std::to_string(data_avg_int.y(m)) + "\n";
-            if (settings::em::mass_axis) {
-                info += "  Estimated mass = " + std::to_string(data_avg_int.col("mass")[m]) + " kDa\n";
-            }
-        }
-        std::ofstream out(settings::general::output + "models/info.txt");
-        out << info;
-    }
-
-    if (settings::general::generate_plots) {
-        { // make a nice plot of the landscape within some range of the minimum; this is often nicer to look at than the full landscape due to the reduced y-range
-            // plot the minimum in blue
-            Dataset p_min(0, 2), chi2_copy = chi2_data, avg_copy = data_avg_int;
-            for (auto m : minima) {
-                // if the minimum is too close to the absolute minimum & the absolute minimum is lower, plot the absolute minimum instead
-                if (std::abs(data_avg_int.x(m) - min_abs.x) < from_level(0.5) && min_abs.y < data_avg_int.y(m)) {
-                    p_min.push_back({to_level(min_abs.x), min_abs.y/dof});
-                    continue;
-                }
-                p_min.push_back({to_level(data_avg_int.x(m)), data_avg_int.y(m)/dof});
-            }
-
-            // convert cutoff to std levels & normalize chi2
-            for (int i = 0; i < chi2_copy.size(); ++i) {
-                chi2_copy.x(i) = to_level(chi2_copy.x(i));
-                chi2_copy.y(i) /= dof;
-            }
-            for (int i = 0; i < avg_copy.size(); ++i) {
-                avg_copy.x(i) = to_level(avg_copy.x(i));
-                avg_copy.y(i) /= dof;
-            }
-            plots.chi2_limited = chi2_copy;
-
-            // prepare rest of the plot
-            plots::PlotDataset plot(avg_copy, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "$\\chi_r^2$"}}));
-            plot.plot(chi2_copy, plots::PlotOptions(style::draw::points, {}));
-            plot.plot(p_min, plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 12}}));
-            plot.save(settings::general::output + "chi2_evaluated_points_limited." + settings::plots::format);
-
-            if (settings::em::mass_axis) {
-                // create chi2 / mass dataset
-                Dataset mass_avg_copy{data_avg_int.col("mass"), data_avg_int.col("chi2")/dof};
-
-                Dataset mass_p_min(0, 2);
-                for (auto m : minima) {
-                    // if the minimum is too close to the absolute minimum & the absolute minimum is lower, plot the absolute minimum instead
-                    if (std::abs(data_avg_int.x(m) - min_abs.x) < from_level(0.5) && min_abs.y < data_avg_int.y(m)) {
-                        mass_p_min.push_back({data_avg_int.interpolate_x(min_abs.x, 2), min_abs.y/dof});
-                        continue;
-                    }
-                    mass_p_min.push_back({data_avg_int.col("mass")[m], data_avg_int.col("chi2")[m]/dof});
-                }
-                plots.mass_limited = mass_avg_copy;
-
-                // make the plot
-                plots::PlotDataset plot_mass(mass_avg_copy, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"xlabel", "mass [kDa]"}, {"ylabel", "$\\chi_r^2$"}}));
-                plot_mass.plot(Dataset{data_avg_int.interpolate(chi2_data.x()).col(2), chi2_copy.y()}, plots::PlotOptions(style::draw::points, {}));
-                plot_mass.plot(mass_p_min, plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 12}}));
-                plot_mass.save(settings::general::output + "chi2_evaluated_points_limited_mass." + settings::plots::format);
-            }
-
-            if (settings::em::hydrate && settings::general::supplementary_plots) {
-                plots.water_factors = get_fitted_water_factors_dataset();
-                plots::PlotDataset::quick_plot(
-                    plots.water_factors,
-                    plots::PlotOptions(style::draw::points, {{"xlabel", "Iteration"}, {"ylabel", "Scaling factor"}}),
-                    settings::general::output + "water_factors." + settings::plots::format
-                );
-            }
-        }
-
-        { // plot all evaluated points
-            { // chi2 landscape
-                auto l = evals.as_dataset();
-                l.sort(0);
-                for (int i = 0; i < l.size(); ++i) {
-                    l.x(i) = to_level(l.x(i));
-                    l.y(i) /= dof;
-                }
-                plots.chi2_full = l;
-
-                plots::PlotDataset::quick_plot(
-                    l, 
-                    plots::PlotOptions(style::draw::points, {{"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "$\\chi_r^2$"}}), 
-                    settings::general::output + "chi2_evaluated_points_full." + settings::plots::format
-                );
-            }
-
-            // volume as a function of cutoff
-            if (settings::general::supplementary_plots) {
-                Dataset volume_data(static_cast<int>(this->evals.size()), 2);
-                for (int i = 0; i < static_cast<int>(this->evals.size()); ++i) {
-                    volume_data.x(i) = to_level(this->evals[i].cutoff);
-                    volume_data.y(i) = this->evals[i].mass;
-                }
-                volume_data.sort(0);
-                plots.volume = volume_data;
-
-                plots::PlotDataset::quick_plot(
-                    volume_data, 
-                    plots::PlotOptions(style::draw::points, {{"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "Volume [Å³]"}, {"title", "Volume as a function of cutoff"}}), 
-                    settings::general::output + "volume." + settings::plots::format
-                );
-            }
-
-            // plot with mass axis
-            // if (settings::em::mass_axis) {
-            //     plots::PlotDataset::quick_plot(
-            //         mass_data,
-            //         plots::PlotOptions(style::draw::points, {{"xlabel", "mass [kDa]"}, {"ylabel", "$\\chi_r^2$"}}),
-            //         settings::general::output + "chi2_evaluated_points_full_mass." + settings::plots::format
-            //     );
-            // }
-        }
-    }
 
     //##########################################################//
     //###             EXPLORE AREA AROUND MINIMUM            ###//
@@ -392,54 +296,8 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         if (auto new_min = landscape_minimum(explored_points); new_min.y < min_abs.y) {
             min_abs = new_min;
         }
-
-        // plot evaluated points near the minimum
-        if (settings::general::generate_plots) {
-            explored_points.y() = explored_points.y()/dof;
-
-            // calculate the mean & standard deviation of the sampled points
-            double mu = explored_points.mean(1);
-            double sigma = explored_points.std(1);
-
-            // plot the starting point in blue
-            Dataset p_start(0, 2);
-            p_start.push_back({min_abs.x, min_abs.y/dof});
-            plots.chi2_minimum = explored_points;
-
-            // do the actual plotting
-            plots::PlotDataset(explored_points, plots::PlotOptions(style::draw::points, {{"xlabel", "cutoff [$\\sigma$]"}, {"ylabel", "$\\chi_r^2$"}}))
-                .hline(mu, plots::PlotOptions(style::draw::line, {{"color", style::color::red}}))
-                .hline(mu+sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
-                .hline(mu-sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
-                .plot(p_start, plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 9}}))
-            .save(settings::general::output + "chi2_near_minimum." + settings::plots::format);
-
-            // make mass version
-            if (settings::em::mass_axis) {
-                Dataset mass_cutoff(0, 2);
-                // this->evals also records the masses, so the last explored_points.size() entries are the ones we want
-                for (int i = static_cast<int>(this->evals.size() - explored_points.size()); i < static_cast<int>(this->evals.size()); ++i) {
-                    mass_cutoff.push_back({this->evals[i].cutoff, this->evals[i].mass});
-                }
-                mass_cutoff.sort(0);
-
-                // create chi2 / mass dataset
-                explored_points.x() = mass_cutoff.y();
-
-                // interpolate start point
-                p_start.x(0) = mass_cutoff.interpolate_x(p_start.x(0), 1);
-
-                plots.mass_minimum = explored_points;
-
-                // make the plot
-                plots::PlotDataset(explored_points, plots::PlotOptions(style::draw::points, {{"xlabel", "mass [kDa]"}, {"ylabel", "$\\chi_r^2$"}}))
-                    .hline(mu, plots::PlotOptions(style::draw::line, {{"color", style::color::red}}))
-                    .hline(mu+sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
-                    .hline(mu-sigma, plots::PlotOptions(style::draw::line, {{"color", style::color::red}, {"linestyle", "--"}}))
-                    .plot(p_start, plots::PlotOptions(style::draw::points, {{"color", style::color::blue}, {"s", 9}}))
-                .save(settings::general::output + "chi2_near_minimum_mass." + settings::plots::format);
-            }
-        }
+        info.near_minimum = as_landscape(explored_points.x(), explored_points.y(), mass_table());
+        info.water_factors = get_fitted_water_factors_dataset();
     } 
     
     // otherwise do a quick fit to ensure we're at the very bottom of the valley
@@ -484,18 +342,11 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
     }
     emfit->add_fit(last_fit.get(), true);
     emfit->fval = fval;
-    emfit->fevals = static_cast<int>(evals.evals.size());
-    emfit->em_info = std::move(plots);
-    emfit->evaluated_points = std::move(evals);
+    emfit->fevals = static_cast<int>(scanned.evals.size());
+    emfit->em_info = std::move(info);
+    emfit->evaluated_points = std::move(scanned);
     emfit->level = to_level(min_abs.x);
-    if (settings::em::mass_axis) {emfit->mass = data_avg_int.interpolate_x(min_abs.x, 2);}
-    if (settings::em::save_pdb) {
-        auto* temp_protein = get_protein_manager()->get_protein(min_abs.x);
-        if (settings::em::hydrate) {
-            temp_protein->clear_grid();
-            temp_protein->generate_new_hydration();
-        }
-        temp_protein->save(settings::general::output + "model.pdb");}
+    emfit->mass = get_protein_manager()->get_excluded_volume_mass()/1e3;
     return emfit;
 }
 

@@ -5,6 +5,7 @@ add_library(ausaxs_api OBJECT
     "api_sasview.cpp"
 
     "pyausaxs/api_data.cpp"
+    "pyausaxs/api_em.cpp"
     "pyausaxs/api_fit.cpp"
     "pyausaxs/api_form_factor.cpp"
     "pyausaxs/api_io.cpp"

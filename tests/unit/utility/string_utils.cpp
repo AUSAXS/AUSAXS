@@ -191,6 +191,19 @@ TEST_CASE("StringUtils::quote_if_needed") {
     }
 }
 
+TEST_CASE("StringUtils::to_exact_string") {
+    SECTION("short values stay short") {
+        CHECK(utility::to_exact_string(0.42) == "0.42");
+        CHECK(utility::to_exact_string(3) == "3");
+    }
+
+    SECTION("reads back as the same double") {
+        for (double x : {2.5e-7, 0.1 + 0.2, 1.0/3, -6.02214076e23}) {
+            CHECK(std::stod(utility::to_exact_string(x)) == x);
+        }
+    }
+}
+
 TEST_CASE("StringUtils::to_lowercase") {
     SECTION("empty") {
         std::string result = utility::to_lowercase("");

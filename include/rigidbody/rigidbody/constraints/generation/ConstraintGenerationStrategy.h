@@ -14,7 +14,7 @@ namespace ausaxs::rigidbody::constraints {
         public:
             ConstraintGenerationStrategy(observer_ptr<const ConstraintManager> manager);
             virtual ~ConstraintGenerationStrategy();
-            virtual std::vector<std::unique_ptr<IDistanceConstraint>> generate() const = 0;
+            virtual std::vector<std::unique_ptr<DistanceConstraint>> generate() const = 0;
 
             observer_ptr<const ConstraintManager> manager;
     };

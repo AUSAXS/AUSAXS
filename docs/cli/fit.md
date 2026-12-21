@@ -154,6 +154,6 @@ These models are not as well-tested as those listed above, and are only listed f
 ### `grid` group
 | Argument           | Name                       | Description |
 |--------------------|----------------------------|-------------|
-|`--rvol`            | Set min exv radius         | The volume occupied by each atom is calculated as `max(rvdw, rvol)`. This setting modifies the latter, allowing for generating either small and structured or large and homogeneous excluded volumes. |
+|`--rvol`            | Set min exv radius         | The volume occupied by each atom is calculated as `max(rvdw, rvol)`. This setting modifies the latter, allowing for generating either small and structured or large and homogeneous excluded volumes. Explicit hydrogens and deuterons are left out, since they sit inside their heavy atom's sphere. |
 |`-w`, `--width`     | Set the grid width         | Set the grid cell width. This will have a major impact on everything relying on the grid, including the hydration model, the volume calculations, and the grid-based excluded volume, whose dummy atoms have the same width. |
 |`--save`            | Save the grid              | Save the grid as `grid.pdb`. |

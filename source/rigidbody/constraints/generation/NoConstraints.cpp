@@ -3,8 +3,8 @@
 
 #include <rigidbody/constraints/generation/NoConstraints.h>
 
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 
 using namespace ausaxs::rigidbody::constraints;
 
-std::vector<std::unique_ptr<IDistanceConstraint>> NoConstraints::generate() const {return {};}
+std::vector<std::unique_ptr<DistanceConstraint>> NoConstraints::generate() const {return {};}

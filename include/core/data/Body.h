@@ -156,6 +156,12 @@ namespace ausaxs::data {
 			void rotate(const Matrix<double>& R);
 
 			/**
+			 * @brief Take the coordinates, hydration and symmetries of another conformation of the same atoms.
+			 * 		  Only an external change is signalled, so the self-correlation of the body is kept.
+			 */
+			void set_conformation(const Body& conformation);
+
+			/**
 			 * @brief Check if this object is equal to another based on their unique ID. 
 			 */
 			bool operator==(const Body& rhs) const;

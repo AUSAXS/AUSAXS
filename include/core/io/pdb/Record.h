@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace ausaxs::io::pdb {
@@ -27,6 +28,11 @@ namespace ausaxs::io::pdb {
              * @brief Get the type of a record name, or nothing if the name is not recognized.
              */
             static std::optional<RecordType> find_type(const std::string& s);
+
+            /**
+             * @brief Parse a decimal integer column. Nothing if the field is not a decimal integer, e.g. the hexadecimal or stars some programs write when a number outgrows its column.
+             */
+            static std::optional<int> parse_integer(std::string_view field);
 
             bool operator==(const Record&  /*rhs*/) const = default;
 

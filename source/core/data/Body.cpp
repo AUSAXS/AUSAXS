@@ -198,6 +198,17 @@ double Body::get_absolute_mass(bool include_waters) const {
     return M;
 }
 
+void Body::set_conformation(const Body& conformation) {
+    assert(atoms.size() == conformation.atoms.size() && "Body::set_conformation: The conformation must hold the same atoms.");
+    assert(size_symmetry() == conformation.size_symmetry() && "Body::set_conformation: The conformation must have the same symmetries.");
+    atoms = conformation.atoms;
+    hydration = conformation.hydration->clone();
+    symmetries = conformation.symmetries->clone();
+    signal->modified_external();
+    signal->modified_hydration();
+    for (int i = 0; i < size_symmetry(); ++i) {signal->modified_symmetry(i);}
+}
+
 Body& Body::operator=(Body&& rhs) noexcept {
     atoms = std::move(rhs.atoms);
     metadata = std::move(rhs.metadata);
@@ -215,11 +226,7 @@ Body& Body::operator=(const Body& rhs) {
 
     atoms = rhs.atoms;
     metadata = rhs.metadata;
-    if (auto* h = dynamic_cast<hydrate::ExplicitHydration*>(rhs.hydration.get()); h) {
-        hydration = std::make_unique<hydrate::ExplicitHydration>(*h);
-    }
-    // nothing constructs an ImplicitHydration yet
-    assert(!dynamic_cast<hydrate::ImplicitHydration*>(rhs.hydration.get()) && "Body::operator=: Implicit hydration is not implemented.");
+    hydration = rhs.hydration->clone();
     symmetries = rhs.symmetries->clone();
     signal->modified_internal();
     signal->modified_external();

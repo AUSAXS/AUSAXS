@@ -9,6 +9,8 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <utility>
 
 using namespace ausaxs;
@@ -41,6 +43,18 @@ std::string utility::round_double(double d, int decimals) {
         return s;
     }
     return s.substr(0, dot + 1 + decimals);
+}
+
+// std::to_string's fixed 6 decimals rounds 2.5e-7 to 0
+// not std::to_chars, as Apple's libc++ only has its floating-point overloads from macOS 13.3
+std::string utility::to_exact_string(double value) {
+    std::array<char, 32> buf;
+    for (int precision = 1; precision < 17; ++precision) {
+        std::snprintf(buf.data(), buf.size(), "%.*g", precision, value);
+        if (std::strtod(buf.data(), nullptr) == value) {return buf.data();}
+    }
+    std::snprintf(buf.data(), buf.size(), "%.17g", value);
+    return buf.data();
 }
 
 std::vector<std::string> utility::split(std::string_view str, char delimiter) {

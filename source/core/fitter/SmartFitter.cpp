@@ -21,9 +21,14 @@ using namespace ausaxs;
 using namespace ausaxs::fitter;
 
 namespace {
+    // each warning is printed once per fitter, since a fitter may be reused for many fits
+    bool solvent_density_warned = false;
+    bool bound_warned = false;
+    bool dry_model_warned = false;
+
     void warn_if_parameter_on_bound(const std::vector<mini::Parameter>& guess, const mini::Result& res) {
         constexpr double rel_tol = 1e-3;    // fraction of the allowed range counted as "on the bound"
-        for (int i = 0; i < static_cast<int>(guess.size()); ++i) {
+        for (int i = 0; !bound_warned && i < static_cast<int>(guess.size()); ++i) {
             const auto& param = guess[i];
             if (!param.bounds.has_value()) {continue;}
             const auto& bounds = param.bounds.value();
@@ -34,17 +39,16 @@ namespace {
             bool on_lower = value <= bounds.min + tol;
             bool on_upper = bounds.max - tol <= value;
             if (!on_lower && !on_upper) {continue;}
+            bound_warned = true;
             console::print_warning(
                 "Warning: the fitted parameter \"" + param.name + "\" converged to its " + (on_lower ? "lower" : "upper") + 
                 " bound (" + std::to_string(value) + " in [" + std::to_string(bounds.min) + ", " + std::to_string(bounds.max) + "])."
             );
         }
     }
-    bool solvent_density_warned = false;
-    bool dry_model_warned = false;
 }
 
-SmartFitter::~SmartFitter() {solvent_density_warned = dry_model_warned = false;}
+SmartFitter::~SmartFitter() {solvent_density_warned = bound_warned = dry_model_warned = false;}
 SmartFitter::SmartFitter(SmartFitter&&) noexcept = default;
 SmartFitter& SmartFitter::operator=(SmartFitter&&) noexcept = default;
 
@@ -111,13 +115,13 @@ void SmartFitter::EnabledFitParameters::validate_model(observer_ptr<hist::Distan
 
 SmartFitter::SmartFitter(SimpleDataset data) : data(std::move(data)) {
     enabled_fit_parameters = EnabledFitParameters::initialize_from_settings();
-    solvent_density_warned = dry_model_warned = false;
+    solvent_density_warned = bound_warned = dry_model_warned = false;
 }
 
 SmartFitter::SmartFitter(const SimpleDataset& data, std::unique_ptr<hist::DistanceHistogram> h) : SmartFitter(data) {
     enabled_fit_parameters = EnabledFitParameters::initialize_from_settings();
     set_model(std::move(h));
-    solvent_density_warned = dry_model_warned = false;
+    solvent_density_warned = bound_warned = dry_model_warned = false;
 }
 
 namespace {

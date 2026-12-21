@@ -36,7 +36,7 @@ TEST_CASE("BodySelectStrategy::next") {
     for (int i = 0; i < rigidbody.molecule.size_body(); i++) {
         for (int j = i+1; j < rigidbody.molecule.size_body(); j++) {
             for (int k = j; k < 5; k++) {
-                manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody.molecule, i, j));
+                manager->add_constraint(std::make_unique<rigidbody::constraints::DistanceConstraintBond>(&rigidbody, i, j));
             }
         }
     }

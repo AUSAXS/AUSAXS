@@ -73,7 +73,7 @@ namespace {
      * @brief How many leading bins to keep in workgroup memory, each holding one fixed-point integer per tracked quantity.
      */
     int local_bin_capacity(std::size_t local_mem, int bin_count, bool weighted) {
-        const std::size_t per_bin = (weighted ? 3 : 1)*sizeof(i64);
+        const std::size_t per_bin = (weighted ? 2 : 1)*sizeof(i64);
         return static_cast<int>(sycl::min(static_cast<std::size_t>(bin_count), local_mem/per_bin));
     }
 
@@ -136,7 +136,7 @@ namespace {
     /**
      * @brief Evaluate one tile of the distance matrix into the workgroup-local histogram.
      *
-     * @tparam weighted Whether to track the bin count and the summed distance alongside the value.
+     * @tparam weighted Whether to track the weight-summed distance alongside the value.
      * @tparam diagonal Whether the tile lies on the diagonal of a self-correlation, in which case only the pairs above the diagonal are evaluated. 
      */
     template<bool weighted, bool diagonal>
@@ -150,8 +150,8 @@ namespace {
         int tile_columns;
         int replicas;
 
-        // workgroup-local fixed-point sums of the unscaled terms; count and center are unused when not weighted
-        sycl::local_accessor<i64, 1> local_value, local_count, local_center;
+        // workgroup-local fixed-point sums of the unscaled terms; center is unused when not weighted
+        sycl::local_accessor<i64, 1> local_value, local_center;
 
         /**
          * @brief Accumulate the pair at distance @a d with weight product @a value, in workgroup memory if its bin is held there.
@@ -161,15 +161,13 @@ namespace {
             if (bin < local_bins) {
                 add_local(local_value[bin], to_fixed(value*job.value_scale));
                 if constexpr (weighted) {
-                    add_local(local_count[bin], i64{1});
-                    add_local(local_center[bin], to_fixed(d*job.center_scale));
+                    add_local(local_center[bin], to_fixed(value*d*job.center_scale));
                 }
             } else {
                 const auto scaling = static_cast<double>(job.scaling);
                 if constexpr (weighted) {
                     add_global(global[bin].value, scaling*value);
-                    add_global(global[bin].count, static_cast<i64>(job.scaling));
-                    add_global(global[bin].center, scaling*d);
+                    add_global(global[bin].center, scaling*value*d);
                 } else {
                     add_global(global[bin], scaling*value);
                 }
@@ -183,7 +181,6 @@ namespace {
             for (int bin = lid; bin < local_bins; bin += workgroup_size) {
                 local_value[bin] = 0;
                 if constexpr (weighted) {
-                    local_count[bin] = 0;
                     local_center[bin] = 0;
                 }
             }
@@ -227,10 +224,10 @@ namespace {
             sycl::group_barrier(group);
             for (int bin = lid; bin < local_bins; bin += workgroup_size) {
                 if constexpr (weighted) {
-                    if (i64 c = local_count[bin]; c != 0) {
-                        add_global(global[bin].value, static_cast<double>(local_value[bin])*job.value_factor);
-                        add_global(global[bin].count, c*static_cast<i64>(job.scaling));
-                        add_global(global[bin].center, static_cast<double>(local_center[bin])*job.center_factor);
+                    // signed weights can cancel in the value alone, so a bin is empty only when both sums are
+                    if (i64 v = local_value[bin], c = local_center[bin]; v != 0 || c != 0) {
+                        add_global(global[bin].value, static_cast<double>(v)*job.value_factor);
+                        add_global(global[bin].center, static_cast<double>(c)*job.center_factor);
                     }
                 } else {
                     if (i64 v = local_value[bin]; v != 0) {add_global(global[bin], static_cast<double>(v)*job.value_factor);}
@@ -664,18 +661,17 @@ namespace {
                 handler.depends_on(wait_for);
                 handler.depends_on(context.zeroing);
 
-                // the two the unweighted kernel never touches are left empty rather than given a token
+                // the one the unweighted kernel never touches is left empty rather than given a token
                 // element, so that the allocation is exactly what local_bin_capacity budgeted for
                 const auto bins = static_cast<std::size_t>(local_bins);
                 const auto shared = sycl::range<1>(weighted ? bins : 0);
                 sycl::local_accessor<i64, 1> value{sycl::range<1>(bins), handler};
-                sycl::local_accessor<i64, 1> count{shared, handler};
                 sycl::local_accessor<i64, 1> center{shared, handler};
                 handler.parallel_for(
                     sycl::nd_range<1>(chunk*workgroup_size, workgroup_size),
                     Kernel<weighted, diagonal>{
                         tiles + first, jobs, histograms, inv_width, bin_count,
-                        local_bins, context.tuning.tile_columns, context.tuning.histogram_replicas, value, count, center
+                        local_bins, context.tuning.tile_columns, context.tuning.histogram_replicas, value, center
                     }
                 );
             });
@@ -692,16 +688,18 @@ namespace {
         context.ensure_slots(static_cast<int>(max_slot) + 1);
         context.dirty_slots = sycl::max(context.dirty_slots, static_cast<int>(max_slot) + 1);
 
-        // only distances in the local bins are summed in fixed point, so they bound the center terms
+        // only distances in the local bins are summed in fixed point, so they and the weights bound the center terms
         const int tile_columns = context.tuning.tile_columns;
-        const float center_scale = fixed_scale((context.local_bins + 0.5)/context.inv_width, tile_columns);
+        const double max_local_distance = (context.local_bins + 0.5)/context.inv_width;
 
         const auto coordinates = upload_coordinates(context, jobs, n_jobs);
         std::vector<DeviceJob> device_jobs(n_jobs);
         for (int i = 0; i < n_jobs; ++i) {
             const bool self = jobs[i].a2 == nullptr;
             const auto& [a1, a2] = coordinates[i];
-            const float value_scale = fixed_scale(static_cast<double>(a1.max_weight)*a2.max_weight, tile_columns);
+            const double max_value = static_cast<double>(a1.max_weight)*a2.max_weight;
+            const float value_scale = fixed_scale(max_value, tile_columns);
+            const float center_scale = fixed_scale(max_value*max_local_distance, tile_columns);
             const auto scaling = static_cast<double>(jobs[i].scaling);
             device_jobs[i] = DeviceJob{
                 .a1=a1.device, .a2=a2.device, .n1=jobs[i].n1, .n2=self ? jobs[i].n1 : jobs[i].n2,
@@ -768,7 +766,6 @@ namespace {
                         const bin_t<weighted>& next = first[r*bin_count];
                         if constexpr (weighted) {
                             total.value += next.value;
-                            total.count += next.count;
                             total.center += next.center;
                         } else {
                             total += next;

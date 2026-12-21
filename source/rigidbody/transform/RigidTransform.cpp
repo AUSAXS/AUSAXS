@@ -8,7 +8,7 @@
 #include <math/MatrixUtils.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
 #include <rigidbody/transform/BackupBody.h>  // IWYU pragma: keep
@@ -26,7 +26,7 @@ RigidTransform::RigidTransform(observer_ptr<Rigidbody> rigidbody) : TransformStr
 RigidTransform::~RigidTransform() = default;
 
 void RigidTransform::apply(
-    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::IDistanceConstraint> constraint, int ibody
+    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::DistanceConstraint> constraint, int ibody
 ) {
     auto group = get_connected(constraint);
     backup(group); //? can be move-optimized?
@@ -65,7 +65,7 @@ void RigidTransform::apply(
         for (int i = 0; i < static_cast<int>(group.bodies.size()); ++i) {
             int igroup = group.indices[i];
             auto& body_params = rigidbody->conformation->absolute_parameters.parameters[igroup];
-            *group.bodies[i] = rigidbody->conformation->initial_conformation[igroup];
+            group.bodies[i]->set_conformation(rigidbody->conformation->initial_conformation[igroup]);
             rotate_and_translate(matrix::rotation_matrix(body_params.rotation), body_params.translation, group.bodies[i]->get_cm(), *group.bodies[i]);
             restore_symmetry(igroup); // rebuilding from the initial conformation also reset the symmetries, so put the accumulated values back
         }
@@ -74,14 +74,11 @@ void RigidTransform::apply(
     // apply the symmetry deltas to the body they were generated for
     if (par.symmetry_pars.has_value()) {apply_symmetry_delta(ibody, par.symmetry_pars.value());}
 
-    // re-add bodies and refresh grid
+    // put the bodies back into the grid
     rigidbody->refresh_grid();
-    // refresh_grid may reallocate the grid, so re-fetch the pointer
-    for (auto & bodie : group.bodies) {rigidbody->molecule.get_grid()->add(*bodie);}
-    if (symmetry_outside_group) {rigidbody->molecule.get_grid()->add(rigidbody->molecule.get_body(ibody));}
 }
 
-TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDistanceConstraint> pivot) {
+TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::DistanceConstraint> pivot) {
     // explore the graph of bodies connected to 'ibody'
     std::function<void(int, std::unordered_set<int>&)> explore_branch = [&] (int ibody, std::unordered_set<int>& indices) {
         // if we've already explored this branch, return
@@ -93,32 +90,32 @@ TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDi
 
         // explore all bodies connected to this body
         for (const auto& constraint : rigidbody->constraints->get_body_constraints(ibody)) {
-            if (constraint->ibody1 == ibody) {
-                explore_branch(constraint->ibody2, indices);
+            if (constraint->get_anchor1().body.body == ibody) {
+                explore_branch(constraint->get_anchor2().body.body, indices);
             } else {
-                explore_branch(constraint->ibody1, indices);
+                explore_branch(constraint->get_anchor1().body.body, indices);
             }
         }
         return;
     };
 
     // explore all branches
-    std::unordered_set<int> _path1({static_cast<int>(pivot->ibody2)});
-    std::unordered_set<int> _path2({static_cast<int>(pivot->ibody1)});
-    explore_branch(pivot->ibody1, _path1);
-    explore_branch(pivot->ibody2, _path2);
-    _path1.erase(static_cast<int>(pivot->ibody2));
-    _path2.erase(static_cast<int>(pivot->ibody1));
+    std::unordered_set<int> _path1({static_cast<int>(pivot->get_anchor2().body.body)});
+    std::unordered_set<int> _path2({static_cast<int>(pivot->get_anchor1().body.body)});
+    explore_branch(pivot->get_anchor1().body.body, _path1);
+    explore_branch(pivot->get_anchor2().body.body, _path2);
+    _path1.erase(static_cast<int>(pivot->get_anchor2().body.body));
+    _path2.erase(static_cast<int>(pivot->get_anchor1().body.body));
     std::vector<int> path1(_path1.begin(), _path1.end());
     std::vector<int> path2(_path2.begin(), _path2.end());
 
     // if the paths are the same length, we just return the pivot as the only body in the group
     if (path1.size() == path2.size() && path1 == path2) {
         return TransformGroup(
-            {&rigidbody->molecule.get_body(static_cast<int>(pivot->ibody1))}, 
-            {static_cast<int>(pivot->ibody1)}, 
+            {&rigidbody->molecule.get_body(static_cast<int>(pivot->get_anchor1().body.body))}, 
+            {static_cast<int>(pivot->get_anchor1().body.body)}, 
             pivot, 
-            pivot->get_atom1().coordinates()
+            pivot->get_anchor1().position(*rigidbody)
         );
     }
 
@@ -141,7 +138,7 @@ TransformGroup RigidTransform::get_connected(observer_ptr<const constraints::IDi
 
     // return the path with the least atoms, since that will be the cheapest to transform
     if (N1 < N2) {
-        return {std::move(bodies1), std::move(path1), pivot, pivot->get_atom2().coordinates()};
+        return {std::move(bodies1), std::move(path1), pivot, pivot->get_anchor2().position(*rigidbody)};
     }
-    return {std::move(bodies2), std::move(path2), pivot, pivot->get_atom1().coordinates()};
+    return {std::move(bodies2), std::move(path2), pivot, pivot->get_anchor1().position(*rigidbody)};
 }

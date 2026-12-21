@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
+#include <rigidbody/detail/BodySymmetrySelector.h>
 
+#include <cassert>
 #include <map>
 #include <string>
 #include <string_view>
@@ -12,6 +13,20 @@
 #include <vector>
 
 namespace ausaxs::rigidbody::sequencer::detail {
+    inline int to_index(int body, int symmetry=-1, int replica=0) {
+        assert(symmetry >= -1 && symmetry < 100 && replica < 100);
+        // symmetry=-1 indicates base body, so we add 1 to make it 0-indexed for storage
+        return replica + (symmetry+1)*100 + body*10000;
+    }
+
+    inline rigidbody::detail::BodySymmetrySelector from_index(int index) {
+        assert(index < 1e6);
+        int body = index / 10000;
+        int symmetry = (index % 10000) / 100 - 1;  // subtract 1 to restore -1 for base bodies
+        int replica = index % 100;
+        return {.body=body, .symmetry=symmetry, .replica=replica};
+    }
+
     /**
      * @brief Tracks the name to encoded index mapping used to resolve body (and symmetry replica) names in a sequencer script.
      */
@@ -71,7 +86,7 @@ namespace ausaxs::rigidbody::sequencer::detail {
              * @brief Resolve a name to the (body, symmetry, replica) selector it refers to.
              * @throws ausaxs::except::runtime_error if the name is unknown.
              */
-            BodySymmetrySelector resolve(std::string_view name) const;
+            rigidbody::detail::BodySymmetrySelector resolve(std::string_view name) const;
 
             /**
              * @brief Resolve a name to a base body's index, rejecting names that refer to a symmetry replica.

@@ -30,6 +30,11 @@ namespace ausaxs::utility {
     std::string round_double(double d, int decimals);
 
     /**
+     * @brief The shortest representation of a double that reads back as the same double.
+     */
+    std::string to_exact_string(double value);
+
+    /**
      * @brief Split a string at a given delimiter.
      *        Consecutive delimiters are treated as a single delimiter. 
      */

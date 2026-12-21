@@ -4,6 +4,7 @@ target_sources(ausaxs_core PRIVATE
 	"LimitedScan.cpp"
 	"Minimizer.cpp"
 	"MinimumExplorer.cpp"
+	"MultiStartLevenbergMarquardt.cpp"
 	"Scan.cpp"
 
 	"detail/Evaluation.cpp"

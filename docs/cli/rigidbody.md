@@ -449,7 +449,7 @@ The following options are available for the `type`:
 
 1. `bond`: Constrain the backbone bond between the two bodies. The C-alpha pair is chosen automatically among the terminal residues of each body. Takes no further arguments.  
 2. `cm`: Keep the center-of-mass distance of the two bodies at its current value. Takes no further arguments.  
-3. `distance`: Keep the distance between atom `iatom1` of the first body and atom `iatom2` of the second body at its current value. Both atoms must be carbon atoms.  
+3. `distance`: Keep the distance between atom `iatom1` of the first body and atom `iatom2` of the second body at its current value.  
 4. `attract`: Penalize center-of-mass distances larger than `distance`.
 5. `repel`: Penalize center-of-mass distances smaller than `distance`.
 

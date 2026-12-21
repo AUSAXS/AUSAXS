@@ -6,6 +6,8 @@
 #include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
+#include <charconv>
+
 using namespace ausaxs;
 using namespace ausaxs::io::pdb;
 
@@ -18,6 +20,13 @@ std::optional<RecordType> Record::find_type(const std::string& s) {
 RecordType Record::get_type(const std::string& s) {
     if (auto type = find_type(s)) {return *type;}
     throw except::parse_error("Record::get_type: Could not determine type \"" + s + "\"");
+}
+
+std::optional<int> Record::parse_integer(std::string_view field) {
+    int value = 0;
+    auto [end, ec] = std::from_chars(field.data(), field.data()+field.size(), value);
+    if (ec != std::errc() || end != field.data()+field.size()) {return std::nullopt;}
+    return value;
 }
 
 // Maps PDB types to a Record. Effectively determines how they are treated by the code.

@@ -203,7 +203,7 @@ namespace ausaxs::hist::distance_calculator {
              *        calculated in full.
              */
             void assign_diagonal(std::span<entry_type> row, double weight) {
-                if constexpr (weighted_bins) {row[0] += hist::detail::WeightedEntry(weight, static_cast<std::int64_t>(weight), 0);}
+                if constexpr (weighted_bins) {row[0] += hist::detail::WeightedEntry(weight, 0);}
                 else {row[0] += weight;}
                 self_weights[row.data()] = weight;
             }

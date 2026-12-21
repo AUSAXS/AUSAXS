@@ -481,6 +481,12 @@ TEST_CASE_METHOD(multiple_fixture, "Body: equality") {
         REQUIRE(b1.get_atoms().size() == 2);
         REQUIRE(b1.get_atom(0) == a1);
         REQUIRE(b1.get_atom(1) == a2);
+
+        // a dry body replaces the waters too
+        Body wet(std::vector<AtomFF>{a1}, std::vector<Water>{Water({1, 2, 3})});
+        Body dry(std::vector<AtomFF>{a2});
+        wet = dry;
+        CHECK(wet.size_water() == 0);
     }
 
     SECTION("equals_content") {
@@ -526,6 +532,15 @@ TEST_CASE_METHOD(fixture, "Body::state") {
     SECTION("Body::changed_internal_state") {
         protein.get_body(0).get_signaller()->modified_internal();
         CHECK(manager->get_internally_modified_bodies()[0] == true);
+    }
+
+    SECTION("Body::set_conformation") {
+        Body moved = protein.get_body(0);
+        moved.translate(Vector3<double>(10, 0, 0));
+        protein.get_body(0).set_conformation(moved);
+        CHECK(protein.get_body(0).equals_content(moved));
+        CHECK(manager->get_externally_modified_bodies()[0] == true);
+        CHECK(manager->get_internally_modified_bodies()[0] == false);
     }
 }
 

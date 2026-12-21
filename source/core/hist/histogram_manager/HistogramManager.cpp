@@ -127,8 +127,8 @@ std::unique_ptr<IScatteringModel> HistogramManager<weighted_bins>::calculate_all
     double total_weight_aa = sum_squared_weights(data_a);
     double total_weight_ww = sum_squared_weights(data_w);
     if constexpr (weighted_bins) {
-        p_aa.add_index(0, WeightedEntry(total_weight_aa, static_cast<int>(total_weight_aa), 0));
-        p_ww.add_index(0, WeightedEntry(total_weight_ww, static_cast<int>(total_weight_ww), 0));
+        p_aa.add_index(0, WeightedEntry(total_weight_aa, 0));
+        p_ww.add_index(0, WeightedEntry(total_weight_ww, 0));
     } else {
         p_aa.add_index(0, total_weight_aa);
         p_ww.add_index(0, total_weight_ww);

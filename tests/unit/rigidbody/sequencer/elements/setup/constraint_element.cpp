@@ -3,7 +3,7 @@
 #include <io/ExistingFile.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
 #include <settings/All.h>
@@ -102,17 +102,17 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     REQUIRE(rb != nullptr);
     // non_discoverable_constraints[0] is the pre-added OverlapConstraint; ours is at the back
     REQUIRE(rb->constraints->non_discoverable_constraints.size() >= 2);
-    auto* c = dynamic_cast<IDistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
+    auto* c = dynamic_cast<DistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
     REQUIRE(c != nullptr);
 
-    SECTION("ibody1 and ibody2 reference the two distinct bodies") {
-        CHECK(c->ibody1 == 0);
-        CHECK(c->ibody2 == 1);
+    SECTION("the anchors reference the two distinct bodies") {
+        CHECK(c->get_anchor1().body.body == 0);
+        CHECK(c->get_anchor2().body.body == 1);
     }
 
-    SECTION("both isym values indicate real (non-symmetry) bodies") {
-        CHECK(c->isym1 == std::make_pair(-1, 0));
-        CHECK(c->isym2 == std::make_pair(-1, 0));
+    SECTION("both anchors are on real (non-symmetry) bodies") {
+        CHECK((c->get_anchor1().body.symmetry == -1 && c->get_anchor1().body.replica == 0));
+        CHECK((c->get_anchor2().body.symmetry == -1 && c->get_anchor2().body.replica == 0));
     }
 }
 
@@ -134,20 +134,20 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     auto* rb = seq->_get_rigidbody();
     REQUIRE(rb != nullptr);
     REQUIRE(rb->constraints->non_discoverable_constraints.size() >= 2);
-    auto* c = dynamic_cast<IDistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
+    auto* c = dynamic_cast<DistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
     REQUIRE(c != nullptr);
 
     SECTION("both constrained atoms belong to body 0") {
-        CHECK(c->ibody1 == 0);
-        CHECK(c->ibody2 == 0);
+        CHECK(c->get_anchor1().body.body == 0);
+        CHECK(c->get_anchor2().body.body == 0);
     }
 
-    SECTION("body1 isym tracks the first symmetry, first replica") {
-        CHECK(c->isym1 == std::make_pair(0, 1));
+    SECTION("the first anchor tracks the first symmetry, first replica") {
+        CHECK((c->get_anchor1().body.symmetry == 0 && c->get_anchor1().body.replica == 1));
     }
 
-    SECTION("body2 isym indicates a real (non-symmetry) body") {
-        CHECK(c->isym2 == std::make_pair(-1, 0));
+    SECTION("the second anchor is on a real (non-symmetry) body") {
+        CHECK((c->get_anchor2().body.symmetry == -1 && c->get_anchor2().body.replica == 0));
     }
 }
 
@@ -170,16 +170,16 @@ TEST_CASE_METHOD(SequenceParserSymmetryFixture, "SequenceParser::ConstraintEleme
     auto* rb = seq->_get_rigidbody();
     REQUIRE(rb != nullptr);
     REQUIRE(rb->constraints->non_discoverable_constraints.size() >= 2);
-    auto* c = dynamic_cast<IDistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
+    auto* c = dynamic_cast<DistanceConstraint*>(rb->constraints->non_discoverable_constraints.back().get());
     REQUIRE(c != nullptr);
 
     SECTION("body indices reference the two distinct bodies") {
-        CHECK(c->ibody1 == 0);
-        CHECK(c->ibody2 == 1);
+        CHECK(c->get_anchor1().body.body == 0);
+        CHECK(c->get_anchor2().body.body == 1);
     }
 
-    SECTION("both isym values track the first symmetry, first replica of their respective bodies") {
-        CHECK(c->isym1 == std::make_pair(0, 1));
-        CHECK(c->isym2 == std::make_pair(0, 1));
+    SECTION("both anchors track the first symmetry, first replica of their respective bodies") {
+        CHECK((c->get_anchor1().body.symmetry == 0 && c->get_anchor1().body.replica == 1));
+        CHECK((c->get_anchor2().body.symmetry == 0 && c->get_anchor2().body.replica == 1));
     }
 }

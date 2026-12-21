@@ -7,7 +7,7 @@
 #include <grid/Grid.h>
 #include <math/MatrixUtils.h>
 #include <rigidbody/Rigidbody.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
 #include <rigidbody/transform/BackupBody.h>  // IWYU pragma: keep
@@ -21,12 +21,12 @@ SingleTransform::SingleTransform(observer_ptr<Rigidbody> rigidbody) : TransformS
 SingleTransform::~SingleTransform() = default;
 
 void SingleTransform::apply(
-    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::IDistanceConstraint> constraint, int ibody
+    const parameter::BodyTransformParametersRelative& par, observer_ptr<const constraints::DistanceConstraint> constraint, int ibody
 ) {
-    // the selected body is the one that moves, pivoting about the constraint's atom on the *other* body. The constraint was drawn from ibody's own list,
+    // the selected body is the one that moves, pivoting about the constraint's anchor on the *other* body. The constraint was drawn from ibody's own list,
     // so ibody is one of its two ends; which end it is depends only on the order the constraint was declared in, so it must not decide what moves
-    assert((constraint->ibody1 == ibody || constraint->ibody2 == ibody) && "SingleTransform::apply: the constraint does not involve the selected body.");
-    Vector3<double> pivot = (constraint->ibody1 == ibody ? constraint->get_atom2() : constraint->get_atom1()).coordinates();
+    assert((constraint->get_anchor1().body.body == ibody || constraint->get_anchor2().body.body == ibody) && "SingleTransform::apply: the constraint does not involve the selected body.");
+    Vector3<double> pivot = (constraint->get_anchor1().body.body == ibody ? constraint->get_anchor2() : constraint->get_anchor1()).position(*rigidbody);
 
     // remove body from grid since it does not track transforms
     auto* grid = rigidbody->molecule.get_grid();
@@ -49,7 +49,7 @@ void SingleTransform::apply(
     // reconstruct body from initial conformation using absolute parameters
     auto& body = rigidbody->molecule.get_body(ibody);
     if (par.rotation.has_value() || par.translation.has_value()) {
-        body = rigidbody->conformation->initial_conformation[ibody];
+        body.set_conformation(rigidbody->conformation->initial_conformation[ibody]);
         rotate_and_translate(matrix::rotation_matrix(body_params.rotation), body_params.translation, body.get_cm(), body);
         restore_symmetry(ibody); // rebuilding from the initial conformation also reset the symmetries, so put the accumulated values back
     } // no transformation: nothing has touched the body, so it is already in the right state and is left alone
@@ -57,7 +57,6 @@ void SingleTransform::apply(
     // the symmetry deltas were generated from ibody's own symmetry list, and ibody is the body being moved
     if (par.symmetry_pars.has_value()) {apply_symmetry_delta(ibody, par.symmetry_pars.value());}
 
-    // re-add body and refresh grid
+    // put the body back into the grid
     rigidbody->refresh_grid();
-    rigidbody->molecule.get_grid()->add(body); // refresh_grid may reallocate the grid, so re-fetch the pointer
 }

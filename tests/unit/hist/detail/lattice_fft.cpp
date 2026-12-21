@@ -14,9 +14,9 @@ using namespace ausaxs;
 using namespace ausaxs::hist;
 
 namespace {
-    double total_count(const WeightedDistribution1D& p) {
+    double total_value(const WeightedDistribution1D& p) {
         double sum = 0;
-        for (int i = 0; i < p.size(); ++i) {sum += static_cast<double>(p.index(i).count);}
+        for (int i = 0; i < p.size(); ++i) {sum += static_cast<double>(p.index(i).value);}
         return sum;
     }
 }
@@ -36,12 +36,12 @@ TEST_CASE("lattice::self_correlation: counts a small cube") {
     }
 
     auto lattice = hist::detail::lattice::self_correlation(sites, {2, 2, 2}, 1, 100);
-    CHECK(total_count(lattice) == 64*63);
+    CHECK(total_value(lattice) == 64*63);
 
     // 3*4*4 adjacent pairs along each of the three axes, counted in both directions
-    CHECK(lattice.index(2).count == 2*3*(3*4*4));
-    CHECK(lattice.index(0).count == 0);
-    CHECK(lattice.index(1).count == 0);
+    CHECK(lattice.index(2).value == 2*3*(3*4*4));
+    CHECK(lattice.index(0).value == 0);
+    CHECK(lattice.index(1).value == 0);
 }
 
 TEST_CASE("lattice::self_correlation: rectangular spacing") {
@@ -62,10 +62,10 @@ TEST_CASE("lattice::self_correlation: rectangular spacing") {
         }
     }
 
-    CHECK(total_count(lattice) == 20);
+    CHECK(total_value(lattice) == 20);
     for (int i = 0; i < lattice.size(); ++i) {
         INFO("bin " << i);
-        CHECK(lattice.index(i).count == counts[i]);
+        CHECK(lattice.index(i).value == counts[i]);
         CHECK_THAT(lattice.index(i).bin_center, Catch::Matchers::WithinAbs(distances[i], 1e-10));
     }
 }
@@ -73,7 +73,7 @@ TEST_CASE("lattice::self_correlation: rectangular spacing") {
 TEST_CASE("lattice::self_correlation: long thin lattice") {
     std::vector<Vector3<int>> sites = {{0, 0, 0}, {50000, 0, 0}};
     auto lattice = hist::detail::lattice::self_correlation(sites, {0.0001, 0.0001, 0.0001}, 10, 100);
-    CHECK(total_count(lattice) == 2);
-    CHECK(lattice.index(50).count == 2);
+    CHECK(total_value(lattice) == 2);
+    CHECK(lattice.index(50).value == 2);
     CHECK_THAT(lattice.index(50).bin_center, Catch::Matchers::WithinAbs(10, 1e-10));
 }

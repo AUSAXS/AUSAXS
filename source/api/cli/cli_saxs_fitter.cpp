@@ -93,7 +93,7 @@ namespace {
         // grid subcommands
         auto* sub_grid = app.add_subcommand("grid", "See and set additional options for the grid calculations.");
         sub_grid->add_option("--rvol", settings::grid::min_exv_radius.value,
-            "The radius of the excluded volume sphere around each atom."
+            "The radius of the excluded volume sphere around each heavy atom."
         )->default_val(settings::grid::min_exv_radius.value);
         cli::add_grid_width_option(sub_grid);
         sub_grid->add_flag("--save", save_grid,

@@ -6,7 +6,6 @@
 #endif
 
 #include <io/pdb/Terminate.h>
-#include <utility/Exceptions.h>
 #include <utility/StringUtils.h>
 
 #include <cassert>
@@ -48,16 +47,12 @@ void Terminate::parse_pdb(const std::string& s) {
     serial = utility::remove_all(serial, " ");
     resSeq = utility::remove_all(resSeq, " ");
 
-    // set all of the properties
-    try {
-        this->serial = std::stoi(serial);
-        this->resName = std::move(resName);
-        this->chainID = chainID;
-        this->resSeq = std::stoi(resSeq);
-        this->iCode = std::move(iCode);
-    } catch (const std::exception&) { // catch conversion errors and output a more meaningful error message
-        throw except::parse_error("Terminate::parse_pdb: Invalid field values in line \"" + s + "\".");
-    }
+    // set all of the properties; a terminate record is only used when writing, where PDBStructure::refresh rebuilds it, so unreadable numbers are harmless
+    this->serial = parse_integer(serial).value_or(0);
+    this->resName = std::move(resName);
+    this->chainID = chainID;
+    this->resSeq = parse_integer(resSeq).value_or(0);
+    this->iCode = std::move(iCode);
 }
 
 std::string Terminate::as_pdb() const {

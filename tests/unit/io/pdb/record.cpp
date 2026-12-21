@@ -19,3 +19,13 @@ TEST_CASE("Record::find_type") {
     CHECK_FALSE(Record::find_type("FOOBAR").has_value());
     CHECK_THROWS(Record::get_type("FOOBAR"));
 }
+
+TEST_CASE("Record::parse_integer") {
+    CHECK(Record::parse_integer("99999") == 99999);
+    CHECK(Record::parse_integer("-12") == -12);
+
+    // what VMD and similar programs write once a number outgrows its column
+    CHECK_FALSE(Record::parse_integer("186a0").has_value());
+    CHECK_FALSE(Record::parse_integer("*****").has_value());
+    CHECK_FALSE(Record::parse_integer("").has_value());
+}

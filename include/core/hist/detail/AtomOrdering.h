@@ -18,7 +18,7 @@ namespace ausaxs::hist::detail {
 
         /**
          * @brief The bytes one histogram of @a bin_count bins occupies.
-         *        Weighted bins track a running centre and count per bin, so their entries are wider.
+         *        Weighted bins also track a running centre per bin, so their entries are wider.
          */
         template<bool weighted_bins>
         constexpr int histogram_bytes(int bin_count) {

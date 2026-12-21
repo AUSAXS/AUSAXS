@@ -82,7 +82,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
                 throw except::parse_error("constraint", R"(Constraint of type "bond" cannot be provided with arguments "iatom1", "iatom2" or "distance".)");
             }
             constraint = factory::create_constraint_bond(
-                owner->_get_molecule(),
+                owner->_get_rigidbody(),
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value)
             );
@@ -93,7 +93,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
                 throw except::parse_error("constraint", R"(Constraint of type "cm" cannot be provided with arguments "iatom1", "iatom2" or "distance".)");
             }
             constraint = factory::create_constraint_cm(
-                owner->_get_molecule(),
+                owner->_get_rigidbody(),
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value)
             );
@@ -105,7 +105,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
             }
             if (!distance.found) {throw except::parse_error("constraint", R"(Constraint of type "attract" requires argument "distance".)");}
             constraint = factory::create_constraint_attractor(
-                owner->_get_molecule(),
+                owner->_get_rigidbody(),
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value),
                 distance.value
@@ -118,7 +118,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
             }
             if (!distance.found) {throw except::parse_error("constraint", R"(Constraint of type "repel" requires argument "distance".)");}
             constraint = factory::create_constraint_repeller(
-                owner->_get_molecule(),
+                owner->_get_rigidbody(),
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value),
                 distance.value
@@ -129,7 +129,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
             if (distance.found) {throw except::parse_error("constraint", R"(Constraint of type "specific_atoms" cannot be provided with argument "distance".)");}
             if (!(iatom1.found && iatom2.found)) {throw except::parse_error("constraint", R"(Constraint of type "specific_atoms" requires arguments "iatom1" and "iatom2".)");}
             constraint = factory::create_constraint(
-                owner->_get_molecule(),
+                owner->_get_rigidbody(),
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value),
                 iatom1.value,

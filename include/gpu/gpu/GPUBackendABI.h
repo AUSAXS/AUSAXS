@@ -23,7 +23,7 @@
  */
 namespace ausaxs::gpu::abi {
     extern "C" {
-        constexpr std::int32_t version = 5; // ABI version, used to verify the backend is valid at link time. 
+        constexpr std::int32_t version = 6; // ABI version, used to verify the backend is valid at link time. 
         constexpr const char* host_api = "host"; // The <api> name of the host device in the DeviceChooser. 
 
         /**
@@ -58,9 +58,8 @@ namespace ausaxs::gpu::abi {
          * @brief POD struct for a weighted histogram bin.
          */ 
         struct WeightedBin {
-            double value;
-            std::int64_t count;
-            double center;
+            double value;           // sum of the pair weights
+            double center;          // sum of the pair weights times their distances
         };
         static_assert(std::is_trivial_v<WeightedBin>, "WeightedBin must be trivial for ABI compatibility.");
         static_assert(std::is_standard_layout_v<WeightedBin>, "WeightedBin must be standard layout for ABI compatibility.");
@@ -173,7 +172,7 @@ namespace ausaxs::gpu::abi {
          *
          * @param bin_count Number of bins per histogram. Distances beyond the last bin are discarded.
          * @param inv_width Inverse bin width; the bin of a distance d is round(inv_width*d).
-         * @param weighted Whether the bins carry a count and a mean distance as well as a value.
+         * @param weighted Whether the bins carry a weight-summed distance as well as a value.
          *
          * @return ok, or the reason the calculation could not be started. Never throws.
          */

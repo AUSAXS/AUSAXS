@@ -5,24 +5,39 @@
 
 #include <settings/All.h>
 #include <utility/Console.h>
+#include <utility/StringUtils.h>
 
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 using namespace ausaxs;
 
 void settings::validate_settings() {
-    // check for exv fitting support: the simple models have no separate excluded volume to fit
+    // check for exv fitting support: the simple models have no separate excluded volume to fit, so none of its parameters exist
     switch (settings::exv::exv_method.value) {
         case settings::exv::ExvMethod::None:
         case settings::exv::ExvMethod::Vacuum:
         case settings::exv::ExvMethod::Simple:
-            if (settings::fit::fit_excluded_volume) {
-                console::print_warning("Warning: The chosen excluded volume model does not support excluded volume fitting. Disabling excluded volume fitting.");
+        {
+            std::vector<std::string> disabled;
+            if (settings::fit::fit_excluded_volume) {disabled.emplace_back("excluded volume");}
+            if (settings::fit::fit_solvent_density) {disabled.emplace_back("solvent density");}
+            if (settings::fit::fit_atomic_debye_waller) {disabled.emplace_back("atomic Debye-Waller");}
+            if (settings::fit::fit_exv_debye_waller) {disabled.emplace_back("excluded volume Debye-Waller");}
+            if (!disabled.empty()) {
+                console::print_warning(
+                    "Warning: The chosen excluded volume model does not support excluded volume fitting. Disabling "
+                    + utility::join(disabled, ", ") + " fitting."
+                );
                 settings::fit::fit_excluded_volume = false;
+                settings::fit::fit_solvent_density = false;
+                settings::fit::fit_atomic_debye_waller = false;
+                settings::fit::fit_exv_debye_waller = false;
             }
             break;
+        }
 
         // we explicitly write each case to ensure we will get a compiler warning for new models in the future
         case settings::exv::ExvMethod::Average:

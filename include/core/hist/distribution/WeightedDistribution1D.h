@@ -40,14 +40,9 @@ namespace ausaxs::hist {
             const double& get_content(int i) const; // @copydoc get_content(int i)
 
             /**
-             * @brief Extract the weights from this distribution.
+             * @brief The weight-weighted mean distance of each bin, or its midpoint if the bin has no weight.
              */
             std::vector<double> get_weighted_axis() const;
-
-            /**
-             * @brief Set the bin centers of this distribution.
-             */
-            void set_bin_centers(const std::vector<double>& centers);
 
             /**
              * @brief Add a value for a given index.

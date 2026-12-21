@@ -12,6 +12,6 @@ namespace ausaxs::rigidbody::constraints {
     class BackboneConstraints : public ConstraintGenerationStrategy {
         public:
             using ConstraintGenerationStrategy::ConstraintGenerationStrategy;
-            std::vector<std::unique_ptr<IDistanceConstraint>> generate() const override;
+            std::vector<std::unique_ptr<DistanceConstraint>> generate() const override;
     };
 }

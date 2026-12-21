@@ -40,7 +40,7 @@ void shape_debye_rectangular_userq(
     throw except::disabled("shape_debye_rectangular_userq: this build has no lattice transform. Configure with -DPOCKETFFT=ON.");
 #else
     if (n_cells <= 0) {throw except::invalid_argument("shape_debye_rectangular_userq: the shape has no cells.");}
-    assert(0 < n_q && "shape_debye_rectangular_userq: no q values were supplied");
+    if (n_q <= 0) {throw except::invalid_argument("shape_debye_rectangular_userq: at least one q value is required.");}
     assert(0 < spacing_x && 0 < spacing_y && 0 < spacing_z && "shape_debye_rectangular_userq: the lattice spacings must be positive");
     std::array<double, 3> spacing = {spacing_x, spacing_y, spacing_z};
 
@@ -78,7 +78,7 @@ void shape_debye_rectangular_userq(
     assert(max_distance*inv_width < std::numeric_limits<int>::max() - 2. && "shape_debye_rectangular_userq: the distance histogram is too large");
     int bin_count = static_cast<int>(std::ceil(max_distance*inv_width)) + 2;
     auto p = hist::detail::lattice::self_correlation(sites, spacing, inv_width, bin_count);
-    p.add_index(0, hist::detail::WeightedEntry(n_cells, n_cells, 0)); // self-pairs
+    p.add_index(0, hist::detail::WeightedEntry(n_cells, 0)); // self-pairs
 
     // every cell scatters with the Gaussian form factor of its volume, as in the Grid excluded volume model
     std::vector<double> q_vals(q, q + n_q);

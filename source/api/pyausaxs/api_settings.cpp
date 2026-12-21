@@ -5,10 +5,14 @@
 
 #include <api/ObjectStorage.h>
 #include <constants/ConstantsAxes.h>
+#include <form_factor/neutron/NeutronSolvent.h>
 #include <settings/All.h>
 #include <settings/SettingRef.h>
 #include <settings/SettingsIO.h>
 #include <utility/StringUtils.h>
+
+#include <functional>
+#include <unordered_map>
 
 using namespace ausaxs;
 
@@ -16,6 +20,18 @@ namespace {
     struct _get_setting_obj {
         std::string value;
         std::string type;
+    };
+
+    // Names that are not stored themselves, but read and write a stored setting in other terms.
+    struct DerivedSetting {
+        std::function<double()> get;
+        std::function<void(double)> set;
+    };
+    const std::unordered_map<std::string, DerivedSetting> derived_settings = {
+        {"neutron_d2o_fraction", {
+            .get = [] () {return form_factor::neutron::d2o_fraction(settings::scattering::neutron::solvent_density);},
+            .set = [] (double d2o_fraction) {settings::scattering::neutron::set_d2o_fraction(d2o_fraction);}
+        }}
     };
 }
 int get_setting(
@@ -25,13 +41,16 @@ int get_setting(
     int* status
 ) {return execute_with_catch([&]() {
     std::string name_str(name);
-    const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
-    if (!map.contains(name_str)) {throw except::invalid_argument("Unknown setting: \"" + name_str + "\"");}
-    const auto& setting = map.at(name_str);
-    auto obj_id = api::ObjectStorage::register_object(_get_setting_obj{
-        .value = setting->get(),
-        .type = setting->type()
-    });
+    _get_setting_obj result;
+    if (auto derived = derived_settings.find(name_str); derived != derived_settings.end()) {
+        result = {.value = utility::to_exact_string(derived->second.get()), .type = "double"};
+    } else {
+        const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
+        if (!map.contains(name_str)) {throw except::invalid_argument("Unknown setting: \"" + name_str + "\"");}
+        const auto& setting = map.at(name_str);
+        result = {.value = setting->get(), .type = setting->type()};
+    }
+    auto obj_id = api::ObjectStorage::register_object(std::move(result));
     auto* obj = api::ObjectStorage::get_object<_get_setting_obj>(obj_id);
     *value = obj->value.c_str();
     *type = obj->type.c_str();
@@ -43,6 +62,10 @@ void set_setting(
     const char* value,
     int* status
 ) {execute_with_catch([&]() {
+    if (auto derived = derived_settings.find(name); derived != derived_settings.end()) {
+        derived->second.set(std::stod(value));
+        return;
+    }
     const auto& map = settings::io::detail::ISettingRef::get_stored_settings();
     if (!map.contains(name)) {throw except::invalid_argument("Unknown setting: \"" + std::string(name) + "\"");}
     // split a multi-valued setting ("1 2 3", "0.5 2") the way settings::read does; a string is one value that may contain spaces

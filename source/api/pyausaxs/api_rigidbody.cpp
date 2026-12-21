@@ -12,14 +12,18 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/AttractorConstraint.h>
 #include <rigidbody/constraints/ConstraintManager.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/constraints/DistanceConstraintCM.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
 #include <rigidbody/constraints/RepellerConstraint.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
 #include <rigidbody/sequencer/detail/ValidElements.h>
 #include <rigidbody/sequencer/elements/LoopElement.h>
 #include <rigidbody/sequencer/elements/UpdateElement.h>
+
+#include <algorithm>
+#include <iterator>
 
 using namespace ausaxs;
 
@@ -101,10 +105,15 @@ int rigidbody_get_preview_structure(
     }
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
-    // user-generated constraints always use the base body (isym={-1,-1}, copy=0), so iatom directly indexes into copy 0's atom block
-    auto emit_constraint = [&] (const rigidbody::constraints::IDistanceConstraint* c) {
-        int idx1 = body_atom0_starts[c->ibody1] + c->iatom1;
-        int idx2 = body_atom0_starts[c->ibody2] + c->iatom2;
+    // endpoints are reported as atoms of copy 0, so each anchor is represented by the atom nearest to it
+    auto nearest_atom = [&] (const rigidbody::constraints::Anchor& anchor) {
+        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[anchor.body.body].get_atoms();
+        auto nearest = std::ranges::min_element(atoms, {}, [&] (const data::AtomFF& atom) {return atom.coordinates().distance2(anchor.local);});
+        return body_atom0_starts[anchor.body.body] + static_cast<int>(std::distance(atoms.begin(), nearest));
+    };
+    auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
+        int idx1 = nearest_atom(c->get_anchor1());
+        int idx2 = nearest_atom(c->get_anchor2());
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}
@@ -118,7 +127,7 @@ int rigidbody_get_preview_structure(
         emit_constraint(c.get());
     }
     for (const auto& c : sequencer._get_rigidbody()->constraints->non_discoverable_constraints) {
-        if (const auto* dc = dynamic_cast<const rigidbody::constraints::IDistanceConstraint*>(c.get())) {
+        if (const auto* dc = dynamic_cast<const rigidbody::constraints::DistanceConstraint*>(c.get())) {
             emit_constraint(dc);
         }
     }
