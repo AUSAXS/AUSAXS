@@ -151,8 +151,8 @@ template<bool wb>
 std::unique_ptr<IScatteringModel> hist::detail::make_simple_model(
     ManagerDistributions<wb, true>&& d, observer_ptr<const data::Molecule> protein // NOLINT
 ) {
-    // the plain managers weigh each atom by its charge less the displaced charge per atom. All atoms of a type share both, so the same
-    // weights can be applied to the histogram of each type instead
+    // the plain managers weigh each atom by its charge less the displaced charge per atom. Here the atoms of a slot share its mean
+    // charge, so the same weights can be applied to the histogram of each slot instead
     auto w = simple_exv::get_type_weights(protein);
     double w_water = w[form_factor::water_bin];
     int n_ff = form_factor::get_active_count();
