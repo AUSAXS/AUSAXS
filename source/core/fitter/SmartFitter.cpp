@@ -80,8 +80,8 @@ void SmartFitter::EnabledFitParameters::validate_model(observer_ptr<hist::Distan
         console::print_warning("SmartFitter::EnabledFitParameters::validate_model: Hydration shell fitting is enabled, but the model does not support hydration shell operations. Disabling hydration shell fitting.");
         hydration = false;
     }
-    if (hydration && std::ranges::all_of(static_cast<hist::IScatteringModel*>(h)->get_aw_counts().get_content(), [] (double c) {return c == 0;})) {
-        // without waters the water scaling factor has no effect
+    if (hydration && !std::ranges::any_of(static_cast<hist::IScatteringModel*>(h)->get_aw_counts().get_content(), [] (double c) {return c != 0;})) {
+        // without waters the water scaling factor has no effect. Stops at the first nonzero bin, so a hydrated model is cheap
         if (!dry_model_warned) {
             console::print_warning("Warning: the structure has no hydration shell, so the hydration scaling factor is not fitted. Hydrate it first to fit the hydration shell.");
             dry_model_warned = true;
