@@ -12,14 +12,18 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/AttractorConstraint.h>
 #include <rigidbody/constraints/ConstraintManager.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/constraints/DistanceConstraintCM.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
 #include <rigidbody/constraints/RepellerConstraint.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
 #include <rigidbody/sequencer/detail/ValidElements.h>
 #include <rigidbody/sequencer/elements/LoopElement.h>
 #include <rigidbody/sequencer/elements/UpdateElement.h>
+
+#include <algorithm>
+#include <iterator>
 
 using namespace ausaxs;
 
@@ -101,20 +105,23 @@ int rigidbody_get_preview_structure(
     }
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
-    // an endpoint on a symmetry replica (isym = {symmetry, replica}, e.g. "b1s1r2") is measured on that replica's image of iatom, so it
-    // must point into the replica's copy block; explicit_structure() lays the copies out symmetry by symmetry, replicas 1..reps within each
-    auto atom_index = [&] (int ibody, int iatom, std::pair<int, int> isym) {
+    // each anchor is represented by the atom nearest to it. An anchor on a symmetry replica (e.g. "b1s1r2") follows that replica, so it
+    // points into the replica's copy block; explicit_structure() lays the copies out symmetry by symmetry, replicas 1..reps within each
+    auto atom_index = [&] (const rigidbody::constraints::Anchor& anchor) {
+        const auto& sel = anchor.body;
+        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[sel.body].get_atoms();
+        auto nearest = std::ranges::min_element(atoms, {}, [&] (const data::AtomFF& atom) {return atom.coordinates().distance2(anchor.local);});
         int copy = 0;
-        if (isym.first != -1) {
-            const auto& symmetries = molecule->get_body(ibody).symmetry().get();
-            for (int s = 0; s < isym.first; ++s) {copy += symmetries[s]->repetitions();}
-            copy += isym.second;
+        if (sel.symmetry != -1) {
+            const auto& symmetries = molecule->get_body(sel.body).symmetry().get();
+            for (int s = 0; s < sel.symmetry; ++s) {copy += symmetries[s]->repetitions();}
+            copy += sel.replica;
         }
-        return body_atom0_starts[ibody] + copy*static_cast<int>(molecule->get_body(ibody).size_atom()) + iatom;
+        return body_atom0_starts[sel.body] + copy*static_cast<int>(atoms.size()) + static_cast<int>(std::distance(atoms.begin(), nearest));
     };
-    auto emit_constraint = [&] (const rigidbody::constraints::IDistanceConstraint* c) {
-        int idx1 = atom_index(c->ibody1, c->iatom1, c->isym1);
-        int idx2 = atom_index(c->ibody2, c->iatom2, c->isym2);
+    auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
+        int idx1 = atom_index(c->get_anchor1());
+        int idx2 = atom_index(c->get_anchor2());
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}
@@ -128,7 +135,7 @@ int rigidbody_get_preview_structure(
         emit_constraint(c.get());
     }
     for (const auto& c : sequencer._get_rigidbody()->constraints->non_discoverable_constraints) {
-        if (const auto* dc = dynamic_cast<const rigidbody::constraints::IDistanceConstraint*>(c.get())) {
+        if (const auto* dc = dynamic_cast<const rigidbody::constraints::DistanceConstraint*>(c.get())) {
             emit_constraint(dc);
         }
     }

@@ -66,7 +66,7 @@ sequencer::detail::BodyNameRegistry& Sequencer::_body_name_registry() {
     return body_names;
 }
 
-sequencer::detail::BodySymmetrySelector Sequencer::_get_body_index(std::string_view name) const {
+rigidbody::detail::BodySymmetrySelector Sequencer::_get_body_index(std::string_view name) const {
     return body_names.resolve(name);
 }
 

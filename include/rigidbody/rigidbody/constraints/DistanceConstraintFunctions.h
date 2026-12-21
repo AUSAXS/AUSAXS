@@ -3,27 +3,32 @@
 
 #pragma once
 
-// Penalty functions for the various distance constraints. Each maps the deviation of a constraint
-// from its target distance (`offset`) to a non-negative penalty added to the optimisation score.
+// Penalty functions for the distance constraints. Each maps the current distance between the two anchors and the
+// target distance to a non-negative penalty added to the optimisation score.
 namespace ausaxs::rigidbody::constraints::functions {
     /**
-     * @brief Penalty for a distance constraint between two individual atoms. Quartic in the offset.
+     * @brief Two-sided penalty, quartic in the offset from the target.
      */
-    inline double between_atoms(double offset) {
+    inline double quartic(double distance, double target) {
+        double offset = distance - target;
         return offset*offset*offset*offset*10;
     }
 
     /**
-     * @brief Penalty for a distance constraint between two bodies. Quartic in the offset.
+     * @brief Penalty for being further apart than the target, quadratic in the offset.
      */
-    inline double between_bodies(double offset) {
-        return offset*offset*offset*offset*10;
+    inline double attractor(double distance, double target) {
+        if (distance < target) {return 0;}
+        double offset = distance - target;
+        return offset*offset*10;
     }
 
     /**
-     * @brief Penalty applied by attractor and repulsor constraints. Quadratic in the offset.
+     * @brief Penalty for being closer than the target, quadratic in the offset.
      */
-    inline double attractor_repulsor(double offset) {
+    inline double repeller(double distance, double target) {
+        if (target < distance) {return 0;}
+        double offset = distance - target;
         return offset*offset*10;
     }
 }

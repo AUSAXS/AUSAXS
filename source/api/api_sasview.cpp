@@ -44,6 +44,7 @@ namespace {
 }
 
 void debye_no_ff(double* _q, double* _x, double* _y, double* _z, double* _w, int _nq, int _nc, double* _return_Iq, int* _return_status) {execute_with_catch([&]() {
+    if (_nq <= 0) {throw except::invalid_argument("debye_no_ff: at least one q value is required.");}
     RawDebyeScope scope;
 
     // convert coordinate input to Atom objects

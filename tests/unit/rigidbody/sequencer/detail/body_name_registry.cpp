@@ -10,7 +10,6 @@
 #include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/BodyNameRegistry.h>
 #include <rigidbody/sequencer/detail/SequenceParser.h>
-#include <rigidbody/sequencer/elements/setup/BodySymmetrySelector.h>
 #include <settings/All.h>
 
 #include <support/temp_file.h>

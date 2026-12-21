@@ -4,11 +4,12 @@
 #pragma once
 
 #include <data/DataFwd.h>
-#include <rigidbody/constraints/DistanceConstraintAtom.h>
-#include <utility/observer_ptr.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
+
+#include <utility>
 
 namespace ausaxs::rigidbody::constraints {
-    class DistanceConstraintBond : public DistanceConstraintAtom {
+    class DistanceConstraintBond : public DistanceConstraint {
         public: 
             /**
              * @brief Create a backbone bond constraint between the two bodies.
@@ -18,7 +19,7 @@ namespace ausaxs::rigidbody::constraints {
              * allowed for, so two fragments separated by a disordered stretch still bond.
              * Throws if no suitable pair is found or if the selected atoms are too far apart for the number of residues between them.
              */
-            DistanceConstraintBond(observer_ptr<const data::Molecule> molecule, int ibody1, int ibody2);
+            DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, int ibody1, int ibody2);
 
             ~DistanceConstraintBond() override = default;
 
@@ -29,11 +30,7 @@ namespace ausaxs::rigidbody::constraints {
              */
             static bool can_bond(observer_ptr<const data::Molecule> molecule, int ibody1, int ibody2);
 
-            /**
-             * @brief Evaluate this constraint for the current positions. 
-             * 
-             * @return The chi2 contribution of this constraint.
-             */
-            double evaluate() const override;
+        private:
+            DistanceConstraintBond(observer_ptr<const Rigidbody> rigidbody, std::pair<Anchor, Anchor> anchors);
     };
 }

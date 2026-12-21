@@ -3,9 +3,8 @@
 
 #pragma once
 
-#include <data/DataFwd.h>
 #include <rigidbody/RigidbodyFwd.h>
-#include <rigidbody/constraints/IDistanceConstraint.h>
+#include <rigidbody/constraints/DistanceConstraint.h>
 #include <rigidbody/constraints/OverlapConstraint.h>
 #include <rigidbody/constraints/generation/ConstraintGenerationStrategy.h>
 #include <settings/RigidBodySettings.h>
@@ -53,7 +52,7 @@ namespace ausaxs::rigidbody::constraints {
         /**
          * @brief Get all discoverable distance constraints that involve the given body.
          */
-        const std::vector<observer_ptr<IDistanceConstraint>>& get_body_constraints(int ibody) const;
+        const std::vector<observer_ptr<DistanceConstraint>>& get_body_constraints(int ibody) const;
 
         /**
          * @brief Mark the per-body map as stale, so the next access rebuilds it.
@@ -64,8 +63,8 @@ namespace ausaxs::rigidbody::constraints {
          */
         void invalidate() {dirty = true;}
 
-        observer_ptr<const data::Molecule> molecule;
-        std::vector<std::unique_ptr<IDistanceConstraint>> discoverable_constraints;
+        observer_ptr<const Rigidbody> rigidbody;
+        std::vector<std::unique_ptr<DistanceConstraint>> discoverable_constraints;
         std::vector<std::unique_ptr<Constraint>> non_discoverable_constraints;
 
         private:
@@ -78,7 +77,7 @@ namespace ausaxs::rigidbody::constraints {
 
             // List of all discoverable constraints associated with each body. It is a cache of what the constraint list and molecule already say, so reading it
             // is a const operation even when it has to be rebuilt first.
-            mutable std::unordered_map<int, std::vector<observer_ptr<IDistanceConstraint>>> distance_constraints_map;
+            mutable std::unordered_map<int, std::vector<observer_ptr<DistanceConstraint>>> distance_constraints_map;
             mutable bool dirty = true;
     };
 }
