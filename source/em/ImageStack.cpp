@@ -98,6 +98,7 @@ std::function<std::vector<double>(const std::vector<double>&)> ImageStack::prepa
 
     // fitter is captured by value to guarantee its lifetime will be the same as the lambda
     // 'this' is ok since prepare_function is private and thus only used within the class itself
+    settings::hydrate::hydration_noise = 0; // ensure hydration shell is deterministic
     return [this, fitter = std::move(_fitter)] (const std::vector<double>& params) -> std::vector<double> {
         if (settings::em::hydrate) {
             // pointer cast is ok since the type should always be HydrationFitter when hydration is enabled

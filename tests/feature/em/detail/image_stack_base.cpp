@@ -72,6 +72,7 @@ TEST_CASE("ImageStackBase::ImageStackBase") {
 }
 
 TEST_CASE_METHOD(fixture, "ImageStackBase::get_histogram") {
+    settings::hydrate::hydration_noise = 0;
     em::ImageStackBase isb("tests/files/A2M_2020_Q4.ccp4");
     auto h1 = isb.get_histogram(5);
     auto h2 = isb.get_protein_manager()->get_histogram(5);
