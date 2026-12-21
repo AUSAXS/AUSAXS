@@ -196,6 +196,16 @@ TEST_CASE("Minimizer: multi_start_levenberg_marquardt") {
     }
 }
 
+TEST_CASE("Minimizer: minimum_explorer") {
+    // the function keeps decreasing past the upper bound, where the walk starts
+    auto r = [] (const std::vector<double>& p) {return std::vector{p[0] - 2};};
+    mini::MinimumExplorer mini(r, mini::Parameter("a", 1, {0, 1}), 50);
+    mini.minimize();
+    auto points = mini.get_evaluated_points().as_dataset();
+    CHECK(1 < points.size_rows());
+    CHECK(std::ranges::all_of(points.x(), [] (double x) {return 0 <= x && x <= 1;}));
+}
+
 TEST_CASE("Minimizer: create_minimizer") {
     std::vector<mini::algorithm> algorithms = {mini::algorithm::GOLDEN, mini::algorithm::LEVENBERG_MARQUARDT, mini::algorithm::MULTI_START_LEVENBERG_MARQUARDT};
 

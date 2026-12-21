@@ -148,6 +148,7 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
     update_charge_levels(*param.bounds);
     set_minimum_bounds(param.bounds->min);
     auto func = prepare_function(fitter);
+    auto within_levels = [levels = *param.bounds] (Limit l) {return Limit(std::max(l.min, levels.min), std::min(l.max, levels.max));};
     mini::Landscape scanned; // since we'll be using multiple minimizers, we'll need to store the evaluated points manually
     int dof = fitter->dof()-1; // minus one because we're also fitting the cutoff
     double mass_max = get_mass(param.bounds->max);
@@ -211,7 +212,7 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         Limit bounds;                       // first we determine the bounds of the area we want to sample
         if (chi2_data.size_rows() < 3) {    // if we only have one or two points, sample the area between the neighbouring points
             double s = (param.bounds->max - param.bounds->min)/settings::fit::max_iterations;
-            bounds = {min_abs.x - s, min_abs.x + s};
+            bounds = within_levels({min_abs.x - s, min_abs.x + s});
         }
         else { // otherwise just use the new bounds of the limited landscape
             bounds = chi2_data.span(0);
@@ -274,13 +275,13 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
 
     // update our parameter since we interpolated more points
     param.guess = min_abs.x;
-    param.bounds = Limit(min_abs.x-3*spacing, min_abs.x+3*spacing); // uncertainty is 3*spacing between points
 
     //##########################################################//
     //###             EXPLORE AREA AROUND MINIMUM            ###//
     //##########################################################//
     // if hydration is enabled, the chi2 will oscillate heavily around the minimum
     // we therefore want to sample the area near the minimum to get an average
+    // new charge levels shift chi2 slightly, so the minimum is taken from the points evaluated after this
     mini::Result res;
     update_charge_levels({from_level(to_level(min_abs.x)-0.5), from_level(to_level(min_abs.x)+0.5)});
     if (settings::em::hydrate) {
@@ -291,22 +292,18 @@ std::unique_ptr<EMFitResult> ImageStack::fit_helper(const std::shared_ptr<SmartF
         mini::MinimumExplorer explorer(func, param, settings::fit::max_iterations);
         res = explorer.minimize();
 
-        // check if we found a better absolute minima
         auto explored_points = explorer.get_evaluated_points().as_dataset();
-        if (auto new_min = landscape_minimum(explored_points); new_min.y < min_abs.y) {
-            min_abs = new_min;
-        }
+        min_abs = landscape_minimum(explored_points);
         info.near_minimum = as_landscape(explored_points.x(), explored_points.y(), mass_table());
         info.water_factors = get_fitted_water_factors_dataset();
     } 
     
     // otherwise do a quick fit to ensure we're at the very bottom of the valley
     else {
+        param.bounds = within_levels({min_abs.x-3*spacing, min_abs.x+3*spacing}); // uncertainty is 3*spacing between points
         mini::Golden golden(func, param);
         res = golden.minimize();
-        if (res.fval < min_abs.y) {
-            min_abs = landscape_minimum(golden.get_evaluated_points().as_dataset());
-        }
+        min_abs = landscape_minimum(golden.get_evaluated_points().as_dataset());
     }
 
     // Make 3D landscape plot
