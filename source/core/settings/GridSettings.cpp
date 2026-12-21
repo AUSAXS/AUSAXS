@@ -44,5 +44,5 @@ template<> std::string settings::io::detail::SettingRef<Limit3D>::get() const {
 }
 template<> void settings::io::detail::SettingRef<Limit3D>::set(const std::vector<std::string>& val) {
     if (val.size() != 6) throw except::io_error("settings::grid::axes: Expected 6 values, got " + std::to_string(val.size()) + ".");
-    settingref = Limit3D(std::stod(val[0]), std::stod(val[1]), std::stod(val[2]), std::stod(val[3]), std::stod(val[4]), std::stod(val[5]));
+    settingref = Limit3D(parse_double(val[0]), parse_double(val[1]), parse_double(val[2]), parse_double(val[3]), parse_double(val[4]), parse_double(val[5]));
 }
