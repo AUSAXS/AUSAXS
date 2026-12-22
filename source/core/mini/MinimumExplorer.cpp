@@ -33,6 +33,9 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
     double x = xmid;
     double fmin = function({xmid});
 
+    // a step past the bounds ends the walk in that direction
+    auto outside = [&param] (double x) {return param.bounds.has_value() && (x < param.bounds->min || param.bounds->max < x);};
+
     //###############################################################//
     //###        DETERMINE SPACING BETWEEN EVALUATIONS            ###//
     //###############################################################//
@@ -72,6 +75,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
     reset_spacing();
     while (counter < 20) { 
         x += spacing;                   // move to the right
+        if (outside(x)) {counter = 20; break;}
         if (update_spacing(x)) {break;} // check if we have enough changes
         x = xmid;                       // move back to the middle
     }
@@ -83,6 +87,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
         reset_spacing();
         while (counter < 20) {
             x -= spacing;                   // move to the left
+            if (outside(x)) {counter = 20; break;}
             if (update_spacing(x)) {break;} // check if we have enough changes
             x = xmid;                       // move back to the middle
         }
@@ -109,6 +114,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
     double start_space = spacing;
     for (int i = 0; i < 4; i++) {
         x -= spacing;
+        if (outside(x)) {counter = 4; break;}
         double f = function({x});
 
         // check if the function value actually changed
@@ -151,6 +157,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
     start_space = spacing;
     for (int i = 0; i < 4; i++) {
         x += spacing;
+        if (outside(x)) {counter = 4; break;}
         double f = function({x});
 
         // check if the function value actually changed
@@ -196,6 +203,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
         int above = 0;          // number of consecutive points higher than the mean
         while (above < 4 && counter++ < (evals-9)/2) {
             x += spacing;
+            if (outside(x)) {break;}
             double f = function({x});
             fmin = std::min(f, fmin);
 
@@ -214,6 +222,7 @@ mini::Landscape MinimumExplorer::landscape(int evals) {
         x = xmid - 4*spacing;   // start four steps to the left of the middle
         while (above < 4 && counter++ < (evals-9)/2) {
             x -= spacing;
+            if (outside(x)) {break;}
             double f = function({x});
             fmin = std::min(f, fmin);
 
