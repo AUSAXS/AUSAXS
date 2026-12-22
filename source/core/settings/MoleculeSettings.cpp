@@ -61,5 +61,5 @@ template<> void settings::io::detail::SettingRef<settings::hydrate::HydrationStr
 template<> std::string settings::io::detail::SettingRef<settings::hydrate::CullingStrategy>::type() const {return "int";}
 template<> std::string settings::io::detail::SettingRef<settings::hydrate::CullingStrategy>::get() const {return std::to_string(static_cast<int>(settingref));}
 template<> void settings::io::detail::SettingRef<settings::hydrate::CullingStrategy>::set(const std::vector<std::string>& val) {
-    settingref = static_cast<settings::hydrate::CullingStrategy>(std::stoi(val[0]));
+    settingref = static_cast<settings::hydrate::CullingStrategy>(parse_int(val[0]));
 }
