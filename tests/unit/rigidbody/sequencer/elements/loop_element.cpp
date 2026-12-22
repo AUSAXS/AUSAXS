@@ -160,6 +160,26 @@ TEST_CASE_METHOD(SequencerElementsFixture, "SequencerElements::LoopElement stop 
         CHECK_FALSE(LoopElement::_stop_requested());
         REQUIRE(result != nullptr);
     }
+
+    SECTION("A stop requested while the script is being set up stops the run") {
+        auto seq = parse_sequence(
+            "load {\n"
+            "    pdb tests/files/2epe.pdb\n"
+            "    saxs tests/files/2epe.dat\n"
+            "    split 40 80\n"
+            "}\n"
+            "loop 3\n"
+            "    optimize_once\n"
+            "end\n"
+        );
+        REQUIRE(seq != nullptr);
+        LoopElement::_request_stop(); // after the parse has started the run, before it executes
+        auto result = seq->execute();
+
+        CHECK(LoopElement::_get_current_iteration() == 0);
+        REQUIRE(result != nullptr);
+        LoopElement::_clear_stop_request();
+    }
 }
 
 // SPDX-License-Identifier: LGPL-3.0-or-later

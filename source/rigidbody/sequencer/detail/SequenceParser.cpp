@@ -60,6 +60,10 @@ std::unique_ptr<Sequencer> SequenceParser::parse_file(const io::ExistingFile& co
 }
 
 std::unique_ptr<Sequencer> SequenceParser::parse(std::istream& in, const std::string& config_folder) {
+    // a run starts here, not in Sequencer::execute: loading the structure can take a while, and a stop requested
+    // during it must still stop the run. one requested before now, while nothing was running, is discarded
+    LoopElement::_clear_stop_request();
+
     std::unique_ptr<Sequencer> sequencer = std::make_unique<Sequencer>(); // the main sequencer object
 
     // the top element of this stack is the current loop element which new elements will be added to
