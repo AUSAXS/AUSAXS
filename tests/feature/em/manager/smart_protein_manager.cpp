@@ -8,7 +8,6 @@
 #include <em/manager/SimpleProteinManager.h>
 #include <em/manager/SmartProteinManager.h>
 #include <hist/scattering_model/IScatteringModel.h>
-#include <hydrate/generation/RadialHydration.h>
 #include <settings/All.h>
 
 #include <support/hist_test_helper.h>
@@ -53,7 +52,7 @@ TEST_CASE_METHOD(fixture, "SmartProteinManager::get_protein") {
 }
 
 TEST_CASE_METHOD(fixture, "SmartProteinManager::get_histogram") {
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
     CHECK(manager->get_histogram(1)->get_weighted_counts() == manager->get_protein(1)->get_histogram()->get_weighted_counts());
 }
 
@@ -94,7 +93,7 @@ TEST_CASE("SmartProteinManager::generate_protein") {
     settings::em::sample_frequency = 4;
 
     // ensure hydration shell is deterministic
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     // alpha as the outer loop to ensure the protein is generated anew every time
     em::ImageStack images("tests/files/A2M_2020_Q4.ccp4");
@@ -115,7 +114,7 @@ TEST_CASE("SmartProteinManager::update_protein") {
     settings::em::sample_frequency = 3;
 
     // ensure hydration shell is deterministic
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     // alpha as the inner loop to check the protein update functionality 
     int alpha_min = 16, alpha_max = 24;
@@ -143,7 +142,7 @@ TEST_CASE("SmartProteinManager: consistency") {
     settings::em::alpha_levels = {6, 8};
     settings::em::save_pdb = false;
     settings::fit::max_iterations = 20;
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     // we need a hydration-sensitive map for this test
     em::ImageStack images("tests/files/emd_24889.map");

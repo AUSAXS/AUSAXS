@@ -16,10 +16,6 @@
 
 using namespace ausaxs;
 
-std::function<Vector3<double>()> hydrate::RadialHydration::noise_generator = [] () {
-    return Vector3<double>(random::gaussian(0, 0.75), random::gaussian(0, 0.75), random::gaussian(0, 0.75));
-};
-
 hydrate::RadialHydration::RadialHydration(observer_ptr<data::Molecule> protein) : GridBasedHydration(protein) {
     RadialHydration::initialize();
     prepare_rotations();
@@ -36,10 +32,6 @@ void hydrate::RadialHydration::initialize() {
     hydrate::GridBasedHydration::initialize();
 }
 
-void hydrate::RadialHydration::set_noise_generator(std::function<Vector3<double>()>&& noise_function) {
-    noise_generator = std::move(noise_function);
-}
-
 std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_explicit_hydration(std::span<grid::GridMember<data::AtomFF>> atoms) {
     assert(protein != nullptr && "RadialHydration::generate_explicit_hydration: protein is nullptr.");
     auto* grid = protein->get_grid();
@@ -52,6 +44,7 @@ std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_expl
     };
 
     double rh = grid->get_hydration_radius() + settings::hydrate::shell_correction;
+    double noise = settings::hydrate::hydration_noise;
     int water_start = static_cast<int>(grid->w_members.size());
     for (const auto& atom : atoms) {
         const auto& coords_abs = atom.get_atom().coordinates();
@@ -59,7 +52,8 @@ std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_expl
         double reff = ra + rh;
     
         for (const auto& rot_loc : rot_locs) {
-            Vector3<double> exact_loc = coords_abs + rot_loc*reff + noise_generator();
+            Vector3<double> exact_loc = coords_abs + rot_loc*reff;
+            if (noise != 0) {exact_loc += Vector3<double>(random::gaussian(0, noise), random::gaussian(0, noise), random::gaussian(0, noise));}
             auto bins = grid->to_bins(exact_loc);
             if (!grid->is_valid_bin(bins)) {continue;}
 

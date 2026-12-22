@@ -25,13 +25,15 @@ namespace {
 
     settings::io::SettingSection hydrate_section("Hydrate", {
         settings::io::create(hydrate::hydration_strategy, "hydration_strategy"),
-        settings::io::create(hydrate::culling_strategy, "culling_strategy")
+        settings::io::create(hydrate::culling_strategy, "culling_strategy"),
+        settings::io::create(hydrate::hydration_noise, "hydration_noise")
     });
 }
 
 settings::Setting<settings::hydrate::HydrationStrategy> settings::hydrate::hydration_strategy{HydrationStrategy::RadialStrategy};
 settings::Setting<settings::hydrate::CullingStrategy> settings::hydrate::culling_strategy{CullingStrategy::NoStrategy};
 settings::Setting<double> settings::hydrate::shell_correction{-0.35};
+settings::Setting<double> settings::hydrate::hydration_noise{0.75};
 
 // get() writes the strategy by name, so it reads back as a string
 template<> std::string settings::io::detail::SettingRef<settings::hydrate::HydrationStrategy>::type() const {return "string";}

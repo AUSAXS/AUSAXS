@@ -10,7 +10,6 @@
 #include <em/manager/ProteinManager.h>
 #include <hist/HistFwd.h>
 #include <hist/scattering_model/IScatteringModel.h>
-#include <hydrate/generation/RadialHydration.h>
 #include <settings/All.h>
 
 #include <support/em_debug.h>
@@ -73,7 +72,7 @@ TEST_CASE("ImageStackBase::ImageStackBase") {
 }
 
 TEST_CASE_METHOD(fixture, "ImageStackBase::get_histogram") {
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
     em::ImageStackBase isb("tests/files/A2M_2020_Q4.ccp4");
     auto h1 = isb.get_histogram(5);
     auto h2 = isb.get_protein_manager()->get_histogram(5);
