@@ -6,6 +6,7 @@
 #include <constants/Constants.h>
 #include <form_factor/lookup/FormFactorManager.h>
 #include <form_factor/neutron/NeutronSolvent.h>
+#include <settings/InternalState.h>
 #include <settings/SettingsIORegistry.h>
 #include <utility/Console.h>
 #include <utility/StringUtils.h>
@@ -17,6 +18,7 @@ using namespace ausaxs;
 settings::detail::Setting<settings::scattering::Radiation> settings::scattering::radiation{
     settings::scattering::Radiation::XRay,
     [] (settings::scattering::Radiation&) {
+        ++settings::internal_state::scattering_weights_version; // the molecules must refresh their weights and histograms
         ausaxs::form_factor::manager::rebuild(); // the form factor tables depend on the probe
     }
 };
@@ -24,6 +26,7 @@ settings::detail::Setting<settings::scattering::Radiation> settings::scattering:
 settings::detail::Setting<double> settings::scattering::xray::solvent_density{
     constants::charge::density::water,
     [] (double&) {
+        ++settings::internal_state::scattering_weights_version; // the molecules must refresh their weights and histograms
         ausaxs::form_factor::manager::rebuild(); // the excluded volume tables are scaled by the solvent density
     }
 };
@@ -38,6 +41,7 @@ settings::detail::Setting<double> settings::scattering::neutron::solvent_density
                 "The isotope composition of the hydration water and the exchanged hydrogens is extrapolated to a D2O fraction of " + std::to_string(x) + "."
             );
         }
+        ++settings::internal_state::scattering_weights_version; // the molecules must refresh their weights and histograms
         ausaxs::form_factor::manager::rebuild(); // the excluded volume tables are scaled by the solvent density, and the hydrogens take its isotope composition
     }
 };
@@ -45,6 +49,7 @@ settings::detail::Setting<double> settings::scattering::neutron::solvent_density
 settings::detail::Setting<double> settings::scattering::neutron::exchange_efficiency{
     1,
     [] (double&) {
+        ++settings::internal_state::scattering_weights_version; // the molecules must refresh their weights and histograms
         ausaxs::form_factor::manager::rebuild(); // the exchangeable hydrogens take the isotope composition of the solvent
     }
 };

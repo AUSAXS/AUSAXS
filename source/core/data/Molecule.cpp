@@ -62,7 +62,7 @@ Molecule& Molecule::operator=(Molecule&& other) noexcept {
     grid = std::move(other.grid);
     grid_atom_count = other.grid_atom_count; // must follow the grid, or it would immediately be considered stale and discarded
     auto_weighted_bins = other.auto_weighted_bins; // a property of the structure, which moved along
-    weights_probe = other.weights_probe; // likewise, the weights moved along with the bodies
+    weights_version = other.weights_version; // likewise, the weights moved along with the bodies
     initialize(); // reinitialize since some of the members contains pointers to the old object
     return *this;
 }
@@ -103,9 +103,9 @@ void Molecule::reset_histogram_manager() {
 }
 
 void Molecule::refresh_weights() const {
-    if (weights_probe == settings::scattering::radiation) {return;}
-    weights_probe = settings::scattering::radiation;
-    phm = nullptr; // every cached histogram depends on the weights, so let the lazy init rebuild the manager from the new ones
+    if (weights_version == settings::internal_state::scattering_weights_version) {return;}
+    weights_version = settings::internal_state::scattering_weights_version;
+    phm = nullptr; // every cached histogram depends on the weights and the solvent density, so let the lazy init rebuild the manager
 
     int unchanged = 0;
     for (auto& body : const_cast<std::vector<Body>&>(bodies)) {
@@ -113,8 +113,8 @@ void Molecule::refresh_weights() const {
     }
     if (unchanged != 0) {
         console::print_warning(
-            "Molecule::refresh_weights: The scattering probe was changed after this molecule was created, but " + std::to_string(unchanged) +
-            " of its bodies carry weights which cannot be recomputed. Reload the molecule to use the new probe."
+            "Molecule::refresh_weights: The scattering probe or solvent settings were changed after this molecule was created, but " + std::to_string(unchanged) +
+            " of its bodies carry weights which cannot be recomputed. Reload the molecule to use the new settings."
         );
     }
 }

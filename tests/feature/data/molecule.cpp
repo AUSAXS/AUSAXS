@@ -27,6 +27,7 @@
 #include <support/temp_file.h>
 
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -1086,4 +1087,65 @@ TEST_CASE("Molecule: the weights follow the scattering probe") {
     CHECK(weights(switched) == weights(original));
 
     settings::scattering::radiation = settings::scattering::Radiation::XRay;
+}
+
+// The weights and the excluded volume depend on the solvent as well as the probe, so a later solvent change must reach them too.
+TEST_CASE("Molecule: the weights and histograms follow the solvent") {
+    settings::general::verbose = false;
+    settings::molecule::implicit_hydrogens = true; // the exchangeable hydrogens are implicit ones
+    struct Change {
+        std::string name;
+        settings::scattering::Radiation probe;
+        std::function<void()> before, after;
+    };
+    auto change = GENERATE(
+        Change{"D2O fraction", settings::scattering::Radiation::Neutron,
+            [] {settings::scattering::neutron::set_d2o_fraction(0);},
+            [] {settings::scattering::neutron::set_d2o_fraction(1);}
+        },
+        Change{"exchange efficiency", settings::scattering::Radiation::Neutron,
+            [] {settings::scattering::neutron::set_d2o_fraction(1); settings::scattering::neutron::exchange_efficiency = 1;},
+            [] {settings::scattering::neutron::set_d2o_fraction(1); settings::scattering::neutron::exchange_efficiency = 0;}
+        },
+        Change{"xray solvent density", settings::scattering::Radiation::XRay,
+            [] {settings::scattering::xray::solvent_density = constants::charge::density::water;},
+            [] {settings::scattering::xray::solvent_density = 1.1*constants::charge::density::water;}
+        }
+    );
+    // the partial managers keep the histograms of each body between calls, with the displaced charge of the solvent built in
+    bool partial = GENERATE(false, true);
+    INFO(change.name << (partial ? ", partial manager" : ", full manager"));
+    settings::internal_state::prefer_partial_manager = partial;
+    settings::scattering::radiation = change.probe;
+
+    auto load = [] () {
+        random::set_seed(1);
+        data::Molecule molecule("tests/files/2epe.pdb");
+        molecule.generate_new_hydration();
+        return molecule;
+    };
+    auto profile = [] (const data::Molecule& molecule) {return molecule.get_histogram()->debye_transform().get_intensity();};
+
+    // a molecule created and evaluated before the change ...
+    change.before();
+    auto switched = load();
+    auto I_before = profile(switched);
+    change.after();
+
+    // ... must be indistinguishable from one created after it
+    auto loaded = load();
+    auto I_loaded = profile(loaded);
+    CHECK_FALSE(compare_hist(I_before, I_loaded)); // the change must matter, or this test proves nothing
+    CHECK(compare_hist(profile(switched), I_loaded));
+    CHECK(switched.get_total_atomic_charge() == loaded.get_total_atomic_charge());
+
+    // and changing back must restore the original profile
+    change.before();
+    CHECK(compare_hist(profile(switched), I_before));
+
+    settings::scattering::radiation = settings::scattering::Radiation::XRay;
+    settings::scattering::xray::solvent_density = constants::charge::density::water;
+    settings::scattering::neutron::set_d2o_fraction(1);
+    settings::scattering::neutron::exchange_efficiency = 1;
+    settings::internal_state::prefer_partial_manager = false;
 }
