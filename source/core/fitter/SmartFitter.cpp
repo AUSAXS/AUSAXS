@@ -6,6 +6,7 @@
 #include <constants/ConstantsFitParameters.h>
 #include <dataset/SimpleDataset.h>
 #include <fitter/FitResult.h>
+#include <hist/distribution/Distribution1D.h>
 #include <hist/scattering_model/IScatteringModelExv.h>
 #include <math/CubicSpline.h>
 #include <mini/MinimizerFactory.h>
@@ -23,6 +24,7 @@ namespace {
     // each warning is printed once per fitter, since a fitter may be reused for many fits
     bool solvent_density_warned = false;
     bool bound_warned = false;
+    bool dry_model_warned = false;
 
     void warn_if_parameter_on_bound(const std::vector<mini::Parameter>& guess, const mini::Result& res) {
         constexpr double rel_tol = 1e-3;    // fraction of the allowed range counted as "on the bound"
@@ -46,7 +48,7 @@ namespace {
     }
 }
 
-SmartFitter::~SmartFitter() {solvent_density_warned = bound_warned = false;}
+SmartFitter::~SmartFitter() {solvent_density_warned = bound_warned = dry_model_warned = false;}
 SmartFitter::SmartFitter(SmartFitter&&) noexcept = default;
 SmartFitter& SmartFitter::operator=(SmartFitter&&) noexcept = default;
 
@@ -82,6 +84,14 @@ void SmartFitter::EnabledFitParameters::validate_model(observer_ptr<hist::Distan
         console::print_warning("SmartFitter::EnabledFitParameters::validate_model: Hydration shell fitting is enabled, but the model does not support hydration shell operations. Disabling hydration shell fitting.");
         hydration = false;
     }
+    if (hydration && !std::ranges::any_of(static_cast<hist::IScatteringModel*>(h)->get_aw_counts().get_content(), [] (double c) {return c != 0;})) {
+        // without waters the water scaling factor has no effect. Stops at the first nonzero bin, so a hydrated model is cheap
+        if (!dry_model_warned) {
+            console::print_warning("Warning: the structure has no hydration shell, so the hydration scaling factor is not fitted. Hydrate it first to fit the hydration shell.");
+            dry_model_warned = true;
+        }
+        hydration = false;
+    }
     if ((excluded_volume || solvent_density) && dynamic_cast<hist::IScatteringModelExv*>(h) == nullptr) {
         console::print_warning("SmartFitter::EnabledFitParameters::validate_model: Excluded volume fitting is enabled, but the model does not support excluded volume operations. Disabling excluded volume fitting.");
         excluded_volume = false;
@@ -105,13 +115,13 @@ void SmartFitter::EnabledFitParameters::validate_model(observer_ptr<hist::Distan
 
 SmartFitter::SmartFitter(SimpleDataset data) : data(std::move(data)) {
     enabled_fit_parameters = EnabledFitParameters::initialize_from_settings();
-    solvent_density_warned = bound_warned = false;
+    solvent_density_warned = bound_warned = dry_model_warned = false;
 }
 
 SmartFitter::SmartFitter(const SimpleDataset& data, std::unique_ptr<hist::DistanceHistogram> h) : SmartFitter(data) {
     enabled_fit_parameters = EnabledFitParameters::initialize_from_settings();
     set_model(std::move(h));
-    solvent_density_warned = bound_warned = false;
+    solvent_density_warned = bound_warned = dry_model_warned = false;
 }
 
 namespace {
