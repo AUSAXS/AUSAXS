@@ -30,9 +30,18 @@ std::vector<double> simple_exv::get_type_weights(observer_ptr<const data::Molecu
     const auto& ff_indices = form_factor::manager::get_active_indices();
     int n_ff = form_factor::get_active_count();
 
+    // OTHER holds every type without a slot of its own, so a slot is weighed by the mean charge of its atoms
+    auto mapping = form_factor::manager::get_active_mapping();
+    std::vector<double> charge(n_ff, 0), count(n_ff, 0);
+    for (const auto& atom : molecule->iterate_atoms()) {
+        int slot = mapping[static_cast<int>(atom.form_factor_type())];
+        charge[slot] += atom.weight();
+        ++count[slot];
+    }
+
     std::vector<double> w(n_ff, 0); // no scatterer has the excluded volume type
     for (int ff = form_factor::start_index_for_explicit_exv(); ff < n_ff; ++ff) {
-        w[ff] = constants::charge::get_ff_charge(static_cast<form_factor::form_factor_t>(ff_indices[ff]));
+        w[ff] = count[ff] == 0 ? constants::charge::get_ff_charge(static_cast<form_factor::form_factor_t>(ff_indices[ff])) : charge[ff]/count[ff];
         if (ff != form_factor::water_bin) {w[ff] -= displaced_charge;}
     }
     return w;

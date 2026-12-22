@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <constants/ConstantsAxes.h>
 #include <data/Molecule.h>
@@ -13,6 +14,7 @@
 #include <hist/histogram_manager/HistogramManagerMTFFGrid.h>
 #include <hist/histogram_manager/PartialHistogramManager.h>
 #include <hist/histogram_manager/PartialHistogramManagerMT.h>
+#include <hist/scattering_model/IScatteringModel.h>
 #include <settings/All.h>
 
 #include <support/hist_test_helper.h>
@@ -136,4 +138,16 @@ TEST_CASE("ScatteringModelSimple::debye_transform: every manager agrees with the
             }
         }
     }
+}
+
+TEST_CASE("ScatteringModelSimple: partial and plain managers agree on I(0)") {
+    settings::general::verbose = false;
+    settings::molecule::implicit_hydrogens = false;
+    auto I0 = [] (bool partial) {
+        settings::internal_state::prefer_partial_manager = partial;
+        data::Molecule protein("tests/files/3sba.pdb"); // its few Zn and Cl atoms share the OTHER slot
+        protein.clear_hydration();
+        return protein.get_histogram()->debye_transform().get_intensity().front();
+    };
+    REQUIRE_THAT(I0(true), Catch::Matchers::WithinRel(I0(false), 1e-6));
 }
