@@ -36,7 +36,10 @@ namespace {
 
     rigidbody::sequencer::Sequencer& get_cached_sequencer(_rigidbody_script_obj& obj) {
         if (!obj.sequencer) {
+            // the parse clears the stop flag; a query must not discard a stop meant for a run in progress
+            bool stop_requested = rigidbody::sequencer::LoopElement::_stop_requested();
             obj.sequencer = rigidbody::sequencer::SequenceParser().parse_text(obj.script);
+            if (stop_requested) {rigidbody::sequencer::LoopElement::_request_stop();}
         }
         return *obj.sequencer;
     }
@@ -204,7 +207,9 @@ int rigidbody_run(
     int* status
 ) {return execute_with_catch([&]() {
     auto& script_obj = api::ObjectStorage::get<_rigidbody_script_obj>(rigidbody_id, "rigidbody script");
-    get_cached_sequencer(script_obj);
+    // the run starts here: a script parsed earlier by a query discards a stale stop now, an unparsed one in its parse
+    if (script_obj.sequencer) {rigidbody::sequencer::LoopElement::_clear_stop_request();}
+    else {script_obj.sequencer = rigidbody::sequencer::SequenceParser().parse_text(script_obj.script);}
     auto sequencer = std::exchange(script_obj.sequencer, nullptr); // consume the sequencer so it cannot be reused after a run
     sequencer->execute();
 

@@ -61,7 +61,8 @@ namespace ausaxs::rigidbody::sequencer {
              * Thread-safe, and intended to be called from outside the running thread. The flag is checked at the
              * start of every loop iteration, so the iteration in progress is always allowed to finish. The stopped
              * run still completes normally, i.e. the best conformation found so far is restored and fitted.
-             * The flag is cleared by Sequencer::execute, so a request made while nothing is running is discarded.
+             * The flag is cleared when a script starts being parsed (SequenceParser::parse), so a request made while
+             * nothing is running is discarded, while one made during the parse (structure loading) still stops the run.
              */
             static void _request_stop();
             static bool _stop_requested();
