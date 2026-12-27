@@ -28,6 +28,10 @@ int EveryNStepElement::_count_optimization_steps(int multiplier, int depth) cons
     return _count_body_steps(multiplier*iterations/n, depth);
 }
 
+void EveryNStepElement::_follow_parameters(detail::ParameterUsage& usage) const {
+    if (++usage.every_counters[this] % n == 0) {LoopElement::_follow_parameters(usage);}
+}
+
 std::vector<std::string> EveryNStepElement::_valid_arguments() {
     return {};
 }

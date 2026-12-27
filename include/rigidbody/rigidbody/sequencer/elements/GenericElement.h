@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <rigidbody/sequencer/detail/ParameterUsage.h>
+
 namespace ausaxs::rigidbody::sequencer {
     class GenericElement {
         public:
@@ -16,5 +18,10 @@ namespace ausaxs::rigidbody::sequencer {
              *        Only loop-like elements perform any. @a depth is the nesting depth, which guards against runaway recursion.
              */
             virtual int _count_optimization_steps(int /*multiplier*/, int /*depth*/) const {return 0;}
+
+            /**
+             * @brief Mirror run() without doing any work, only following which parameters each optimization step uses.
+             */
+            virtual void _follow_parameters(detail::ParameterUsage& /*usage*/) const {}
     };
 }

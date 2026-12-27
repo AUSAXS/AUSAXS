@@ -16,6 +16,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <tuple>
 #include <unordered_map>
 
 using namespace ausaxs;
@@ -208,5 +209,11 @@ std::unique_ptr<Sequencer> SequenceParser::parse(std::istream& in, const std::st
 
     // elements which only use the structure when they run may come before the "load", but there must be one
     if (sequencer->_script_phase().current == Phase::Empty) {throw parse_error("base", "The script does not load a structure. Add a \"load\" element.");}
+
+    // no parameters may be used for more steps than they were declared for, as their amplitudes are not defined past that
+    std::ignore = sequencer->_count_optimization_steps(1, 0); // throws if a loop copies itself, which would never end below
+    ParameterUsage usage;
+    sequencer->_follow_parameters(usage);
+    ParameterElement::_check_step_count(usage);
     return sequencer;
 }

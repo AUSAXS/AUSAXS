@@ -22,6 +22,13 @@ namespace ausaxs::rigidbody::sequencer {
 
             void run() override;
 
+            void _follow_parameters(detail::ParameterUsage& usage) const override;
+
+            /**
+             * @brief Throw a parse_error if the active parameters are used for more steps than their "iterations".
+             */
+            static void _check_step_count(const detail::ParameterUsage& usage);
+
             observer_ptr<rigidbody::parameter::ParameterGenerationStrategy> get_parameter_strategy() const;
 
             static std::vector<std::string> _valid_arguments();
@@ -31,5 +38,6 @@ namespace ausaxs::rigidbody::sequencer {
         private:
             observer_ptr<LoopElement> owner;
             std::shared_ptr<rigidbody::parameter::ParameterGenerationStrategy> strategy;
+            int line; // where the element was declared in the script
     };
 }

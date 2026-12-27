@@ -28,6 +28,11 @@ int OptimizeStepElement::_count_optimization_steps(int multiplier, int depth) co
     return multiplier + _count_body_steps(multiplier*iterations, depth);
 }
 
+void OptimizeStepElement::_follow_parameters(detail::ParameterUsage& usage) const {
+    ++usage.steps; // the step is generated before the contents are run
+    LoopElement::_follow_parameters(usage);
+}
+
 std::vector<std::string> OptimizeStepElement::_valid_arguments() {
     return {};
 }

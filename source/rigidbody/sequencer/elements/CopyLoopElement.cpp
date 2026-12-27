@@ -18,3 +18,7 @@ void CopyLoopElement::run() {
 int CopyLoopElement::_count_optimization_steps(int multiplier, int depth) const {
     return target->_count_optimization_steps(multiplier, depth);
 }
+
+void CopyLoopElement::_follow_parameters(detail::ParameterUsage& usage) const {
+    target->_follow_parameters(usage);
+}

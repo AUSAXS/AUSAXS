@@ -6,6 +6,8 @@
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/parameters/ParameterGenerationFactory.h>
 #include <rigidbody/parameters/decay/DecayFactory.h>
+#include <rigidbody/parameters/decay/NoDecay.h>
+#include <rigidbody/sequencer/Sequencer.h>
 #include <rigidbody/sequencer/detail/ArgumentHelper.h>
 #include <rigidbody/sequencer/detail/parse_error.h>
 #include <rigidbody/sequencer/elements/LoopElement.h>
@@ -14,7 +16,8 @@ using namespace ausaxs;
 using namespace ausaxs::rigidbody;
 using namespace ausaxs::rigidbody::sequencer;
 
-ParameterElement::ParameterElement(observer_ptr<LoopElement> owner, std::unique_ptr<parameter::ParameterGenerationStrategy> strategy) : StructureRequiredGuard(owner), owner(owner), strategy(std::move(strategy)) {}
+ParameterElement::ParameterElement(observer_ptr<LoopElement> owner, std::unique_ptr<parameter::ParameterGenerationStrategy> strategy) 
+    : StructureRequiredGuard(owner), owner(owner), strategy(std::move(strategy)), line(owner->_get_sequencer()->_script_phase().parsing.line) {}
 
 ParameterElement::~ParameterElement() = default;
 
@@ -23,6 +26,22 @@ void ParameterElement::run() {
     // so that "iterations" always means the number of following optimisation steps this generator is valid for.
     strategy->get_decay_strategy()->reset();
     owner->_get_rigidbody()->parameter_generator = strategy;
+}
+
+void ParameterElement::_follow_parameters(detail::ParameterUsage& usage) const {
+    _check_step_count(usage); // the previous parameters are used no further
+    usage.active = this;
+    usage.steps = 0;
+}
+
+void ParameterElement::_check_step_count(const detail::ParameterUsage& usage) {
+    if (usage.active == nullptr) {return;}
+    auto* decay = usage.active->strategy->get_decay_strategy();
+    if (usage.steps <= decay->get_iterations() || dynamic_cast<parameter::decay::NoDecay*>(decay) != nullptr) {return;}
+    throw except::parse_error("parameters", usage.active->line,
+        "The amplitudes decay over " + std::to_string(decay->get_iterations()) + " \"iterations\", but the script uses them for " +
+        std::to_string(usage.steps) + " optimization steps. Set \"iterations\" to at least " + std::to_string(usage.steps) + ", or use \"decay none\"."
+    );
 }
 
 observer_ptr<parameter::ParameterGenerationStrategy> ParameterElement::get_parameter_strategy() const {
