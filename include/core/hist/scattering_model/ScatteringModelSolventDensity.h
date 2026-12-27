@@ -19,8 +19,7 @@ namespace ausaxs::hist {
         public:
             /**
              * @param d The arguments of ScatteringModelNoExv, i.e. the distributions of the atoms. The water distributions must be empty.
-             * @param p_as The atom-solvent distribution for each form factor type, with each pair weighted by the solvent density and counted once.
-             * @param spacing The lattice spacing of the solvent density in Å.
+             * @param atom_solvent The scattering of the atoms with the solvent.
              * @param solvent The scattering of the solvent with itself.
              */
             ScatteringModelSolventDensity(
@@ -30,8 +29,7 @@ namespace ausaxs::hist {
                 std::vector<double>&& self_aa,
                 double self_ww,
                 hist::WeightedDistribution1D&& p_tot,
-                hist::WeightedDistribution2D&& p_as,
-                double spacing,
+                solvent::AtomSolventScattering&& atom_solvent,
                 solvent::SolventScattering&& solvent
             );
 
@@ -47,8 +45,7 @@ namespace ausaxs::hist {
              */
             SolventTerms evaluate_solvent(double q) const;
 
-            hist::WeightedDistribution2D p_as;
-            double spacing;
+            solvent::AtomSolventScattering atom_solvent;
             solvent::SolventScattering solvent;
     };
     static_assert(supports_nothrow_move_v<ScatteringModelSolventDensity>, "ScatteringModelSolventDensity should support nothrow move semantics.");

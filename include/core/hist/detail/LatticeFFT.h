@@ -11,7 +11,6 @@
 #include <math/Vector3.h>
 
 #include <array>
-#include <functional>
 #include <vector>
 
 /**
@@ -50,14 +49,24 @@ namespace ausaxs::hist::detail::lattice {
     Correlations correlations(const grid::exv::GridExcludedVolume& exv, double inv_bin_width, int bin_count);
 
     /**
-     * @brief The self-correlation A(d) = sum_r f(r) f(r+d) of a real-valued field.
+     * @brief The self-correlation sum_r f(r) f(r+d) of a real-valued field, summed over all displacements d of the same length.
      *
      * @param field The value of the field at each lattice site, with the last axis varying the fastest.
      * @param extent The number of sites along each axis.
-     * @param visit Called with every displacement d between two sites, in units of the lattice spacing, and A(d). This includes the zero displacement.
+     * @return The correlation by |d|^2 in units of the lattice spacing. This includes the zero displacement.
      */
-    void self_correlation(
-        const std::vector<double>& field, const std::array<int, 3>& extent, const std::function<void(const std::array<int, 3>&, double)>& visit
+    std::vector<double> self_correlation(const std::vector<double>& field, const std::array<int, 3>& extent);
+
+    /**
+     * @brief The cross-correlation sum_r f(r) g(r+d) of two real-valued fields, summed as above.
+     *
+     * @param f_extent The number of sites of @a f along each axis.
+     * @param f_origin The site of @a g where the first site of @a f is located. It may lie outside of @a g.
+     * @param g_extent The number of sites of @a g along each axis.
+     */
+    std::vector<double> cross_correlation(
+        const std::vector<double>& f, const std::array<int, 3>& f_extent, const std::array<int, 3>& f_origin, 
+        const std::vector<double>& g, const std::array<int, 3>& g_extent
     );
 }
 

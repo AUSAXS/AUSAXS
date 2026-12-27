@@ -19,7 +19,6 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
-#include <functional>
 #include <initializer_list>
 #include <string>
 
@@ -68,11 +67,14 @@ namespace {
     }
 
     /**
-     * @brief The box of a field with the given number of sites along each axis. See above for its padding.
+     * @brief The box for correlating two fields with the given number of sites along each axis. See above for its padding.
      */
-    Box make_box(const std::array<int, 3>& extent) {
-        Box box{.shape={}, .extent={extent[0], extent[1], extent[2]}, .spacing={1, 1, 1}};
-        for (int k = 0; k < 3; ++k) {box.shape[k] = next_smooth(2*extent[k] - 1);}
+    Box make_box(const std::array<int, 3>& f, const std::array<int, 3>& g) {
+        Box box{.shape={}, .extent={}, .spacing={1, 1, 1}};
+        for (int k = 0; k < 3; ++k) {
+            box.extent[k] = std::max(f[k], g[k]);
+            box.shape[k] = next_smooth(f[k] + g[k] - 1);
+        }
         return box;
     }
 
@@ -128,7 +130,7 @@ namespace {
          * axis (the transform is periodic). The zero-padding of the box to at least 2*extent-1 guarantees that positive and negative 
          * displacements never land on the same index. See bin() for the readout.
          */
-        void autocorrelate(std::initializer_list<observer_ptr<const std::vector<Vector3<int>>>> sets) {
+        void autocorrelate(std::initializer_list<observer_ptr<const std::vector<Vector3<int>>>> sets, const std::array<int, 3>& extent) {
             // build the occupancy f. the whole buffer is cleared, including the padding at the end of each row, since a previous call may 
             // have left spectrum data there. passing several sets gives the occupancy of their union; the sets never share a site, so every 
             // cell stays either 0 or 1.
@@ -141,13 +143,14 @@ namespace {
                 }
             }
 
-            correlate();
+            correlate(extent);
         }
 
         /**
-         * @brief Replace the box contents with the autocorrelation of @a field, see above.
+         * @brief Replace the box contents with @a field.
          */
-        void autocorrelate(const std::vector<double>& field, const std::array<int, 3>& extent) {
+        void load(const std::vector<double>& field, const std::array<int, 3>& extent) {
+            assert(field.size() == static_cast<std::size_t>(extent[0])*extent[1]*extent[2] && "lattice::Transform: the field does not match its extent");
             std::ranges::fill(buffer, std::complex<double>(0, 0));
             auto real = real_box();
             for (int i = 0, index = 0; i < extent[0]; ++i) {
@@ -155,24 +158,40 @@ namespace {
                     for (int k = 0; k < extent[2]; ++k) {real.index(i, j, k) = field[index++];}
                 }
             }
-            correlate();
         }
 
         /**
          * @brief Replace the box contents f with their autocorrelation.
+         * @param extent The number of sites along each axis f may be non-zero at.
          */
-        void correlate() {
-            // forward transform, F = F[f]. since f is real, its spectrum is Hermitian, F(-k) = conj(F(k)), so only the non-negative half 
-            // along the last axis (n/2+1 values) is computed and stored. this runs in place: the spectrum overwrites the real box in the 
-            // same buffer.
-            pocketfft::r2c(real_dims, real_layout, spectrum_layout, {0, 1, 2}, pocketfft::FORWARD, data(), buffer.data(), 1., settings::general::threads);
-
+        void correlate(const std::array<int, 3>& extent) {
             // the power spectrum |F|^2 is the transform of the autocorrelation. it is real, which is why A comes out symmetric, 
             // A(d) = A(-d): every pair is counted once in each direction.
+            forward(extent);
             for (auto& z : buffer) {z = std::norm(z);}
+            backward();
+        }
 
-            // inverse transform, A = F^-1[|F|^2]. the one-call multi-axis c2r allocates a full-size scratch buffer internally, so we spell 
-            // out its two stages ourselves:
+        /**
+         * @brief Replace the box contents f with their spectrum.
+         * @param extent The number of sites along each axis f may be non-zero at.
+         */
+        void forward(const std::array<int, 3>& extent) {
+            // forward transform, F = F[f]. since f is real, its spectrum is Hermitian, F(-k) = conj(F(k)), so only the non-negative half 
+            // along the last axis (n/2+1 values) is computed and stored. this runs in place: the spectrum overwrites the real box in the 
+            // same buffer. the axes are transformed one at a time, skipping the lines which only hold padding. 
+            auto nx = static_cast<std::size_t>(extent[0]), ny = static_cast<std::size_t>(extent[1]);
+            int threads = settings::general::threads;
+            pocketfft::r2c({nx, ny, real_dims[2]}, real_layout, spectrum_layout, 2, pocketfft::FORWARD, data(), buffer.data(), 1., threads);
+            pocketfft::c2c({nx, spectrum_dims[1], spectrum_dims[2]}, spectrum_layout, spectrum_layout, {1}, pocketfft::FORWARD, buffer.data(), buffer.data(), 1., threads);
+            pocketfft::c2c(spectrum_dims, spectrum_layout, spectrum_layout, {0}, pocketfft::FORWARD, buffer.data(), buffer.data(), 1., threads);
+        }
+
+        /**
+         * @brief Replace the spectrum in the buffer with the real box it belongs to.
+         */
+        void backward() {
+            // the one-call multi-axis c2r allocates a full-size scratch buffer internally, so we spell out its two stages ourselves:
             //   1. a complex-to-complex inverse along the first two axes, which is genuinely in place.
             //   2. a complex-to-real inverse along the last axis, which expands each half-row of n/2+1 complex values back into n reals. 
             //      it is line-buffered, so it too is safe in place.
@@ -236,6 +255,37 @@ namespace {
         }
 
         /**
+         * @brief Sum the box contents over the displacements of the same length, sorted by |d|^2.
+         * @param f, g The number of sites of the two correlated fields along each axis.
+         * @param f_origin The site of g where the first site of f is located.
+         */
+        std::vector<double> sum_by_length(const std::array<int, 3>& f, const std::array<int, 3>& g, const std::array<int, 3>& f_origin = {0, 0, 0}) const {
+            // the box holds the displacements between the indices of the sites, [-(f-1), g-1], where the negative ones are wrapped around
+            std::array<std::vector<int>, 3> length2;
+            int longest = 0;
+            for (int k = 0; k < 3; ++k) {
+                length2[k].resize(real_dims[k], -1);
+                for (int d = -(f[k]-1); d < g[k]; ++d) {length2[k][wrap(d, static_cast<int>(real_dims[k]))] = (d - f_origin[k])*(d - f_origin[k]);}
+                longest += std::ranges::max(length2[k]);
+            }
+            int z_split = g[2], z_negative = static_cast<int>(real_dims[2]) - (f[2]-1); // the indices in between are padding
+
+            std::vector<double> sums(longest + 1);
+            auto real = real_box();
+            for (int i = 0; i < static_cast<int>(real_dims[0]); ++i) {
+                if (length2[0][i] < 0) {continue;}
+                for (int j = 0; j < static_cast<int>(real_dims[1]); ++j) {
+                    if (length2[1][j] < 0) {continue;}
+                    auto* row = sums.data() + length2[0][i] + length2[1][j];
+                    const auto* values = &real.index(i, j, 0);
+                    for (int k = 0; k < z_split; ++k) {row[length2[2][k]] += values[k];}
+                    for (int k = z_negative; k < static_cast<int>(real_dims[2]); ++k) {row[length2[2][k]] += values[k];}
+                }
+            }
+            return sums;
+        }
+
+        /**
          * @brief The largest deviation of a pair count from an integer, as a check on the numerical margin.
          */
         double rounding_error() const {
@@ -269,22 +319,32 @@ namespace {
     };
 }
 
-void hist::detail::lattice::self_correlation(
-    const std::vector<double>& field, const std::array<int, 3>& extent, const std::function<void(const std::array<int, 3>&, double)>& visit
+std::vector<double> hist::detail::lattice::self_correlation(const std::vector<double>& field, const std::array<int, 3>& extent) {
+    if (field.empty()) {return {};}
+    Transform transform(make_box(extent, extent));
+    transform.load(field, extent);
+    transform.correlate(extent);
+    return transform.sum_by_length(extent, extent);
+}
+
+std::vector<double> hist::detail::lattice::cross_correlation(
+    const std::vector<double>& f, const std::array<int, 3>& f_extent, const std::array<int, 3>& f_origin, 
+    const std::vector<double>& g, const std::array<int, 3>& g_extent
 ) {
-    assert(field.size() == static_cast<std::size_t>(extent[0])*extent[1]*extent[2] && "lattice::self_correlation: the field does not match its extent");
-    if (field.empty()) {return;}
-    Transform transform(make_box(extent));
-    transform.autocorrelate(field, extent);
-    auto real = transform.real_box();
-    auto wrap = [&] (int d, int axis) {return Transform::wrap(d, static_cast<int>(transform.real_dims[axis]));};
-    for (int dx = -(extent[0]-1); dx < extent[0]; ++dx) {
-        for (int dy = -(extent[1]-1); dy < extent[1]; ++dy) {
-            for (int dz = -(extent[2]-1); dz < extent[2]; ++dz) {
-                visit({dx, dy, dz}, real.index(wrap(dx, 0), wrap(dy, 1), wrap(dz, 2)));
-            }
-        }
-    }
+    if (f.empty() || g.empty()) {return {};}
+    Box box = make_box(f_extent, g_extent);
+    Transform a(box), b(box);
+    a.load(f, f_extent);
+    a.forward(f_extent);
+    b.load(g, g_extent);
+    b.forward(g_extent);
+
+    // by the correlation theorem, A = F^-1[conj(F[f]) F[g]]
+    std::ranges::transform(a.buffer, b.buffer, a.buffer.begin(), [] (const auto& x, const auto& y) {
+        return std::complex<double>(x.real()*y.real() + x.imag()*y.imag(), x.real()*y.imag() - x.imag()*y.real());
+    });
+    a.backward();
+    return a.sum_by_length(f_extent, g_extent, f_origin);
 }
 
 WeightedDistribution1D hist::detail::lattice::self_correlation(
@@ -294,7 +354,7 @@ WeightedDistribution1D hist::detail::lattice::self_correlation(
     WeightedDistribution1D out(bin_count);
     Box box = make_box({&sites}, spacing);
     Transform transform(box);
-    transform.autocorrelate({&sites});
+    transform.autocorrelate({&sites}, box.extent);
     assert(transform.rounding_error() < 0.1 && "lattice::self_correlation: the transform is losing integer precision");
     transform.bin(box, inv_bin_width, out);
     logging::log("lattice::self_correlation: evaluated " + std::to_string(sites.size()) + " lattice points by transform.");
@@ -313,16 +373,16 @@ Correlations hist::detail::lattice::correlations(const grid::exv::GridExcludedVo
     Box box = make_box({&exv.interior_sites, &exv.surface_sites}, {exv.spacing, exv.spacing, exv.spacing});
     Transform transform(box);
 
-    transform.autocorrelate({&exv.interior_sites});
+    transform.autocorrelate({&exv.interior_sites}, box.extent);
     assert(transform.rounding_error() < 0.1 && "lattice::correlations: the transform is losing integer precision");
     transform.bin(box, inv_bin_width, out.first);
 
-    transform.autocorrelate({&exv.surface_sites});
+    transform.autocorrelate({&exv.surface_sites}, box.extent);
     transform.bin(box, inv_bin_width, out.second);
 
     // the cross term is whatever the correlation of the combined set holds beyond the two self-correlations.
     // both sides are exact integer counts over the same displacements, so the subtraction is exact.
-    transform.autocorrelate({&exv.interior_sites, &exv.surface_sites});
+    transform.autocorrelate({&exv.interior_sites, &exv.surface_sites}, box.extent);
     transform.bin(box, inv_bin_width, out.cross);
     out.cross -= out.first;
     out.cross -= out.second;

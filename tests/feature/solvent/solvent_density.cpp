@@ -5,6 +5,8 @@
 #include <data/Body.h>
 #include <data/Molecule.h>
 #include <dataset/Dataset.h>
+#include <form_factor/lookup/FormFactorManager.h>
+#include <hist/detail/CompactCoordinatesFactory.h>
 #include <hist/detail/LatticeFFT.h>
 #include <hist/scattering_model/ExactDebyeCalculator.h>
 #include <hist/scattering_model/IScatteringModelExv.h>
@@ -76,7 +78,6 @@ TEST_CASE("SolventDensity::create") {
 // the correlation of a field with both signs, compared with the exact Debye sum over waters of the same weights
 TEST_CASE("lattice::self_correlation: signed field") {
     settings::general::verbose = false;
-    constexpr double bin_width = 0.05;
     Molecule protein("tests/files/2epe.pdb");
     auto density = solvent::SolventDensity::create(&protein, 3); // coarse, since the exact sum is slow
     std::vector<Water> waters;
@@ -86,16 +87,46 @@ TEST_CASE("lattice::self_correlation: signed field") {
     }
     Molecule solvent({Body(std::vector<AtomFF>{}, waters)});
 
-    std::vector<hist::detail::WeightedEntry> pairs(5000);
-    hist::detail::lattice::self_correlation(density.excess, density.extent, [&] (const std::array<int, 3>& d, double count) {
-        double distance = std::hypot(d[0], d[1], d[2])*density.spacing;
-        pairs[static_cast<int>(std::round(distance/bin_width))] += {count, count*distance};
-    });
-
+    auto pairs = hist::detail::lattice::self_correlation(density.excess, density.extent);
     std::vector<double> q = {0.01, 0.1, 0.25, 0.5, 1, 1.5};
     auto expected = hist::exact_debye_transform(solvent, q);
     for (int i = 0; i < static_cast<int>(q.size()); ++i) {
-        CHECK_THAT(solvent::debye_sum(pairs, bin_width, q[i])*std::exp(-q[i]*q[i]), Catch::Matchers::WithinRel(expected[i], 1e-2));
+        double sum = pairs[0];
+        for (int n = 1; n < static_cast<int>(pairs.size()); ++n) {
+            double x = q[i]*std::sqrt(n)*density.spacing;
+            sum += pairs[n]*std::sin(x)/x;
+        }
+        CHECK_THAT(sum*std::exp(-q[i]*q[i]), Catch::Matchers::WithinRel(expected[i], 1e-2));
+    }
+}
+
+TEST_CASE("AtomSolventScattering::amplitude") {
+    use_solvent_density();
+    Molecule protein("tests/files/2epe.pdb");
+    auto h = protein.get_histogram(); // selects the active form factors
+    auto density = solvent::SolventDensity::create(&protein, 2);
+    auto atoms = hist::detail::factory::construct_from_atoms<true>(&protein);
+    solvent::AtomSolventScattering scattering(atoms, density);
+
+    const auto& types = form_factor::manager::get_active_indices();
+    for (double q : {0.01, 0.2, 0.5, 1.}) {
+        double expected = 0, scale = 0;
+        for (int t = 0; t < static_cast<int>(atoms.size()); ++t) {
+            if (atoms[t].empty()) {continue;}
+            double f = form_factor::manager::evaluate(static_cast<form_factor::form_factor_t>(types[t]), q);
+            for (int i = 0; i < atoms[t].size(); ++i) {
+                Vector3<double> p(atoms[t].x(i), atoms[t].y(i), atoms[t].z(i));
+                for (int j = 0; j < static_cast<int>(density.excess.size()); ++j) {
+                    if (density.excess[j] == 0) {continue;}
+                    double x = q*p.distance(density.position(j));
+                    expected += f*density.excess[j]*std::sin(x)/x;
+                }
+                scale += f*f;
+            }
+        }
+        // the amplitude has zeros, so the error is measured against the scattering of the atoms on their own
+        expected /= solvent::SolventDensity::smoothing(q, density.spacing);
+        CHECK_THAT(scattering.amplitude(q), Catch::Matchers::WithinAbs(expected, 1e-3*scale));
     }
 }
 

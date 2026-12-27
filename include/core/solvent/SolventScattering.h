@@ -3,26 +3,12 @@
 
 #pragma once
 
-#include <hist/distribution/detail/WeightedEntry.h>
+#include <hist/detail/CompactCoordinates.h>
 #include <solvent/SolventDensity.h>
 
-#include <span>
 #include <vector>
 
 namespace ausaxs::solvent {
-    /**
-     * @brief The derivative of sinc(qd) with respect to the distance d.
-     */
-    double sinc_derivative(double q, double d);
-
-    /**
-     * @brief The Debye sum over a histogram whose bin i is centred on i*bin_width, accounting for where the pairs lie within each bin.
-     *
-     * The solvent density relative to bulk has both signs, so the mean distance of a bin is not meaningful, and is dominated by round-off when 
-     * the pairs nearly cancel. The kernel is therefore expanded around the centre of the bin to first order instead.
-     */
-    double debye_sum(std::span<const hist::detail::WeightedEntry> pairs, double bin_width, double q);
-
     /**
      * @brief The scattering of the solvent with itself, relative to that of the undisturbed bulk solvent.
      *
@@ -48,15 +34,40 @@ namespace ausaxs::solvent {
             double intensity(double q, double f, double f_self) const;
 
         private:
-            static constexpr double bin_width = 0.05;
-            std::vector<hist::detail::WeightedEntry> pairs; // the site pairs by distance
-            std::vector<double> correlated_pairs;           // the pairs within reach of h by distance, weighted by h
-            double spacing = 0;                             // the lattice spacing in Å
-            double excess = 0;                              // the number of waters beyond those of the bulk; negative for a displaced volume
+            std::vector<double> pairs;              // the site pairs by distance
+            std::vector<double> correlated_pairs;   // the pairs within reach of h by distance, weighted by h
+            double spacing = 0;                     // the lattice spacing in Å
+            double excess = 0;                      // the number of waters beyond those of the bulk; negative for a displaced volume
 
             /**
              * @brief The scattering of the average density, sum_ij w_i w_j sinc(q r_ij), corrected for its smoothing.
              */
             double average_density_scattering(double q) const;
+    };
+
+    /**
+     * @brief The scattering of the atoms with the solvent around them, relative to that of the undisturbed bulk solvent.
+     *
+     * Every atom is spread over the lattice sites around it, so that all pairs of atoms and sites follow from a single correlation of two fields. 
+     * An atom with the form factor f(q) is spread with the density whose transform is f(q) exp(-q^2 sigma^2/2). The Gaussian makes it smooth 
+     * enough for the lattice to represent, and is divided out again.
+     */
+    class AtomSolventScattering {
+        public:
+            AtomSolventScattering() = default;
+
+            /**
+             * @param atoms The atoms by active form factor type. Their weights are ignored.
+             */
+            AtomSolventScattering(const std::vector<hist::detail::CompactCoordinates>& atoms, const SolventDensity& density);
+
+            /**
+             * @brief Evaluate sum_ij f_i(q) w_j sinc(q r_ij), where i runs over the atoms and j over the solvent.
+             */
+            double amplitude(double q) const;
+
+        private:
+            std::vector<double> pairs;  // the atom-site pairs by distance, weighted by the form factor of the atom
+            double spacing = 0;         // the lattice spacing in Å
     };
 }
