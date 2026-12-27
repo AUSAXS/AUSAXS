@@ -1,6 +1,6 @@
 // Exercises rigidbody_get_preview_structure through the C API, as the GUI's structure preview does.
 
-#include <api/api_pyausaxs.h>
+#include <api/pyausaxs/api_rigidbody.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
