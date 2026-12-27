@@ -54,5 +54,8 @@ namespace ausaxs::settings {
         // Correction added to the sum of van der Waals radii when calculating the distance to the placed water molecules.
         // By default this is tuned to roughly match MD density profiles. 
         static Setting<double> shell_correction;
+
+        // Standard deviation [Å] of the Gaussian jitter added to each water position placed by the radial strategy. 0 gives a deterministic shell.
+        static Setting<double> hydration_noise;
     };
 }

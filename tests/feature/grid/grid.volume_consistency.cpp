@@ -8,7 +8,6 @@
 #include <data/Molecule.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridObj.h>
-#include <hydrate/generation/RadialHydration.h>
 #include <rigidbody/BodySplitter.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
@@ -47,7 +46,7 @@ namespace {
         settings::grid::cell_width = cell_width;
         settings::grid::scaling = 0.25;
         settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
-        hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+        settings::hydrate::hydration_noise = 0;
     }
 }
 

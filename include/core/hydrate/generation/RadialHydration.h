@@ -8,7 +8,6 @@
 #include <math/MathFwd.h>
 #include <math/Vector3.h>
 
-#include <functional>
 #include <vector>
 
 namespace ausaxs::hydrate {
@@ -28,8 +27,6 @@ namespace ausaxs::hydrate {
 
             std::span<grid::GridMember<data::Water>> generate_explicit_hydration(std::span<grid::GridMember<data::AtomFF>> atoms) override;
 
-            static void set_noise_generator(std::function<Vector3<double>()>&& noise_function);
-
             bool global() const override {return false;}
 
         private:
@@ -37,7 +34,6 @@ namespace ausaxs::hydrate {
             std::vector<Vector3<int>> rot_bins_3rh; // rotation bins at 3rh radius
             std::vector<Vector3<int>> rot_bins_5rh; // rotation bins at 5rh radius
             std::vector<Vector3<double>> rot_locs;  // absolute locations of the rotation bins
-            static std::function<Vector3<double>()> noise_generator;
 
             void initialize() override;
             void prepare_rotations(int divisions = 8);

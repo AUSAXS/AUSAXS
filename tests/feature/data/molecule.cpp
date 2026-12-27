@@ -17,8 +17,9 @@
 #include <hist/histogram_manager/PartialHistogramManagerMT.h>
 #include <hist/scattering_model/ExactDebyeCalculator.h>
 #include <hist/scattering_model/ScatteringModelSimple.h>  // IWYU pragma: keep
-#include <hydrate/generation/RadialHydration.h>
+#include <hydrate/Hydration.h>
 #include <io/pdb/PDBStructure.h>
+#include <math/Vector3.h>
 #include <rigidbody/BodySplitter.h>
 #include <settings/All.h>
 #include <utility/Random.h>
@@ -293,7 +294,7 @@ TEST_CASE("Molecule::save") {
 TEST_CASE_METHOD(fixture, "Molecule::generate_new_hydration") {
     settings::general::verbose = false;
     settings::grid::scaling = 0.25;
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     SECTION("generates new waters") {
         // the molecule is really small, so we have to make sure there's enough space for the waters

@@ -5,7 +5,7 @@
 #include <data/symmetry/CyclicSymmetry.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridMember.h>  // IWYU pragma: keep
-#include <hydrate/generation/RadialHydration.h>
+#include <math/Vector3.h>
 #include <settings/All.h>
 
 #include <algorithm>
@@ -39,7 +39,7 @@ namespace {
 TEST_CASE("GridBasedHydration::hydrate: each body is hydrated from its own atoms") {
     settings::molecule::implicit_hydrogens = false;
     settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::RadialStrategy;
-    hydrate::RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};});
+    settings::hydrate::hydration_noise = 0;
 
     // body 0 sits at the origin with a single symmetry copy at +60x, body 1 sits at -60x. The grid stores body 0 and its copy as one
     // contiguous block, so a span reconstructed by accumulating size_atom() would hand body 1 the copy's atoms rather than its own.

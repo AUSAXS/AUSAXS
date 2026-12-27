@@ -45,12 +45,6 @@ TEST_CASE("RadialHydration::global") {
     CHECK(hydration.global() == false);
 }
 
-TEST_CASE("RadialHydration::set_noise_generator") {
-    // Test that we can set a custom noise generator
-    CHECK_NOTHROW(RadialHydration::set_noise_generator([] () {return Vector3<double>{0, 0, 0};}));
-    CHECK_NOTHROW(RadialHydration::set_noise_generator([] () {return Vector3<double>{1, 1, 1};}));
-}
-
 TEST_CASE("AxesHydration::constructor") {
     Molecule molecule("tests/files/2epe.pdb");
 
