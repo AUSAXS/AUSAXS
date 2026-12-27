@@ -25,6 +25,7 @@ namespace {
         BodyCM,
         BodyCMAttractor,
         BodyCMRepeller,
+        Contact,
         Unknown
     };
 }
@@ -66,6 +67,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
         if (line == "cm" || line == "center_of_mass") {return ConstraintChoice::BodyCM;}
         if (line == "attract") {return ConstraintChoice::BodyCMAttractor;}
         if (line == "repel") {return ConstraintChoice::BodyCMRepeller;}
+        if (line == "contact") {return ConstraintChoice::Contact;}
         throw except::parse_error("constraint", "Unknown choice \"" + std::string(line) + "\"");
     };
 
@@ -73,7 +75,7 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
     if (!body2.found) {throw except::parse_error("constraint", "Missing required argument \"body2\".");}
     if (!type.found) {throw except::parse_error("constraint", "Missing required argument \"type\".");}
 
-    // extra arguments per type: "bond" and "cm" take none, "attract" and "repel" take [distance], "distance" takes [iatom1] [iatom2]
+    // extra arguments per type: "bond", "cm" and "contact" take none, "attract" and "repel" take [distance], "distance" takes [iatom1] [iatom2]
     std::unique_ptr<constraints::Constraint> constraint;
     ConstraintChoice type_enum = get_constraint_choice(type.value);
     switch (type_enum) {
@@ -122,6 +124,17 @@ void ConstraintElement::_parse(observer_ptr<LoopElement> owner, ParsedArgs&& arg
                 owner->_get_sequencer()->_get_body_index(body1.value),
                 owner->_get_sequencer()->_get_body_index(body2.value),
                 distance.value
+            );
+            break;
+
+        case ConstraintChoice::Contact:
+            if (iatom1.found || iatom2.found || distance.found) {
+                throw except::parse_error("constraint", R"(Constraint of type "contact" cannot be provided with arguments "iatom1", "iatom2" or "distance".)");
+            }
+            constraint = factory::create_constraint_contact(
+                owner->_get_rigidbody(),
+                owner->_get_sequencer()->_get_body_index(body1.value),
+                owner->_get_sequencer()->_get_body_index(body2.value)
             );
             break;
 

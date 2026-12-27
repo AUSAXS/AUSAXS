@@ -15,6 +15,11 @@ namespace ausaxs::rigidbody::constraints {
             AttractorConstraint(
                 observer_ptr<const Rigidbody> rigidbody, double target_distance, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2
             );
+
+            /**
+             * @brief Attract the bodies until they can touch, i.e. until the spheres enclosing them overlap.
+             */
+            AttractorConstraint(observer_ptr<const Rigidbody> rigidbody, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2);
             ~AttractorConstraint() override = default;
     };
 }

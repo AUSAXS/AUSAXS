@@ -452,6 +452,7 @@ The following options are available for the `type`:
 3. `distance`: Keep the distance between atom `iatom1` of the first body and atom `iatom2` of the second body at its current value.  
 4. `attract`: Penalize center-of-mass distances larger than `distance`.
 5. `repel`: Penalize center-of-mass distances smaller than `distance`.
+6. `contact`: Pull the two bodies towards each other until they are close enough to touch, judged by the spheres enclosing them. Takes no further arguments.  
 
 `first` and `second` accept any [body name](#body-names), including those of symmetry copies. `iatom1` and `iatom2` are the positions of the atoms within their bodies, counted from zero in file order.  
 
@@ -490,6 +491,12 @@ constrain {
 	second b1s1
 	type repel
 	distance 15
+}
+# or just keep it from drifting away
+constrain {
+	first b1
+	second b1s1
+	type contact
 }
 ```
 

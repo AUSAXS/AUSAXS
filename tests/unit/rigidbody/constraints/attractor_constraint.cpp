@@ -5,6 +5,7 @@
 #include <data/Molecule.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/AttractorConstraint.h>
+#include <rigidbody/detail/SystemSpecification.h>
 #include <settings/All.h>
 
 #include <support/rb_metadata.h>
@@ -44,4 +45,16 @@ TEST_CASE_METHOD(fixture, "AttractorConstraint::evaluate") {
     AttractorConstraint a(&rb, current - 0.5, {.body = 0}, {.body = 1});
     // since target < current, attractor should penalize (distance > target)
     CHECK(a.evaluate() > 0);
+
+    SECTION("until contact") {
+        // each body is enclosed by a sphere of radius 1, plus a margin of 3
+        AttractorConstraint contact(&rb, {.body = 0}, {.body = 1});
+        CHECK_THAT(contact.get_target_distance(), Catch::Matchers::WithinRel(8., 1e-6));
+
+        auto& translation = rb.conformation->absolute_parameters.parameters[1].translation;
+        translation = rb.conformation->absolute_parameters.parameters[0].translation + Vector3<double>(0, 0, 7.9);
+        CHECK(contact.evaluate() == 0);
+        translation.z() += 2;
+        CHECK(contact.evaluate() > 0);
+    }
 }
