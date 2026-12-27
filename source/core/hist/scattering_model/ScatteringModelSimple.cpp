@@ -70,7 +70,24 @@ ScatteringProfile ScatteringModelSimple::transform_counts_gaussian(std::span<con
 }
 
 ScatteringProfile ScatteringModelSimple::debye_transform() const {
-    return transform_counts_gaussian(p);
+    // the transform is linear in the counts, so the water scaling only weighs the transforms of the partials
+    if (!profiles.valid) {
+        profiles.aa = get_profile_aa();
+        profiles.aw = get_profile_aw();
+        profiles.ww = get_profile_ww();
+        profiles.valid = true;
+    }
+    const auto& aa = profiles.aa.get_intensity();
+    const auto& aw = profiles.aw.get_intensity();
+    const auto& ww = profiles.ww.get_intensity();
+    std::vector<double> I(aa.size());
+    for (std::size_t i = 0; i < I.size(); ++i) {I[i] = aa[i] + cw*aw[i] + cw*cw*ww[i];}
+    return {std::move(I), profiles.aa.get_axis()};
+}
+
+void ScatteringModelSimple::expand_q_range(const std::vector<double>& q) const {
+    DistanceHistogram::expand_q_range(q);
+    profiles.valid = false; // the profiles are sized by the q range
 }
 
 std::vector<double> ScatteringModelSimple::debye_transform_direct(const std::vector<double>& q) const {

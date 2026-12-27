@@ -31,10 +31,8 @@ TEST_CASE("make_simple_model: matches the plain managers", "[gpu]") {
     REQUIRE(dynamic_cast<hist::ScatteringModelSimple*>(plain.get()) != nullptr);
     REQUIRE(dynamic_cast<hist::ScatteringModelSimple*>(ff.get()) != nullptr);
 
-    // with unweighted bins, the only difference is the summation order. A weighted bin sits at its mean distance, which the plain managers
-    // weigh by the shifted pair weights and the form factor managers by the count of each type pair. The excluded volume largely cancels
-    // the atomic term, so this moves the sum by up to 0.6% near the minima
-    double tolerance = weighted_bins ? 1e-2 : 1e-4;
+    // the only difference is the summation order, also of the weighted bin centres
+    double tolerance = 1e-4;
     for (double cw : {1., 2.}) {
         plain->apply_water_scaling_factor(cw);
         ff->apply_water_scaling_factor(cw);

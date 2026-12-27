@@ -58,9 +58,11 @@ namespace ausaxs::hist {
 
         protected:
             std::vector<double> debye_transform_direct(const std::vector<double>& q) const override;
+            void expand_q_range(const std::vector<double>& q) const override;
 
         private:
             mutable struct {Distribution1D aa, aw, ww;} distance_profiles;
+            mutable struct {ScatteringProfile aa, aw, ww; bool valid = false;} profiles; // the transformed partials on the current q range
             double cw = 1; // the water scaling factor last applied
 
             ScatteringProfile transform_counts_gaussian(std::span<const double> counts) const;

@@ -79,6 +79,16 @@ TEST_CASE("ScatteringModelSimple::apply_water_scaling_factor") {
     for (int i = 0; i < static_cast<int>(p_pp.size()); i++) {
         REQUIRE_THAT(p_pp[i] + p_hp[i] + p_hh[i], Catch::Matchers::WithinRel(hist->get_weighted_counts()[i]));
     }
+
+    // the intensity follows a scaling applied after it was first transformed
+    auto I1 = hist->debye_transform();
+    hist->apply_water_scaling_factor(2);
+    auto I2 = hist->debye_transform();
+    auto aa = hist->get_profile_aa(), aw = hist->get_profile_aw(), ww = hist->get_profile_ww();
+    for (int i = 0; i < static_cast<int>(I2.size()); i++) {
+        REQUIRE_THAT(aa.get_intensity()[i] + aw.get_intensity()[i] + ww.get_intensity()[i], Catch::Matchers::WithinRel(I1.get_intensity()[i], 1e-12));
+        REQUIRE_THAT(aa.get_intensity()[i] + 2*aw.get_intensity()[i] + 4*ww.get_intensity()[i], Catch::Matchers::WithinRel(I2.get_intensity()[i], 1e-12));
+    }
 }
 
 TEST_CASE("ScatteringModelSimple::debye_transform") {
