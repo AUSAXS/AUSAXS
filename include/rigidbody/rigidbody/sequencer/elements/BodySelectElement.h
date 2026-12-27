@@ -21,6 +21,10 @@ namespace ausaxs::rigidbody::sequencer {
 
             void run() override;
 
+            void _check_steps(std::vector<detail::StepSettings>& settings, int depth) const override;
+
+            observer_ptr<const rigidbody::selection::BodySelectStrategy> get_select_strategy() const;
+
             static std::vector<std::string> _valid_arguments();
             static InlineSignature _valid_inline_arguments();
             static std::unique_ptr<GenericElement> _parse(observer_ptr<LoopElement> owner, ParsedArgs&& args);

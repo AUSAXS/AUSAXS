@@ -34,11 +34,10 @@ namespace ausaxs::rigidbody::selection {
 
             ~ManualSelect() override;
 
-            /**
-             * @copydoc BodySelectStrategy::next()
-             * @throws except::invalid_argument if a body was selected, the mask freezes its pose, and it declares no drivable symmetry to move instead.
-             */
-            Target next(const ParameterMask& mask) override;
+            Target next(const ParameterMask& mask) override; ///< @copydoc BodySelectStrategy::next()
+
+        protected:
+            bool can_drive_symmetry() const override; ///< @copydoc BodySelectStrategy::can_drive_symmetry()
 
         private:
             int ibody = 0;      // The index of the body to be transformed.

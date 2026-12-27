@@ -129,11 +129,11 @@ TEST_CASE("ParameterMask::restrict_to") {
         CHECK_FALSE(mask.sym_axis);
     }
 
-    SECTION("a mask with nothing left to move is kept") {
+    SECTION("a mask with nothing left to move is empty") {
         auto mask = ParameterMask::real_only_rot();
+        CHECK_FALSE(mask.empty());
         mask.restrict_to({.translation = 1});
-        CHECK(mask.real_rotation);
-        CHECK_FALSE(mask.real_translation);
+        CHECK(mask.empty());
     }
 }
 

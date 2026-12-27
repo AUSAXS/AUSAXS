@@ -22,6 +22,10 @@ void OnImprovementElement::run() {
     }
 }
 
+void OnImprovementElement::_check_steps(std::vector<detail::StepSettings>& settings, int depth) const {
+    _check_conditional_body_steps(settings, depth);
+}
+
 std::vector<std::string> OnImprovementElement::_valid_arguments() {
     return {};
 }

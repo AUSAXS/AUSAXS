@@ -4,12 +4,15 @@
 #pragma once
 
 #include <rigidbody/RigidbodyFwd.h>
+#include <rigidbody/parameters/ParameterAmplitudes.h>
 #include <rigidbody/selection/ParameterMask.h>
 #include <rigidbody/selection/ParameterMaskStrategy.h>
 #include <rigidbody/selection/SymmetryTargets.h>
 #include <utility/observer_ptr.h>
 
 #include <cstddef>
+#include <optional>
+#include <string>
 #include <vector>
 
 namespace ausaxs::rigidbody::selection {
@@ -47,14 +50,20 @@ namespace ausaxs::rigidbody::selection {
 
             /**
              * @brief Draw a parameter mask from the configured mask strategy, then a target compatible with it.
-             * @throws except::invalid_argument if the mask admits only symmetry parameters and the molecule declares no drivable symmetry.
+             *        Every step must have something to move, see validate().
              */
             SelectionResult next_mask();
 
             /**
+             * @brief Check that every step has something to move under the given amplitudes.
+             * @return A description of the problem, or nullopt if there is none.
+             */
+            std::optional<std::string> validate(const parameter::ParameterAmplitudes& amplitudes) const;
+
+            /**
              * @brief Replace the mask strategy used by next_mask().
              */
-            void set_mask_strategy(ParameterMaskStrategy strategy);
+            void set_mask_strategy(ParameterMaskStrategy&& strategy);
 
         protected:
             observer_ptr<const Rigidbody> rigidbody;
@@ -68,6 +77,11 @@ namespace ausaxs::rigidbody::selection {
              * @brief True if the mask leaves the body's rigid pose frozen, so only a symmetry slot can move under it.
              */
             static bool symmetry_only(const ParameterMask& mask);
+
+            /**
+             * @brief True if this strategy can find a symmetry to drive when the pose is frozen.
+             */
+            virtual bool can_drive_symmetry() const;
 
             /**
              * @brief Every symmetry slot the optimizer may drive. Non-owning views onto a shared symmetry are excluded, as driving them is a no-op.

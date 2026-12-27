@@ -21,6 +21,14 @@ void BodySelectElement::run() {
     owner->_get_rigidbody()->body_selector = strategy;
 }
 
+void BodySelectElement::_check_steps(std::vector<detail::StepSettings>& settings, int /*depth*/) const {
+    for (auto& s : settings) {s.select = this;}
+}
+
+ausaxs::observer_ptr<const ausaxs::rigidbody::selection::BodySelectStrategy> BodySelectElement::get_select_strategy() const {
+    return strategy.get();
+}
+
 namespace {
     enum class Args {strategy, parameters};
     std::unordered_map<Args, std::vector<std::string>> args_map = {

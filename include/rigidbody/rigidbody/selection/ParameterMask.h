@@ -32,7 +32,12 @@ namespace ausaxs::rigidbody::selection {
         static ParameterMask symmetry_only_axis()   { return {.real_translation=false, .real_rotation=false, .sym_translation=false, .sym_axis=true }; }
 
         /**
-         * @brief Switch off every component with a zero amplitude. A mask that would be left empty is not changed.
+         * @brief True if no component is active, so nothing can move under this mask.
+         */
+        bool empty() const;
+
+        /**
+         * @brief Switch off every component with a zero amplitude.
          */
         void restrict_to(const parameter::ParameterAmplitudes& amplitudes);
 

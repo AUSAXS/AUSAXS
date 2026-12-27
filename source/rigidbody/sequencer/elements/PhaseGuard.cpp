@@ -41,6 +41,7 @@ namespace {
 PhaseGuard::PhaseGuard(observer_ptr<LoopElement> owner, Phase min, Phase max, Phase advance) {
     if (owner == nullptr) {return;} // the root Sequencer is not part of the script
     auto& state = owner->_get_sequencer()->_script_phase();
+    position = state.parsing;
 
     if (state.current < min) {
         throw except::parse_error(state.parsing.element, state.parsing.line, "It requires a loaded structure, so it must come after the \"load\" element.");

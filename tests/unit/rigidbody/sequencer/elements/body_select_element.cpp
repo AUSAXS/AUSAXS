@@ -352,3 +352,81 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
         CHECK_THROWS_AS(mask_of("symmetry_sideways"), sequencer::except::parse_error);
     }
 }
+
+TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser: every optimization step must have something to move") {
+    // b2 only borrows the symmetry owned by b1
+    const std::string setup =
+        "load {\n"
+        "    pdb tests/files/2epe.pdb\n"
+        "    saxs tests/files/2epe.dat\n"
+        "}\n"
+        "symmetry b1 c2\n"
+        "split b1 65\n";
+    const std::string pose = "parameters {\n    iterations 10\n    translate 1\n}\n";
+    const std::string symmetry = "parameters {\n    iterations 10\n    sym_translate 1\n}\n";
+    const std::string step = "optimize_once\nend\n";
+    auto mask = [] (const std::string& name) {return "select {\n    mask " + name + "\n}\n";};
+
+    SECTION("without a select element, whatever has an amplitude is moved") {
+        CHECK_NOTHROW(parse(setup + step));
+        CHECK_NOTHROW(parse(setup + pose + step + symmetry + step));
+
+        auto seq = parse(setup + symmetry);
+        run_elements(*seq);
+        for (int i = 0; i < 20; ++i) {CHECK(seq->_get_rigidbody()->body_selector->next_mask().ibody == 0);}
+    }
+
+    SECTION("a mask matching the amplitudes is accepted") {
+        CHECK_NOTHROW(parse(setup + pose + mask("real") + step));
+        CHECK_NOTHROW(parse(setup + symmetry + mask("symmetry") + step));
+        CHECK_NOTHROW(parse(setup + symmetry + "select b1\n" + step));
+        CHECK_NOTHROW(parse(setup + symmetry + "select b2s1\n" + step));
+    }
+
+    SECTION("a selection with nothing to move in some steps is rejected") {
+        auto script = GENERATE_COPY(
+            pose + mask("sequential"),
+            pose + mask("sequential_real"),
+            pose + mask("symmetry"),
+            pose + "select b1s1\n",
+            pose + "select random_symmetry\n",
+            symmetry + mask("random"),
+            symmetry + mask("symmetry_axis"),
+            symmetry + "select b2\n"
+        );
+        INFO(script);
+        CHECK_THROWS_AS(parse(setup + script + step), sequencer::except::parse_error);
+    }
+
+    SECTION("the order of select and parameters does not matter") {
+        CHECK_THROWS_AS(parse(setup + mask("real") + symmetry + step), sequencer::except::parse_error);
+        CHECK_NOTHROW(parse(setup + mask("real") + symmetry + pose + step));
+    }
+
+    SECTION("a combination which no step runs with is accepted") {
+        CHECK_NOTHROW(parse(setup + mask("real") + pose + step + symmetry + mask("symmetry") + step));
+    }
+
+    SECTION("settings made late in a loop apply to its next iteration") {
+        auto body = mask("real") + pose + "loop 2\n" + step + symmetry + "end\n";
+        CHECK_THROWS_AS(parse(setup + body), sequencer::except::parse_error);
+        CHECK_NOTHROW(parse(setup + mask("real") + pose + "loop 1\n" + step + symmetry + "end\n"));
+    }
+
+    SECTION("settings made in a conditional block may or may not apply") {
+        CHECK_THROWS_AS(parse(setup + mask("real") + pose + "loop 10\nevery 5\n" + symmetry + "end\n" + step + "end\n"), sequencer::except::parse_error);
+        CHECK_THROWS_AS(parse(setup + mask("real") + symmetry + "loop 10\nevery 5\n" + pose + "end\n" + step + "end\n"), sequencer::except::parse_error);
+    }
+
+    SECTION("the error names both elements") {
+        try {
+            parse(setup + symmetry + mask("real") + step);
+            FAIL("the script was accepted");
+        } catch (const sequencer::except::parse_error& e) {
+            std::string message = e.what();
+            CHECK(message.find("\"select\" at line 11") != std::string::npos);
+            CHECK(message.find("\"parameters\" at line 7") != std::string::npos);
+            CHECK(message.find("\"translate\" or \"rotate\"") != std::string::npos);
+        }
+    }
+}

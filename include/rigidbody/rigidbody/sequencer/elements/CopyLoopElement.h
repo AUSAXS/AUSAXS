@@ -21,6 +21,7 @@ namespace ausaxs::rigidbody::sequencer {
 
             // runs its target in-place, so it contributes exactly what the target would here
             int _count_optimization_steps(int multiplier, int depth) const override;
+            void _check_steps(std::vector<detail::StepSettings>& settings, int depth) const override;
 
         private:
             observer_ptr<LoopElement> owner;
