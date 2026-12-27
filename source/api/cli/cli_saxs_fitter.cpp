@@ -78,7 +78,7 @@ namespace {
         // solvation subcommands
         auto* sub_water = app.add_subcommand("solv", "See and set additional options for the solvation calculations.");
         sub_water->add_option_function<std::string>("--model,-m", [] (const std::string& s) {settings::detail::parse_option("hydration_strategy", {s});},
-            "The hydration model to use. Options: Radial, Axes, None.");
+            "The hydration model to use. Options: Radial, Axes, Jan, Pepsi, None.");
         sub_water->add_flag("--keep,!--discard", keep_hydration,
             "Keep or discard water molecules from the structure file. "
             "If they are discarded, a new solvation shell is generated."

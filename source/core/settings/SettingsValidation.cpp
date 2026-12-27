@@ -16,6 +16,18 @@ using namespace ausaxs;
 
 void settings::validate_settings() {
     // check for exv fitting support: the simple models have no separate excluded volume to fit, so none of its parameters exist
+    // the Simple and Average models take their excluded volume from the grid, which with the 3Å cells and radii of the Pepsi
+    // hydration displaces more charge than the molecule carries. Replaced first, as the checks below depend on the model
+    if (settings::hydrate::hydration_strategy == settings::hydrate::HydrationStrategy::PepsiStrategy
+        && (settings::exv::exv_method == settings::exv::ExvMethod::Simple || settings::exv::exv_method == settings::exv::ExvMethod::Average)
+    ) {
+        console::print_warning(
+            "Warning: The chosen excluded volume model derives its volume from the grid, which is too coarse with the Pepsi hydration method. "
+            "Using the Pepsi excluded volume model instead."
+        );
+        settings::exv::exv_method = settings::exv::ExvMethod::Pepsi;
+    }
+
     switch (settings::exv::exv_method.value) {
         case settings::exv::ExvMethod::None:
         case settings::exv::ExvMethod::Vacuum:
