@@ -16,6 +16,9 @@ namespace ausaxs::solvent {
      *
      * The density follows from tabulated molecular dynamics simulations, see SolventTables.h. It vanishes inside the molecule and has the
      * structure of the hydration shell outside of it, so a single field describes both the excluded volume and the hydration.
+     *
+     * The density changes over much shorter distances than the lattice spacing, so each site holds the average over its surroundings. This 
+     * makes the result independent of where the lattice is placed, but also reduces the scattering amplitude, see smoothing.
      */
     struct SolventDensity {
         /**
@@ -23,6 +26,11 @@ namespace ausaxs::solvent {
          * @param spacing The lattice spacing in Å.
          */
         static SolventDensity create(observer_ptr<const data::Molecule> molecule, double spacing);
+
+        /**
+         * @brief The factor by which averaging the density over the surroundings of each site reduces its scattering amplitude.
+         */
+        static double smoothing(double q, double spacing);
 
         /**
          * @brief The position of the lattice site with index @a i in excess.

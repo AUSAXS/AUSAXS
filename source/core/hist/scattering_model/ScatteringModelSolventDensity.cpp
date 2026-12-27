@@ -22,9 +22,10 @@ ScatteringModelSolventDensity::ScatteringModelSolventDensity(
     double self_ww,
     hist::WeightedDistribution1D&& p_tot,
     hist::WeightedDistribution2D&& p_as,
+    double spacing,
     solvent::SolventScattering&& solvent
 ) : ScatteringModelNoExv(std::move(p_aa), std::move(p_aw), std::move(p_ww), std::move(self_aa), self_ww, std::move(p_tot)), 
-    p_as(std::move(p_as)), solvent(std::move(solvent)) 
+    p_as(std::move(p_as)), spacing(spacing), solvent(std::move(solvent)) 
 {}
 
 ScatteringModelSolventDensity::SolventTerms ScatteringModelSolventDensity::evaluate_solvent(double q) const {
@@ -38,7 +39,7 @@ ScatteringModelSolventDensity::SolventTerms ScatteringModelSolventDensity::evalu
         atoms += form_factor::manager::evaluate(static_cast<form_factor_t>(types[ff]), q)*solvent::debye_sum(p_as.row(ff), settings::axes::bin_width, q);
     }
     return {
-        .atom_solvent = 2*f_water*atoms, 
+        .atom_solvent = 2*f_water*atoms/solvent::SolventDensity::smoothing(q, spacing), 
         .solvent_solvent = solvent.intensity(q, f_water, form_factor::manager::evaluate_self(form_factor_t::WATER, q))
     };
 }

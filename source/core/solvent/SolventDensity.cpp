@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <limits>
 #include <numeric>
 
 using namespace ausaxs;
@@ -85,6 +84,52 @@ namespace {
         int i = static_cast<int>(x);
         return std::lerp(static_cast<double>(row[i]), static_cast<double>(row[i+1]), x - i);
     }
+
+    /**
+     * @brief The density relative to bulk at each point of a lattice.
+     */
+    std::vector<double> sample(const ClassifiedAtoms& atoms, const Vector3<double>& origin, const std::array<int, 3>& extent, double spacing) {
+        auto [nx, ny, nz] = extent;
+        std::size_t size = static_cast<std::size_t>(nx)*ny*nz;
+        constexpr auto reach2 = static_cast<float>(tables::reach*tables::reach);
+        std::vector<float> distance2(size, reach2); // to the nearest atom
+        std::vector<int> nearest(size, -1);         // the nearest atom within reach
+        std::vector<int> neighbours(size, 0);       // the number of atoms within reach
+
+        // every atom is only within reach of a few points, so it is faster to visit these than to search for the atoms close to each point
+        for (int a = 0; a < static_cast<int>(atoms.positions.size()); ++a) {
+            auto p = atoms.positions[a] - origin;
+            auto first = [&] (double x) {return std::max(0, static_cast<int>(std::ceil((x - tables::reach)/spacing)));};
+            auto last  = [&] (double x, int n) {return std::min(n-1, static_cast<int>(std::floor((x + tables::reach)/spacing)));};
+            int k0 = first(p.z()), k1 = last(p.z(), nz);
+            for (int i = first(p.x()); i <= last(p.x(), nx); ++i) {
+                double dx2 = std::pow(i*spacing - p.x(), 2);
+                for (int j = first(p.y()); j <= last(p.y(), ny); ++j) {
+                    auto dxy2 = static_cast<float>(dx2 + std::pow(j*spacing - p.y(), 2));
+                    if (reach2 <= dxy2) {continue;}
+                    std::size_t row = (static_cast<std::size_t>(i)*ny + j)*nz;
+                    auto* row_distance2 = distance2.data() + row;
+                    auto* row_nearest = nearest.data() + row;
+                    auto* row_neighbours = neighbours.data() + row;
+                    for (int k = k0; k <= k1; ++k) { // free of branches so it can be vectorized
+                        float dz = static_cast<float>(k)*static_cast<float>(spacing) - static_cast<float>(p.z());
+                        float d2 = dxy2 + dz*dz;
+                        bool closer = d2 < row_distance2[k];
+                        row_neighbours[k] += d2 < reach2;
+                        row_nearest[k] = closer ? a : row_nearest[k];
+                        row_distance2[k] = closer ? d2 : row_distance2[k];
+                    }
+                }
+            }
+        }
+
+        std::vector<double> density(size);
+        for (std::size_t i = 0; i < size; ++i) {
+            if (nearest[i] == -1) {continue;}
+            density[i] = lookup(atoms.classes[nearest[i]], neighbours[i], std::sqrt(distance2[i])) - 1;
+        }
+        return density;
+    }
 }
 
 SolventDensity SolventDensity::create(observer_ptr<const data::Molecule> molecule, double spacing) {
@@ -102,51 +147,43 @@ SolventDensity SolventDensity::create(observer_ptr<const data::Molecule> molecul
             max[k] = std::max(max[k], p[k]);
         }
     }
-    density.origin = min - tables::reach;
+    double margin = tables::reach + spacing; // the averages extend one site further than the density itself
+    density.origin = min - margin;
+    std::array<int, 3> fine_extent;
     for (int k = 0; k < 3; ++k) {
-        density.extent[k] = static_cast<int>(std::ceil((max[k] - min[k] + 2*tables::reach)/spacing)) + 1;
+        density.extent[k] = static_cast<int>(std::ceil((max[k] - min[k] + 2*margin)/spacing)) + 1;
+        fine_extent[k] = 2*density.extent[k] - 1;
     }
 
-    // every atom is only within reach of a few sites, so it is faster to visit these than to search for the atoms close to each site
-    struct Site {
-        float distance2 = std::numeric_limits<float>::max(); // to the nearest atom
-        int nearest = -1;                                    // the nearest atom
-        int neighbours = 0;                                  // the number of atoms within reach
-    };
+    // sample the density at half the spacing, and give every point to the sites around it in proportion to their proximity
+    auto fine = sample(atoms, density.origin, fine_extent, spacing/2);
     auto [nx, ny, nz] = density.extent;
-    std::vector<Site> sites(static_cast<std::size_t>(nx)*ny*nz);
-    constexpr double reach2 = tables::reach*tables::reach;
-    for (int a = 0; a < static_cast<int>(atoms.positions.size()); ++a) {
-        auto p = atoms.positions[a] - density.origin;
-        auto first = [&] (double x) {return std::max(0, static_cast<int>(std::ceil((x - tables::reach)/spacing)));};
-        auto last  = [&] (double x, int n) {return std::min(n-1, static_cast<int>(std::floor((x + tables::reach)/spacing)));};
-        for (int i = first(p.x()); i <= last(p.x(), nx); ++i) {
-            double dx2 = std::pow(i*spacing - p.x(), 2);
-            for (int j = first(p.y()); j <= last(p.y(), ny); ++j) {
-                double dxy2 = dx2 + std::pow(j*spacing - p.y(), 2);
-                if (reach2 <= dxy2) {continue;}
-                auto* row = sites.data() + (static_cast<std::size_t>(i)*ny + j)*nz;
-                for (int k = first(p.z()); k <= last(p.z(), nz); ++k) {
-                    double dz = k*spacing - p.z();
-                    auto d2 = static_cast<float>(dxy2 + dz*dz);
-                    if (reach2 <= d2) {continue;}
-                    ++row[k].neighbours;
-                    if (d2 < row[k].distance2) {
-                        row[k].distance2 = d2;
-                        row[k].nearest = a;
+    density.excess.resize(static_cast<std::size_t>(nx)*ny*nz);
+    double water_per_point = bulk_water::number_density*std::pow(spacing/2, 3);
+    std::size_t point = 0;
+    for (int i = 0; i < fine_extent[0]; ++i) {
+        for (int j = 0; j < fine_extent[1]; ++j) {
+            for (int k = 0; k < fine_extent[2]; ++k, ++point) {
+                if (fine[point] == 0) {continue;}
+                // a point halfway between two sites along an axis is shared equally by them
+                int shares = (1 + i%2)*(1 + j%2)*(1 + k%2);
+                for (int x = i/2; x <= (i+1)/2; ++x) {
+                    for (int y = j/2; y <= (j+1)/2; ++y) {
+                        for (int z = k/2; z <= (k+1)/2; ++z) {
+                            density.excess[(static_cast<std::size_t>(x)*ny + y)*nz + z] += water_per_point*fine[point]/shares;
+                        }
                     }
                 }
             }
         }
     }
-
-    double bulk = bulk_water::number_density*std::pow(spacing, 3);
-    density.excess.resize(sites.size());
-    std::ranges::transform(sites, density.excess.begin(), [&] (const Site& site) {
-        if (site.nearest == -1) {return 0.;}
-        return bulk*(lookup(atoms.classes[site.nearest], site.neighbours, std::sqrt(site.distance2)) - 1);
-    });
     return density;
+}
+
+double SolventDensity::smoothing(double q, double spacing) {
+    // the average along one axis has the transform cos^2(q_x*spacing/4). this is its orientational average to fourth order in the exponent
+    double x2 = std::pow(q*spacing/4, 2);
+    return std::exp(-x2 - x2*x2/10);
 }
 
 Vector3<double> SolventDensity::position(int i) const {

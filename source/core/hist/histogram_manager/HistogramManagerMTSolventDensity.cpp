@@ -69,6 +69,7 @@ std::unique_ptr<IScatteringModel> HistogramManagerMTSolventDensity::calculate_al
         atomic.self_ww,
         std::move(atomic.p_tot),
         store_s.export_2d(as),
+        density.spacing,
         std::move(scattering)
     );
 }

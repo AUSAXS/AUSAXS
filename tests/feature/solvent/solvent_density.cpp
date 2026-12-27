@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <data/Body.h>
@@ -7,13 +8,16 @@
 #include <hist/detail/LatticeFFT.h>
 #include <hist/scattering_model/ExactDebyeCalculator.h>
 #include <hist/scattering_model/IScatteringModelExv.h>
+#include <math/MatrixUtils.h>
 #include <settings/All.h>
 #include <solvent/BulkWater.h>
 #include <solvent/SolventDensity.h>
 #include <solvent/SolventScattering.h>
+#include <solvent/SolventTables.h>
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <numeric>
 
 using namespace ausaxs;
@@ -49,7 +53,7 @@ TEST_CASE("SolventDensity::create") {
         int inside = 0;
         for (int i = 0; i < static_cast<int>(density.excess.size()); ++i) {
             CHECK(empty - 1e-6 <= density.excess[i]);
-            if (std::ranges::any_of(protein.iterate_atoms(), [p = density.position(i)] (const auto& a) {return a.coordinates().distance2(p) < 1.5*1.5;})) {
+            if (std::ranges::any_of(protein.iterate_atoms(), [p = density.position(i)] (const auto& a) {return a.coordinates().distance2(p) < 1;})) {
                 CHECK_THAT(density.excess[i], Catch::Matchers::WithinAbs(empty, 1e-2*std::abs(empty)));
                 ++inside;
             }
@@ -59,7 +63,7 @@ TEST_CASE("SolventDensity::create") {
 
     SECTION("displaced volume converges with the spacing") {
         double fine = solvent::SolventDensity::create(&protein, 0.5).displaced_volume();
-        CHECK_THAT(density.displaced_volume(), Catch::Matchers::WithinRel(fine, 0.02));
+        CHECK_THAT(density.displaced_volume(), Catch::Matchers::WithinRel(fine, 0.005));
     }
 
     SECTION("waters are ignored") {
@@ -95,6 +99,39 @@ TEST_CASE("lattice::self_correlation: signed field") {
     }
 }
 
+// a Gaussian density, whose scattering is known in closed form
+TEST_CASE("SolventScattering::intensity") {
+    using std::numbers::pi;
+    constexpr double n = solvent::bulk_water::number_density;
+    double sigma = GENERATE(1.5, 3, 5);
+    solvent::SolventDensity density;
+    density.spacing = 1;
+    int half = static_cast<int>(6*sigma), size = 2*half + 1;
+    density.extent = {size, size, size};
+    auto smoothed = [&] (int i) { // see SolventDensity::create
+        auto w = [&] (double x) {return std::exp(-x*x/(2*sigma*sigma));};
+        return (w(i - 0.5) + 2*w(i) + w(i + 0.5))/4;
+    };
+    for (int i = -half; i <= half; ++i) {
+        for (int j = -half; j <= half; ++j) {
+            for (int k = -half; k <= half; ++k) {density.excess.emplace_back(-n*smoothed(i)*smoothed(j)*smoothed(k));}
+        }
+    }
+    solvent::SolventScattering scattering(density);
+
+    double displaced = n*std::pow(2*pi*sigma*sigma, 1.5);
+    for (double q : {0.05, 0.3, 0.6, 1., 2.}) {
+        double pairs = std::pow(displaced, 2)*std::exp(-std::pow(q*sigma, 2));
+        for (int i = 0; i < solvent::tables::pair_bins; ++i) {
+            double r = (i + 0.5)*solvent::tables::pair_bin_width;
+            double correlation = std::pow(n, 2)*std::pow(pi*sigma*sigma, 1.5)*std::exp(-r*r/(4*sigma*sigma));
+            pairs += 4*pi*r*r*solvent::tables::pair_bin_width*correlation*solvent::tables::pair_correlation[i]*std::sin(q*r)/(q*r);
+        }
+        double expected = pairs - displaced*(1 + 2*(solvent::bulk_water::structure_factor(q) - 1));
+        CHECK_THAT(scattering.intensity(q, 1, 1)/displaced, Catch::Matchers::WithinAbs(expected/displaced, 1e-3));
+    }
+}
+
 TEST_CASE("ScatteringModelSolventDensity") {
     use_solvent_density();
     Molecule protein("tests/files/2epe.pdb");
@@ -111,6 +148,13 @@ TEST_CASE("ScatteringModelSolventDensity") {
         dry.clear_hydration();
         auto I_dry = dry.get_histogram()->debye_transform();
         for (int i = 0; i < static_cast<int>(I.size()); ++i) {CHECK_THAT(I_dry[i], Catch::Matchers::WithinRel(I[i], 1e-6));}
+    }
+
+    SECTION("invariant to the pose") {
+        protein.get_body(0).rotate(matrix::rotation_matrix<double>({1, 2, 3}, 1));
+        protein.get_body(0).translate({0.3, 0.5, 0.7});
+        auto I_moved = protein.get_histogram()->debye_transform();
+        for (int i = 0; i < static_cast<int>(I.size()); ++i) {CHECK_THAT(I_moved[i], Catch::Matchers::WithinRel(I[i], 0.03));}
     }
 
     SECTION("wide angles continue the tabulated axis") {

@@ -50,7 +50,13 @@ namespace ausaxs::solvent {
         private:
             static constexpr double bin_width = 0.05;
             std::vector<hist::detail::WeightedEntry> pairs; // the site pairs by distance
-            std::vector<double> correlated_pairs;           // the pairs within reach of h, spread over the volume of their cells and weighted by h
+            std::vector<double> correlated_pairs;           // the pairs within reach of h by distance, weighted by h
+            double spacing = 0;                             // the lattice spacing in Å
             double excess = 0;                              // the number of waters beyond those of the bulk; negative for a displaced volume
+
+            /**
+             * @brief The scattering of the average density, sum_ij w_i w_j sinc(q r_ij), corrected for its smoothing.
+             */
+            double average_density_scattering(double q) const;
     };
 }
