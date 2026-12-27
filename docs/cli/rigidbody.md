@@ -316,7 +316,7 @@ _`parameters { iterations <N>, translate <x>, rotate <x>, translate_axes <axes>,
 
 Specify a parameter generator for the transformations. This element only accepts the block form. 
 
-* **`iterations`** [`int`]: The number of iterations the amplitudes decay over. This is also the default iteration count of a following [`loop`](#loop). 
+* **`iterations`** [`int`]: The number of iterations the amplitudes decay over. This is also the default iteration count of a following [`loop`](#loop). Unless `decay` is `none`, it is an error to run more optimization steps than this before the next `parameters` element. 
 * `translate` [`float`]: the amplitude of body translations, in Ångström.
 * `rotate` [`float`]: the amplitude of body rotations, in radians.
 * `translate_axes` [`string`]: restrict body translations to the given axes, e.g. `xy` or `z`. Requires a non-zero `translate`. 
@@ -369,8 +369,14 @@ A copy does _not_ open a new scope, and should _not_ be terminated by an `end` s
 <summary>Example</summary>
 
 ```
-loop coarse 500
-	optimize_once
+loop coarse 5
+	parameters {
+		iterations 100
+		translate 5
+	}
+	loop         # 100 iterations, taken from the parameters above
+		optimize_once
+		end
 	end
 end
 
@@ -383,7 +389,7 @@ loop refine      # 200 iterations, taken from the parameters above
 	end
 end
 
-loop copy coarse # run the 500 coarse iterations once more
+loop copy coarse # run the 5x100 coarse iterations once more, with their own parameters
 ```
 </details>
 

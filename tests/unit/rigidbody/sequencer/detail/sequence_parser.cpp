@@ -342,7 +342,7 @@ TEST_CASE_METHOD(ArgWhitelistFixture, "SequenceParser: numeric arguments are che
         CHECK(loop_iterations("loop 3") == 3);
         CHECK(loop_iterations("loop") == 4);
         CHECK(loop_iterations("loop outer") == 4);
-        CHECK(loop_iterations("loop outer 7") == 7);
+        CHECK(loop_iterations("loop outer 2") == 2);
 
         // these ran 1, 2, 3, 0 and 0 steps
         for (std::string bad : {"loop 1e3", "loop 2.5", "loop 3abc", "loop -3", "loop 0", "loop outer 2.5", "loop outer -1"}) {

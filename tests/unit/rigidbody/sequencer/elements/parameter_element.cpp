@@ -206,3 +206,60 @@ TEST_CASE_METHOD(ParameterParseFixture, "SequenceParser::ParameterElement reject
     }
 
 }
+
+TEST_CASE_METHOD(ParameterParseFixture, "SequenceParser::ParameterElement must cover every step it is used for") {
+    auto parameters = [] (int iterations, const std::string& extra = "") {
+        return "parameters {\n    iterations " + std::to_string(iterations) + "\n    translate 5\n" + extra + "}\n";
+    };
+    auto loop = [] (const std::string& args, const std::string& body = "optimize_once\nend\n") {return "loop " + args + "\n" + body + "end\n";};
+    auto accepts = [] (const std::string& body) {CHECK_NOTHROW(parse(load() + body));};
+    auto rejects = [] (const std::string& body) {CHECK_THROWS_AS(parse(load() + body), sequencer::except::parse_error);};
+
+    SECTION("a single loop") {
+        accepts(parameters(10) + loop("10"));
+        accepts(parameters(10) + loop("5"));
+        rejects(parameters(10) + loop("11"));
+    }
+
+    SECTION("the error names the declared and the actual count") {
+        try {
+            parse(load() + parameters(10) + loop("25"));
+            FAIL("expected a parse error");
+        } catch (const sequencer::except::parse_error& e) {
+            std::string what = e.what();
+            CHECK(what.find("line 5") != std::string::npos);
+            CHECK(what.find("10 \"iterations\"") != std::string::npos);
+            CHECK(what.find("25 optimization steps") != std::string::npos);
+        }
+    }
+
+    SECTION("steps add up over consecutive, nested and copied loops") {
+        accepts(parameters(10) + loop("5") + loop("5"));
+        rejects(parameters(10) + loop("5") + loop("6"));
+        rejects(parameters(10) + loop("5", loop("3")));
+        rejects(parameters(10) + loop("", "optimize_once\nend\noptimize_once\nend\n"));
+        accepts(parameters(10) + loop("a 5") + "loop copy a\n");
+        rejects(parameters(10) + loop("a 6") + "loop copy a\n");
+    }
+
+    SECTION("a new declaration starts over") {
+        accepts(parameters(10) + loop("10") + parameters(20) + loop("20"));
+        accepts(loop("5", parameters(10) + loop("10")));
+        rejects(parameters(10) + loop("11") + parameters(20) + loop("20"));
+        rejects(loop("5", loop("6") + parameters(10) + loop("5"))); // 5 + 6 steps from the second pass on
+    }
+
+    SECTION("only every nth pass counts") {
+        accepts(parameters(5) + loop("10", "every 2\noptimize_once\nend\nend\n"));
+        rejects(parameters(4) + loop("10", "every 2\noptimize_once\nend\nend\n"));
+    }
+
+    SECTION("without a decay there is nothing to exceed") {
+        accepts(parameters(10, "    decay none\n") + loop("20"));
+        rejects(parameters(10, "    decay exponential\n") + loop("20"));
+    }
+
+    SECTION("a loop copying itself is refused") {
+        CHECK_THROWS(parse(load() + loop("a 2", "loop copy a\n")));
+    }
+}

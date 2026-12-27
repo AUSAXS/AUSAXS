@@ -52,6 +52,7 @@ namespace ausaxs::rigidbody::sequencer {
             int _get_loop_iterations() const;
 
             int _count_optimization_steps(int multiplier, int depth) const override;
+            void _follow_parameters(detail::ParameterUsage& usage) const override;
 
             observer_ptr<LoopElement> _get_owner() const;
 

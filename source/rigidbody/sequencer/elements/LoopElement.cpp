@@ -129,6 +129,12 @@ int LoopElement::_count_optimization_steps(int multiplier, int depth) const {
     return _count_body_steps(multiplier*iterations, depth);
 }
 
+void LoopElement::_follow_parameters(detail::ParameterUsage& usage) const {
+    for (int i = 0; i < iterations; ++i) {
+        for (const auto& e : elements) {e->_follow_parameters(usage);}
+    }
+}
+
 void LoopElement::_recount_total_iterations(observer_ptr<LoopElement> root) {
     total_loop_count = root->_count_optimization_steps(1, 0);
 }
