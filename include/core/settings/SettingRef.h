@@ -56,6 +56,13 @@ namespace ausaxs::settings::io::detail {
          * This map contains all aliases for all settings after initialization.
          */
         static std::unordered_map<std::string, std::shared_ptr<ISettingRef>>& get_stored_settings();
+
+    protected:
+        /**
+         * @brief Parse a whole string as a number for this setting, or throw a parse_error naming the setting and the value.
+         */
+        double parse_double(const std::string& value) const;
+        int parse_int(const std::string& value) const; //< @copydoc parse_double
     };
 
     /**

@@ -18,6 +18,16 @@ std::unordered_map<std::string, std::shared_ptr<settings::io::detail::ISettingRe
     return stored_settings;
 }
 
+double settings::io::detail::ISettingRef::parse_double(const std::string& value) const {
+    if (!utility::isnumeric(value)) {throw except::parse_error("settings: Option \"" + names.front() + "\" expects a number, but got \"" + value + "\".");}
+    return std::stod(value);
+}
+
+int settings::io::detail::ISettingRef::parse_int(const std::string& value) const {
+    if (!utility::isinteger(value)) {throw except::parse_error("settings: Option \"" + names.front() + "\" expects an integer, but got \"" + value + "\".");}
+    return std::stoi(value);
+}
+
 template<> std::string ausaxs::settings::io::detail::SettingRef<std::string>::type() const {return "string";}
 template<> std::string ausaxs::settings::io::detail::SettingRef<double>::type() const  {return "double";}
 template<> std::string ausaxs::settings::io::detail::SettingRef<int>::type() const  {return "int";}
@@ -63,11 +73,11 @@ template<> std::string settings::io::detail::SettingRef<std::vector<int>>::get()
 
 
 template<> void settings::io::detail::SettingRef<std::string>::set(const std::vector<std::string>& str) {
-    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received too many settings.");}
+    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received too many settings.");}
     settingref = str[0];
 }
 template<> void settings::io::detail::SettingRef<bool>::set(const std::vector<std::string>& str) {
-    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received too many settings.");}
+    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received too many settings.");}
     settingref = utility::parse_bool(str[0]);
 }
 template<> void settings::io::detail::SettingRef<settings::hist::WeightedBins>::set(const std::vector<std::string>& str) {
@@ -75,38 +85,38 @@ template<> void settings::io::detail::SettingRef<settings::hist::WeightedBins>::
 }
 
 template<> void settings::io::detail::SettingRef<double>::set(const std::vector<std::string>& str) {
-    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received too many settings.");}
-    settingref = std::stod(str[0]);
+    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received too many settings.");}
+    settingref = parse_double(str[0]);
 }
 template<> void settings::io::detail::SettingRef<int>::set(const std::vector<std::string>& str) {
-    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received too many settings.");}
-    settingref = std::stoi(str[0]); 
+    if (str.size() != 1) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received too many settings.");}
+    settingref = parse_int(str[0]);
 }
 template<> void settings::io::detail::SettingRef<std::vector<std::string>>::set(const std::vector<std::string>& str) {
     settingref = str;
 }
 
 template<> void settings::io::detail::SettingRef<Limit>::set(const std::vector<std::string>& str) {
-    if (str.size() != 2) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received too many settings.");}
-    settingref.min = std::stod(str[0]);
-    settingref.max = std::stod(str[1]);
+    if (str.size() != 2) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received too many settings.");}
+    settingref.min = parse_double(str[0]);
+    settingref.max = parse_double(str[1]);
 }
 
 template<> void settings::io::detail::SettingRef<std::vector<double>>::set(const std::vector<std::string>& str) {
     std::vector<double> new_val;
     for (const auto& s : str) {
         if (s.empty() || s == " ") {continue;}
-        new_val.push_back(std::stod(s));
+        new_val.push_back(parse_double(s));
     }
-    if (new_val.empty()) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received no settings.");}
+    if (new_val.empty()) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received no settings.");}
     settingref = std::move(new_val);
 }
 template<> void settings::io::detail::SettingRef<std::vector<int>>::set(const std::vector<std::string>& str) {
     std::vector<int> new_val;
     for (const auto& s : str) {
         if (s.empty() || s == " ") {continue;}
-        new_val.push_back(std::stoi(s));
+        new_val.push_back(parse_int(s));
     }
-    if (new_val.empty()) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + get() + "\" received no settings.");}
+    if (new_val.empty()) {throw except::parse_error("Settings::SmartOption::parse: Option \"" + names.front() + "\" received no settings.");}
     settingref = std::move(new_val);
 }

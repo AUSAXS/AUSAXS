@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -238,9 +239,12 @@ bool utility::parse_bool(std::string_view s) {
 }
 
 bool utility::isnumeric(std::string_view s) {
-    try {std::stod(std::string(s));
-    } catch (std::exception&) {return false;}
-    return true;
+    // the whole string must be a number: std::stod would accept "0.5abc" as 0.5
+    std::string str(s);
+    char* end = nullptr;
+    errno = 0;
+    std::strtod(str.c_str(), &end);
+    return end != str.c_str() && end == str.c_str() + str.size() && errno != ERANGE;
 }
 
 bool utility::isinteger(std::string_view s) {
