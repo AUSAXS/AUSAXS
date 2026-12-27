@@ -68,6 +68,18 @@ TEST_CASE("SolventDensity::create") {
         CHECK_THAT(density.displaced_volume(), Catch::Matchers::WithinRel(fine, 0.005));
     }
 
+    SECTION("explicit hydrogens do not change the solvent") {
+        // the atoms are recognized by the hydrogens bound to them, rather than by their form factor type
+        Molecule implicit("tests/files/SASDJQ4.pdb");
+        settings::general::keep_hydrogens = true;
+        settings::validate_settings();
+        Molecule hydrogens("tests/files/SASDJQ4.pdb");
+        REQUIRE(implicit.size_atom() < hydrogens.size_atom());
+        double expected = solvent::SolventDensity::create(&implicit, 1).displaced_volume();
+        // not identical, since a few of the N-termini have more hydrogens in the file than are added implicitly
+        CHECK_THAT(solvent::SolventDensity::create(&hydrogens, 1).displaced_volume(), Catch::Matchers::WithinRel(expected, 0.003));
+    }
+
     SECTION("waters are ignored") {
         protein.generate_new_hydration();
         REQUIRE(protein.size_water() != 0);
@@ -153,13 +165,8 @@ TEST_CASE("SolventScattering::intensity") {
     double displaced = n*std::pow(2*pi*sigma*sigma, 1.5);
     for (double q : {0.05, 0.3, 0.6, 1., 2.}) {
         double pairs = std::pow(displaced, 2)*std::exp(-std::pow(q*sigma, 2));
-        for (int i = 0; i < solvent::tables::pair_bins; ++i) {
-            double r = (i + 0.5)*solvent::tables::pair_bin_width;
-            double correlation = std::pow(n, 2)*std::pow(pi*sigma*sigma, 1.5)*std::exp(-r*r/(4*sigma*sigma));
-            pairs += 4*pi*r*r*solvent::tables::pair_bin_width*correlation*solvent::tables::pair_correlation[i]*std::sin(q*r)/(q*r);
-        }
-        double expected = pairs - displaced*(1 + 2*(solvent::bulk_water::structure_factor(q) - 1));
-        CHECK_THAT(scattering.intensity(q, 1, 1)/displaced, Catch::Matchers::WithinAbs(expected/displaced, 1e-3));
+        double expected = pairs - displaced*solvent::bulk_water::structure_factor(q);
+        CHECK_THAT(scattering.intensity(q, {.amplitude = 1, .self = 1})/displaced, Catch::Matchers::WithinAbs(expected/displaced, 1e-3));
     }
 }
 

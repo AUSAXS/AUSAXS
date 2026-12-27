@@ -8,19 +8,27 @@
 #include <form_factor/FormFactorType.h>
 #include <solvent/BulkWater.h>
 #include <solvent/SolventTables.h>
+#include <utility/MultiThreading.h>
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <numeric>
+#include <span>
+#include <vector>
 
 using namespace ausaxs;
 using namespace ausaxs::solvent;
 
 namespace {
-    struct ClassifiedAtoms {
-        std::vector<Vector3<double>> positions;
-        std::vector<int> classes; // first index of tables::density
+    /**
+     * @brief A heavy atom and what it is bound to, which decides where water binds to it.
+     */
+    struct SolvatedAtom {
+        Vector3<double> position;
+        int atom_class = 0;     // first index of tables::atom_features
+        Vector3<double> axis;   // points away from the atoms it is bound to; zero if they surround it
+        Vector3<double> normal; // of the plane of its bonds, or of those of its neighbour for an end atom; zero if there is no such plane
     };
 
     int classify(form_factor::form_factor_t type) {
@@ -43,92 +51,214 @@ namespace {
     }
 
     /**
-     * @brief The heavy atoms of the molecule with their classes. The tables only know the hydrogens through the type of the atom they are bound to.
+     * @brief Give the plain atoms of a structure with explicit hydrogens the classes of the groups they form with them.
+     * @param atoms The atoms, sorted along x.
      */
-    ClassifiedAtoms classify_atoms(observer_ptr<const data::Molecule> molecule) {
+    void bind_hydrogens(std::vector<SolvatedAtom>& atoms, const std::vector<Vector3<double>>& hydrogens) {
+        constexpr int carbon = 0, nitrogen = 4, oxygen = 8, hydroxyl = 10;
+        constexpr double limit = 1.45; // the longest bond is that of S-H, 1.34 Å
+        std::vector<int> bound(atoms.size());
+        for (const auto& h : hydrogens) {
+            int nearest = -1;
+            double distance2 = limit*limit;
+            auto first = std::ranges::lower_bound(atoms, h.x() - limit, {}, [] (const auto& a) {return a.position.x();});
+            for (auto atom = first; atom != atoms.end() && atom->position.x() < h.x() + limit; ++atom) {
+                if (double d2 = h.distance2(atom->position); d2 < distance2) {
+                    distance2 = d2;
+                    nearest = static_cast<int>(atom - atoms.begin());
+                }
+            }
+            if (nearest != -1) {++bound[nearest];}
+        }
+        for (int i = 0; i < static_cast<int>(atoms.size()); ++i) {
+            auto& c = atoms[i].atom_class;
+            if (c == carbon || c == nitrogen) {c += std::min(bound[i], 3);}
+            else if (c == oxygen && 0 < bound[i]) {c = hydroxyl;}
+        }
+    }
+
+    /**
+     * @brief The heavy atoms of the molecule with their classes, sorted along x.
+     */
+    std::vector<SolvatedAtom> classify_atoms(observer_ptr<const data::Molecule> molecule) {
         constexpr int oxygen = 8, carboxylate = 9, hydroxyl = 10;
-        ClassifiedAtoms atoms;
+        std::vector<SolvatedAtom> atoms;
+        std::vector<Vector3<double>> hydrogens;
         std::vector<int> oxygens;
         for (const auto& atom : molecule->iterate_atoms()) {
             auto type = atom.form_factor_type();
-            if (type == form_factor::form_factor_t::H || type == form_factor::form_factor_t::D) {continue;}
+            if (type == form_factor::form_factor_t::H || type == form_factor::form_factor_t::D) {
+                hydrogens.emplace_back(atom.coordinates());
+                continue;
+            }
             int c = classify(type);
-            if (c == oxygen || c == hydroxyl) {oxygens.emplace_back(static_cast<int>(atoms.positions.size()));}
-            atoms.positions.emplace_back(atom.coordinates());
-            atoms.classes.emplace_back(c);
+            if (c == oxygen || c == hydroxyl) {oxygens.emplace_back(static_cast<int>(atoms.size()));}
+            atoms.push_back({.position = atom.coordinates(), .atom_class = c, .axis = {}, .normal = {}});
         }
 
         // carboxylates bind far more water than other oxygens, but share their form factor type, so they are recognized by their geometry.
         // sorting along x limits the search to a thin slab
-        std::ranges::sort(oxygens, {}, [&] (int i) {return atoms.positions[i].x();});
+        std::ranges::sort(oxygens, {}, [&] (int i) {return atoms[i].position.x();});
         constexpr double limit = tables::carboxylate_distance;
         for (int i = 0; i < static_cast<int>(oxygens.size()); ++i) {
-            const auto& p = atoms.positions[oxygens[i]];
-            for (int j = i+1; j < static_cast<int>(oxygens.size()) && atoms.positions[oxygens[j]].x() - p.x() < limit; ++j) {
-                if (p.distance2(atoms.positions[oxygens[j]]) < limit*limit) {
-                    atoms.classes[oxygens[i]] = carboxylate;
-                    atoms.classes[oxygens[j]] = carboxylate;
+            const auto& p = atoms[oxygens[i]].position;
+            for (int j = i+1; j < static_cast<int>(oxygens.size()) && atoms[oxygens[j]].position.x() - p.x() < limit; ++j) {
+                if (p.distance2(atoms[oxygens[j]].position) < limit*limit) {
+                    atoms[oxygens[i]].atom_class = carboxylate;
+                    atoms[oxygens[j]].atom_class = carboxylate;
                 }
             }
         }
+        std::ranges::sort(atoms, {}, [] (const auto& a) {return a.position.x();});
+        bind_hydrogens(atoms, hydrogens);
         return atoms;
     }
 
     /**
-     * @brief Interpolate the tabulated density in the distance to the nearest atom.
+     * @brief Find the axis and the normal of each atom from the positions of the atoms alone.
+     * @param atoms The atoms, sorted along x.
      */
-    double lookup(int atom_class, int neighbours, double distance) {
-        auto burial = std::ranges::upper_bound(tables::burial_edges, neighbours) - tables::burial_edges.begin();
-        const auto& row = tables::density[atom_class][burial];
-        double x = std::clamp(distance/tables::bin_width - 0.5, 0., tables::bins - 1.001);
-        int i = static_cast<int>(x);
-        return std::lerp(static_cast<double>(row[i]), static_cast<double>(row[i+1]), x - i);
-    }
-
-    /**
-     * @brief The density relative to bulk at each point of a lattice.
-     */
-    std::vector<double> sample(const ClassifiedAtoms& atoms, const Vector3<double>& origin, const std::array<int, 3>& extent, double spacing) {
-        auto [nx, ny, nz] = extent;
-        std::size_t size = static_cast<std::size_t>(nx)*ny*nz;
-        constexpr auto reach2 = static_cast<float>(tables::reach*tables::reach);
-        std::vector<float> distance2(size, reach2); // to the nearest atom
-        std::vector<int> nearest(size, -1);         // the nearest atom within reach
-        std::vector<int> neighbours(size, 0);       // the number of atoms within reach
-
-        // every atom is only within reach of a few points, so it is faster to visit these than to search for the atoms close to each point
-        for (int a = 0; a < static_cast<int>(atoms.positions.size()); ++a) {
-            auto p = atoms.positions[a] - origin;
-            auto first = [&] (double x) {return std::max(0, static_cast<int>(std::ceil((x - tables::reach)/spacing)));};
-            auto last  = [&] (double x, int n) {return std::min(n-1, static_cast<int>(std::floor((x + tables::reach)/spacing)));};
-            int k0 = first(p.z()), k1 = last(p.z(), nz);
-            for (int i = first(p.x()); i <= last(p.x(), nx); ++i) {
-                double dx2 = std::pow(i*spacing - p.x(), 2);
-                for (int j = first(p.y()); j <= last(p.y(), ny); ++j) {
-                    auto dxy2 = static_cast<float>(dx2 + std::pow(j*spacing - p.y(), 2));
-                    if (reach2 <= dxy2) {continue;}
-                    std::size_t row = (static_cast<std::size_t>(i)*ny + j)*nz;
-                    auto* row_distance2 = distance2.data() + row;
-                    auto* row_nearest = nearest.data() + row;
-                    auto* row_neighbours = neighbours.data() + row;
-                    for (int k = k0; k <= k1; ++k) { // free of branches so it can be vectorized
-                        float dz = static_cast<float>(k)*static_cast<float>(spacing) - static_cast<float>(p.z());
-                        float d2 = dxy2 + dz*dz;
-                        bool closer = d2 < row_distance2[k];
-                        row_neighbours[k] += d2 < reach2;
-                        row_nearest[k] = closer ? a : row_nearest[k];
-                        row_distance2[k] = closer ? d2 : row_distance2[k];
-                    }
+    void find_orientations(std::vector<SolvatedAtom>& atoms) {
+        std::vector<std::vector<int>> bonds(atoms.size());
+        for (int i = 0; i < static_cast<int>(atoms.size()); ++i) {
+            const auto& p = atoms[i].position;
+            for (int j = i+1; j < static_cast<int>(atoms.size()) && atoms[j].position.x() - p.x() < tables::bond_length; ++j) {
+                if (p.distance2(atoms[j].position) < tables::bond_length*tables::bond_length) {
+                    bonds[i].emplace_back(j);
+                    bonds[j].emplace_back(i);
                 }
             }
         }
 
-        std::vector<double> density(size);
-        for (std::size_t i = 0; i < size; ++i) {
-            if (nearest[i] == -1) {continue;}
-            density[i] = lookup(atoms.classes[nearest[i]], neighbours[i], std::sqrt(distance2[i])) - 1;
+        auto unit = [] (const Vector3<double>& v) {
+            constexpr double degenerate = 0.15; // shorter vectors have no well-defined direction
+            double length = v.norm();
+            return degenerate < length ? v/length : Vector3<double>{0, 0, 0};
+        };
+        std::vector<Vector3<double>> plane;
+        for (int i = 0; i < static_cast<int>(atoms.size()); ++i) {
+            if (bonds[i].empty()) {continue;}
+            const auto& p = atoms[i].position;
+            plane.clear();
+            Vector3<double> centre{0, 0, 0};
+            for (int j : bonds[i]) {
+                centre += atoms[j].position;
+                plane.emplace_back(atoms[j].position - p);
+            }
+            atoms[i].axis = unit(p - centre/static_cast<double>(bonds[i].size()));
+
+            if (bonds[i].size() == 1) { // use the bonds of the neighbour instead
+                int neighbour = bonds[i].front();
+                plane = {p - atoms[neighbour].position};
+                for (int j : bonds[neighbour]) {
+                    if (j != i) {plane.emplace_back(atoms[j].position - atoms[neighbour].position);}
+                }
+            }
+            if (plane.size() < 2) {continue;}
+            auto normal = unit(plane[0].cross(plane[1]));
+            bool planar = std::all_of(plane.begin()+2, plane.end(), [&] (const auto& bond) {return std::abs(normal.dot(bond)) <= 0.3*bond.norm();});
+            if (planar) {atoms[i].normal = normal;}
         }
-        return density;
+    }
+
+    using features_t = std::array<float, tables::features>;
+
+    /**
+     * @brief The logarithm of the density at a point with the features @a z, up to a constant.
+     */
+    float evaluate_network(const features_t& z) {
+        const auto& net = tables::network;
+        std::array<float, tables::hidden> first, second;
+        for (int i = 0; i < tables::hidden; ++i) {
+            first[i] = std::tanh(std::inner_product(z.begin(), z.end(), net.input_weights[i].begin(), net.input_bias[i]));
+        }
+        for (int i = 0; i < tables::hidden; ++i) {
+            second[i] = std::tanh(std::inner_product(first.begin(), first.end(), net.hidden_weights[i].begin(), net.hidden_bias[i]));
+        }
+        return std::inner_product(second.begin(), second.end(), net.output.begin(), std::inner_product(z.begin(), z.end(), net.direct.begin(), 0.f));
+    }
+
+    struct Samples {
+        std::vector<float> density;   // relative to bulk
+        std::size_t surface = 0;      // the number of points in the layer that measures the surface area, see SolventDensity::surface
+    };
+
+    /**
+     * @brief The density relative to bulk at each point of a lattice.
+     * @param atoms The atoms, sorted along x.
+     */
+    Samples sample(const std::vector<SolvatedAtom>& atoms, const Vector3<double>& origin, const std::array<int, 3>& extent, double spacing) {
+        auto [nx, ny, nz] = extent;
+        Samples samples;
+        samples.density.resize(static_cast<std::size_t>(nx)*ny*nz);
+        std::vector<std::size_t> surface(nx);
+        const float undisturbed = evaluate_network({});
+
+        // visit the points in the plane x = i*spacing which are within reach of any of the atoms
+        auto visit = [&] (int i, auto&& f) {
+            double x = origin.x() + i*spacing;
+            auto first = std::ranges::lower_bound(atoms, x - tables::reach, {}, [] (const auto& a) {return a.position.x();});
+            for (auto atom = first; atom != atoms.end() && atom->position.x() < x + tables::reach; ++atom) {
+                double dx = x - atom->position.x(), py = atom->position.y() - origin.y(), pz = atom->position.z() - origin.z();
+                double y_reach = std::sqrt(std::max(tables::reach*tables::reach - dx*dx, 0.));
+                for (int j = static_cast<int>(std::ceil((py - y_reach)/spacing)); j <= (py + y_reach)/spacing; ++j) {
+                    double dy = j*spacing - py;
+                    double z_reach = std::sqrt(std::max(tables::reach*tables::reach - dx*dx - dy*dy, 0.));
+                    int begin = static_cast<int>(std::ceil((pz - z_reach)/spacing)), end = static_cast<int>(std::floor((pz + z_reach)/spacing));
+                    f(*atom, static_cast<std::size_t>(j)*nz, begin, end, dx, dy, pz);
+                }
+            }
+        };
+
+        auto plane = [&] (int i) {
+            constexpr auto reach2 = static_cast<float>(tables::reach*tables::reach), contact2 = static_cast<float>(tables::contact*tables::contact);
+            std::vector<float> distance2(static_cast<std::size_t>(ny)*nz, reach2); // to the nearest atom
+            visit(i, [&] (const SolvatedAtom&, std::size_t row, int begin, int end, double dx, double dy, double pz) {
+                auto dxy2 = static_cast<float>(dx*dx + dy*dy);
+                for (int k = begin; k <= end; ++k) {
+                    auto dz = static_cast<float>(k*spacing - pz);
+                    distance2[row + k] = std::min(distance2[row + k], dxy2 + dz*dz);
+                }
+            });
+
+            std::vector<features_t> features(distance2.size());
+            visit(i, [&] (const SolvatedAtom& atom, std::size_t row, int begin, int end, double dx, double dy, double pz) {
+                const auto& table = tables::atom_features[atom.atom_class];
+                for (int k = begin; k <= end; ++k) {
+                    if (distance2[row + k] <= contact2) {continue;} // inside the molecule
+                    double dz = k*spacing - pz;
+                    auto distance = static_cast<float>(std::sqrt(dx*dx + dy*dy + dz*dz));
+                    float x = tables::knot(distance);
+                    int knot = std::min(static_cast<int>(x), tables::knots - 2);
+                    float t = x - static_cast<float>(knot);
+
+                    // the angles to the axis and the normal determine where a hydrogen bond may form
+                    Vector3<double> d(dx, dy, dz);
+                    auto a = static_cast<float>(d.dot(atom.axis))/distance, n = static_cast<float>(d.dot(atom.normal))/distance;
+                    const std::array<float, tables::channels> direction = {1, a, a*a, a*a*a, n*n, n*n*a, a*a*a*a};
+                    auto& z = features[row + k];
+                    for (int c = 0; c < tables::channels; ++c) {
+                        for (int m = 0; m < tables::features; ++m) {
+                            z[m] += direction[c]*((1 - t)*table[knot][c][m] + t*table[knot+1][c][m]);
+                        }
+                    }
+                }
+            });
+
+            auto* density = samples.density.data() + static_cast<std::size_t>(i)*ny*nz;
+            for (std::size_t p = 0; p < distance2.size(); ++p) {
+                if (reach2 <= distance2[p]) {continue;}
+                constexpr float highest = 3.5; // no site is occupied more often than this in the simulations
+                density[p] = distance2[p] <= contact2 ? -1 : std::expm1(std::min(evaluate_network(features[p]) - undisturbed, highest));
+                if (9 < distance2[p] && distance2[p] < 16) {++surface[i];}
+            }
+        };
+
+        auto* pool = utility::multi_threading::get_global_pool();
+        pool->detach_loop(0, nx, plane);
+        pool->wait();
+        samples.surface = std::accumulate(surface.begin(), surface.end(), std::size_t(0));
+        return samples;
     }
 }
 
@@ -138,13 +268,14 @@ SolventDensity SolventDensity::create(observer_ptr<const data::Molecule> molecul
     SolventDensity density;
     density.spacing = spacing;
     auto atoms = classify_atoms(molecule);
-    if (atoms.positions.empty()) {return density;}
+    if (atoms.empty()) {return density;}
+    find_orientations(atoms);
 
-    Vector3<double> min = atoms.positions.front(), max = min;
-    for (const auto& p : atoms.positions) {
+    Vector3<double> min = atoms.front().position, max = min;
+    for (const auto& atom : atoms) {
         for (int k = 0; k < 3; ++k) {
-            min[k] = std::min(min[k], p[k]);
-            max[k] = std::max(max[k], p[k]);
+            min[k] = std::min(min[k], atom.position[k]);
+            max[k] = std::max(max[k], atom.position[k]);
         }
     }
     double margin = tables::reach + spacing; // the averages extend one site further than the density itself
@@ -156,10 +287,11 @@ SolventDensity SolventDensity::create(observer_ptr<const data::Molecule> molecul
     }
 
     // sample the density at half the spacing, and give every point to the sites around it in proportion to their proximity
-    auto fine = sample(atoms, density.origin, fine_extent, spacing/2);
+    auto [fine, surface] = sample(atoms, density.origin, fine_extent, spacing/2);
     auto [nx, ny, nz] = density.extent;
     density.excess.resize(static_cast<std::size_t>(nx)*ny*nz);
     double water_per_point = bulk_water::number_density*std::pow(spacing/2, 3);
+    density.surface = static_cast<double>(surface)*water_per_point;
     std::size_t point = 0;
     for (int i = 0; i < fine_extent[0]; ++i) {
         for (int j = 0; j < fine_extent[1]; ++j) {

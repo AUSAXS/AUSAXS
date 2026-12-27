@@ -11,21 +11,51 @@
  */
 namespace ausaxs::solvent::tables {
     constexpr int atom_classes = 13;                                // see classify_atoms in SolventDensity.cpp
-    constexpr double reach = 8;                                     // the solvent is bulk-like at this distance from the nearest atom, in Å
-    constexpr double bin_width = 0.1;                               // of the distance to the nearest atom, in Å
-    constexpr int bins = 80;
-    constexpr std::array<int, 3> burial_edges = {14, 24, 36};       // number of heavy atoms within reach
+    constexpr double reach = 7;                                     // atoms further away than this do not affect the solvent, in Å
+    constexpr double contact = 2.3;                                 // no water comes closer to a heavy atom than this, in Å
+    constexpr double bond_length = 1.95;                            // heavy atoms closer than this are bound to each other, in Å
     constexpr double carboxylate_distance = 2.4;                    // two oxygens closer than this are bound to the same atom, in Å
 
     constexpr double pair_bin_width = 0.05;                         // in Å
     constexpr int pair_bins = 200;
 
-    using density_t = std::array<std::array<std::array<float, bins>, burial_edges.size()+1>, atom_classes>;
+    constexpr double surface_term_step = 0.05;                      // in Å^-1
+
+    constexpr int knots = 36;                                       // distances at which the contribution of an atom is tabulated, see knot
+    constexpr int channels = 7;                                     // functions of the direction from the atom, see SolventDensity.cpp
+    constexpr int features = 4;                                     // numbers describing the surroundings of a point
+    constexpr int hidden = 12;                                      // width of the network layers
+
+    /**
+     * @brief The position of a distance among the knots. They are 0.1 Å apart up to 4.4 Å, and coarser beyond.
+     */
+    constexpr float knot(float distance) {
+        return distance < 4.4f ? (distance - 2)*10 : 24 + (distance - 4.4f)*(11/2.6f);
+    }
+
+    /**
+     * @brief The network which turns the features z of a point into the logarithm of the solvent density there,
+     *        direct*z + output*tanh(hidden_bias + hidden_weights*tanh(input_bias + input_weights*z)), less its value at z = 0.
+     */
+    struct Network {
+        std::array<std::array<float, features>, hidden> input_weights;
+        std::array<float, hidden> input_bias;
+        std::array<std::array<float, hidden>, hidden> hidden_weights;
+        std::array<float, hidden> hidden_bias;
+        std::array<float, hidden> output;
+        std::array<float, features> direct;
+    };
+
+    using atom_features_t = std::array<std::array<std::array<std::array<float, features>, channels>, knots>, atom_classes>;
+    using surface_term_t = std::array<float, 31>;
     using pair_correlation_t = std::array<float, pair_bins>;
 
-    // the solvent density relative to bulk, by the class and burial of the nearest heavy atom and the distance to it.
-    // entry i covers the distances [i, i+1)*bin_width
-    extern const density_t density;
+    // what a heavy atom adds to the features of a point, by its class, the distance and the direction. it vanishes at the last knot
+    extern const atom_features_t atom_features;
+    extern const Network network;
+
+    // the scattering of the solvent at the surface of the molecule, see SolventScattering. entry i is at q = i*surface_term_step
+    extern const surface_term_t surface_term;
 
     // h(r) = g(r)-1 for the oxygens of bulk water. entry i covers the distances [i, i+1)*pair_bin_width
     extern const pair_correlation_t pair_correlation;

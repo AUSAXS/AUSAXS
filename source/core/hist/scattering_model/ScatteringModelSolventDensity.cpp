@@ -4,9 +4,8 @@
 #include <hist/scattering_model/ScatteringModelSolventDensity.h>
 
 #include <constants/ConstantsAxes.h>
-#include <form_factor/FormFactorType.h>
-#include <form_factor/lookup/FormFactorManager.h>
 #include <settings/HistogramSettings.h>
+#include <solvent/BulkWater.h>
 #include <utility/MultiThreading.h>
 
 #include <utility>
@@ -28,11 +27,10 @@ ScatteringModelSolventDensity::ScatteringModelSolventDensity(
 {}
 
 ScatteringModelSolventDensity::SolventTerms ScatteringModelSolventDensity::evaluate_solvent(double q) const {
-    using form_factor::form_factor_t;
-    double f_water = form_factor::manager::evaluate(form_factor_t::WATER, q);
+    auto water = solvent::bulk_water::form_factor(q);
     return {
-        .atom_solvent = 2*f_water*atom_solvent.amplitude(q), 
-        .solvent_solvent = solvent.intensity(q, f_water, form_factor::manager::evaluate_self(form_factor_t::WATER, q))
+        .atom_solvent = 2*water.amplitude*atom_solvent.amplitude(q), 
+        .solvent_solvent = solvent.intensity(q, water)
     };
 }
 

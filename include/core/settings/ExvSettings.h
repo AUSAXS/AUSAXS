@@ -48,7 +48,7 @@ namespace ausaxs::settings {
             // Mimic of the WAXSiS implementation, where the excluded volume covers the entire envelope.
             WAXSiS,
 
-            // The solvent density around the molecule, as tabulated from molecular dynamics simulations. This describes the hydration shell and 
+            // The solvent density around the molecule, as learned from molecular dynamics simulations. This describes the hydration shell and 
             // the excluded volume at once, including the fluctuations of the water, so nothing is fitted and no hydration shell is generated.
             SolventDensity,
 
