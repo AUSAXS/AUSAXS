@@ -14,6 +14,7 @@
 #include <hist/scattering_model/pepsi/ScatteringModelPepsi.h>
 #include <settings/ExvSettings.h>
 #include <settings/GridSettings.h>
+#include <solvent/SolventDensity.h>
 #include <utility/observer_ptr.h>
 
 #include <cassert>
@@ -58,6 +59,9 @@ double ausaxs::grid::exv::get_volume_exv(observer_ptr<const data::Molecule> m, d
             double exterior_vol = std::pow(settings::grid::cell_width, 3)*hist::ScatteringModelGridSurface::exv_factor(0, d);
             return interior_atoms*interior_vol + exterior_atoms*exterior_vol;
         }
+
+        case settings::exv::ExvMethod::SolventDensity:
+            return solvent::SolventDensity::create(m, settings::exv::solvent_spacing).displaced_volume();
 
         case settings::exv::ExvMethod::CRYSOL: {
             assert(m->size_atom() != 0 && "ExvVolume::get_volume_exv: Division by zero. The molecule has no atoms.");

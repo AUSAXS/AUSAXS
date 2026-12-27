@@ -198,6 +198,7 @@ std::unique_ptr<ScatteringAmplitude> hist::detail::make_scattering_amplitude(obs
             case settings::exv::ExvMethod::FoXS:
             case settings::exv::ExvMethod::Pepsi:
             case settings::exv::ExvMethod::WAXSiS:
+            case settings::exv::ExvMethod::SolventDensity:
                 break;
             default:
                 assert(false && "hist::detail::make_scattering_amplitude: Unhandled exv_method.");

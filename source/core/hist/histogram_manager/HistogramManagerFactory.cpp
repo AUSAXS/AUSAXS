@@ -12,6 +12,7 @@
 #include <hist/histogram_manager/HistogramManagerMTFFGrid.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGridScalableExv.h>
 #include <hist/histogram_manager/HistogramManagerMTFFGridSurface.h>
+#include <hist/histogram_manager/HistogramManagerMTSolventDensity.h>
 #include <hist/histogram_manager/PartialHistogramManager.h>
 #include <hist/histogram_manager/PartialHistogramManagerMT.h>
 #include <hist/histogram_manager/PartialSymmetryManagerMT.h>
@@ -75,6 +76,7 @@ namespace {
             case ExvMethod::FoXS:
             case ExvMethod::Pepsi:
             case ExvMethod::WAXSiS:
+            case ExvMethod::SolventDensity:
             case ExvMethod::Vacuum: // see ScatteringModelNoExv
                 return true;
             default:
@@ -101,6 +103,8 @@ namespace {
             );
         }
 
+        if (settings::exv::exv_method == ExvMethod::SolventDensity) {return std::make_unique<hist::HistogramManagerMTSolventDensity>(protein);}
+
         // without exv fitting, the plain grid manager gives the same result faster
         switch (settings::exv::exv_method) {
             case ExvMethod::GridScalable:
@@ -122,6 +126,7 @@ bool hist::factory::uses_grid_exv() {
         case ExvMethod::GridSurface:
         case ExvMethod::GridScalable:
         case ExvMethod::WAXSiS:
+        case ExvMethod::SolventDensity:
             return true;
         default:
             return false;

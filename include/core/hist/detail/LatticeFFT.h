@@ -47,6 +47,27 @@ namespace ausaxs::hist::detail::lattice {
      * @param bin_count The size of the returned histograms.
      */
     Correlations correlations(const grid::exv::GridExcludedVolume& exv, double inv_bin_width, int bin_count);
+
+    /**
+     * @brief The self-correlation sum_r f(r) f(r+d) of a real-valued field, summed over all displacements d of the same length.
+     *
+     * @param field The value of the field at each lattice site, with the last axis varying the fastest.
+     * @param extent The number of sites along each axis.
+     * @return The correlation by |d|^2 in units of the lattice spacing. This includes the zero displacement.
+     */
+    std::vector<double> self_correlation(const std::vector<double>& field, const std::array<int, 3>& extent);
+
+    /**
+     * @brief The cross-correlation sum_r f(r) g(r+d) of two real-valued fields, summed as above.
+     *
+     * @param f_extent The number of sites of @a f along each axis.
+     * @param f_origin The site of @a g where the first site of @a f is located. It may lie outside of @a g.
+     * @param g_extent The number of sites of @a g along each axis.
+     */
+    std::vector<double> cross_correlation(
+        const std::vector<double>& f, const std::array<int, 3>& f_extent, const std::array<int, 3>& f_origin, 
+        const std::vector<double>& g, const std::array<int, 3>& g_extent
+    );
 }
 
 #endif

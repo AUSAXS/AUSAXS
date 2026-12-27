@@ -48,6 +48,10 @@ namespace ausaxs::settings {
             // Mimic of the WAXSiS implementation, where the excluded volume covers the entire envelope.
             WAXSiS,
 
+            // The solvent density around the molecule, as learned from molecular dynamics simulations. This describes the hydration shell and 
+            // the excluded volume at once, including the fluctuations of the water, so nothing is fitted and no hydration shell is generated.
+            SolventDensity,
+
             // Disable excluded volume modeling. The atoms are point scatterers with their weights and the effective form factor exp(-q*q).
             None,
 
@@ -72,5 +76,7 @@ namespace ausaxs::settings {
             Default = MinimumFluctutation_implicit_H // Default displaced volume set
         };
         static Setting<ExvSet> exv_set;
+
+        static Setting<double> solvent_spacing; // The lattice spacing of the solvent density model in Å. Wide angles require at most 1 Å.
     };
 }

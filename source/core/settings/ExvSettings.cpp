@@ -24,11 +24,14 @@ settings::Setting<settings::exv::ExvSet> settings::exv::exv_set{
     }
 };
 
+settings::Setting<double> settings::exv::solvent_spacing{1};
+
 namespace {
     using namespace ausaxs::settings;
     settings::io::SettingSection exv_section("Excluded volume", {
         settings::io::create(settings::exv::exv_method, "exv_model"),
-        settings::io::create(settings::exv::exv_set, "exv_volume")
+        settings::io::create(settings::exv::exv_set, "exv_volume"),
+        settings::io::create(settings::exv::solvent_spacing, "solvent_spacing")
     });
 }
 
@@ -47,6 +50,7 @@ template<> std::string settings::io::detail::SettingRef<settings::exv::ExvMethod
         case settings::exv::ExvMethod::FoXS:        return "foxs";
         case settings::exv::ExvMethod::Pepsi:       return "pepsi";
         case settings::exv::ExvMethod::WAXSiS:      return "waxsis";
+        case settings::exv::ExvMethod::SolventDensity: return "solvent-density";
         case settings::exv::ExvMethod::None:        return "none";
         case settings::exv::ExvMethod::Vacuum:      return "vacuum";
         default: return std::to_string(static_cast<int>(settingref));
@@ -65,6 +69,7 @@ template<> void settings::io::detail::SettingRef<settings::exv::ExvMethod>::set(
     else if (str == "foxs") {settingref = settings::exv::ExvMethod::FoXS;}
     else if (str == "pepsi") {settingref = settings::exv::ExvMethod::Pepsi;}
     else if (str == "waxsis") {settingref = settings::exv::ExvMethod::WAXSiS;}
+    else if (str == "solvent-density") {settingref = settings::exv::ExvMethod::SolventDensity;}
     else if (str == "none") {settingref = settings::exv::ExvMethod::None;}
     else if (str == "vacuum") {settingref = settings::exv::ExvMethod::Vacuum;}
     else {

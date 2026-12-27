@@ -20,6 +20,7 @@ void settings::validate_settings() {
         case settings::exv::ExvMethod::None:
         case settings::exv::ExvMethod::Vacuum:
         case settings::exv::ExvMethod::Simple:
+        case settings::exv::ExvMethod::SolventDensity:
         {
             std::vector<std::string> disabled;
             if (settings::fit::fit_excluded_volume) {disabled.emplace_back("excluded volume");}
@@ -50,6 +51,12 @@ void settings::validate_settings() {
         case settings::exv::ExvMethod::Pepsi:
         case settings::exv::ExvMethod::WAXSiS:
             break;
+    }
+
+    // the solvent density model includes the hydration shell, so none must be generated on top of it
+    if (settings::exv::exv_method == settings::exv::ExvMethod::SolventDensity) {
+        settings::hydrate::hydration_strategy = settings::hydrate::HydrationStrategy::NoStrategy;
+        settings::fit::fit_hydration = false;
     }
 
     // if the pepsi mimic exv method is used, also match the cell widths and hydration strategy to theirs
