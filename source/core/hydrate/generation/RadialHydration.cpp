@@ -3,6 +3,7 @@
 
 #include <hydrate/generation/RadialHydration.h>
 
+#include <container/Container3D.h>
 #include <data/Molecule.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridMember.h>
@@ -12,6 +13,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstdint>
 #include <numbers>
 
 using namespace ausaxs;
@@ -40,6 +43,47 @@ void hydrate::RadialHydration::set_noise_generator(std::function<Vector3<double>
     noise_generator = std::move(noise_function);
 }
 
+namespace {
+    /**
+     * @brief The cells near a set of atoms where no water can be placed. Waters only fill more cells, so a rejected cell is never retried.
+     */
+    class RejectedCells {
+        public:
+            RejectedCells(std::span<const grid::GridMember<data::AtomFF>> atoms, int margin) {
+                if (atoms.empty()) {return;}
+                min = atoms.front().get_bin_loc();
+                auto max = min;
+                for (const auto& atom : atoms) {
+                    for (int i = 0; i < 3; ++i) {
+                        min[i] = std::min(min[i], atom.get_bin_loc()[i]);
+                        max[i] = std::max(max[i], atom.get_bin_loc()[i]);
+                    }
+                }
+                min -= Vector3<int>(margin, margin, margin);
+                max += Vector3<int>(margin + 1, margin + 1, margin + 1);
+                cells = container::Container3D<uint8_t>(max.x() - min.x(), max.y() - min.y(), max.z() - min.z(), 0);
+            }
+
+            bool contains(const Vector3<int>& bin) const {
+                auto v = bin - min;
+                return is_tracked(v) && cells(v.x(), v.y(), v.z()) != 0;
+            }
+
+            void add(const Vector3<int>& bin) {
+                auto v = bin - min;
+                if (is_tracked(v)) {cells(v.x(), v.y(), v.z()) = 1;}
+            }
+
+        private:
+            Vector3<int> min;
+            container::Container3D<uint8_t> cells;
+
+            bool is_tracked(const Vector3<int>& v) const {
+                return 0 <= v.x() && v.x() < cells.size_x() && 0 <= v.y() && v.y() < cells.size_y() && 0 <= v.z() && v.z() < cells.size_z();
+            }
+    };
+}
+
 std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_explicit_hydration(std::span<grid::GridMember<data::AtomFF>> atoms) {
     assert(protein != nullptr && "RadialHydration::generate_explicit_hydration: protein is nullptr.");
     auto* grid = protein->get_grid();
@@ -53,6 +97,7 @@ std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_expl
 
     double rh = grid->get_hydration_radius() + settings::hydrate::shell_correction;
     int water_start = static_cast<int>(grid->w_members.size());
+    RejectedCells rejected(atoms, static_cast<int>(std::ceil(6/grid::Grid::get_width()))); // most candidates are within 6 Å of their atom
     for (const auto& atom : atoms) {
         const auto& coords_abs = atom.get_atom().coordinates();
         double ra = grid->get_atomic_radius(atom.get_atom_type());
@@ -61,10 +106,12 @@ std::span<grid::GridMember<data::Water>> hydrate::RadialHydration::generate_expl
         for (const auto& rot_loc : rot_locs) {
             Vector3<double> exact_loc = coords_abs + rot_loc*reff + noise_generator();
             auto bins = grid->to_bins(exact_loc);
-            if (!grid->is_valid_bin(bins)) {continue;}
+            if (!grid->is_valid_bin(bins) || rejected.contains(bins)) {continue;}
 
-            if (grid->grid.is_only_empty_or_volume(bins.x(), bins.y(), bins.z()) && collision_check({bins.x(), bins.y(), bins.z()})) {
+            if (grid->grid.is_only_empty_or_volume(bins.x(), bins.y(), bins.z()) && collision_check(bins)) {
                 add_loc(exact_loc);
+            } else {
+                rejected.add(bins);
             }
         }
     }
