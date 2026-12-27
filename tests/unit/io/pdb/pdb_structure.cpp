@@ -329,6 +329,11 @@ TEST_CASE("PDBStructure: implicit hydrogens follow pH 7") {
             CHECK(ff_types(atoms)[4] == NH3);
         }
 
+        SECTION("restarted numbering in the same chain") {
+            for (int i = 0; i < 4; ++i) {atoms[i].resSeq = 5;}
+            CHECK(ff_types(atoms)[4] == NH3);
+        }
+
         SECTION("proline") {
             for (int i = 0; i < 4; ++i) {atoms[i].resName = "PRO";}
             CHECK(ff_types(atoms)[0] == NH2);
