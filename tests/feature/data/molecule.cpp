@@ -1087,3 +1087,22 @@ TEST_CASE("Molecule: the weights follow the scattering probe") {
 
     settings::scattering::radiation = settings::scattering::Radiation::XRay;
 }
+
+// The exchangeable hydrogens take the isotope composition of the solvent, so a later solvent change must reach the weights too.
+TEST_CASE("Molecule: the weights follow the solvent") {
+    settings::general::verbose = false;
+    settings::molecule::implicit_hydrogens = true;
+    settings::scattering::radiation = settings::scattering::Radiation::Neutron;
+    settings::scattering::neutron::set_d2o_fraction(0);
+    data::Molecule molecule("tests/files/2epe.pdb");
+    double charge_h2o = molecule.get_total_atomic_charge();
+
+    settings::scattering::neutron::set_d2o_fraction(1);
+    double charge_d2o = molecule.get_total_atomic_charge();
+    CHECK(charge_d2o != charge_h2o);
+    CHECK(charge_d2o == data::Molecule("tests/files/2epe.pdb").get_total_atomic_charge());
+
+    settings::scattering::neutron::exchange_efficiency = 0.5;
+    CHECK(molecule.get_total_atomic_charge() != charge_d2o);
+    CHECK(molecule.get_total_atomic_charge() == data::Molecule("tests/files/2epe.pdb").get_total_atomic_charge());
+}

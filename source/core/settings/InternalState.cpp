@@ -16,6 +16,7 @@ Setting<bool> internal_state::prefer_partial_manager{false};
 Setting<bool> internal_state::allow_decorrelate_atom_order{true};
 Setting<bool> internal_state::gpu_expose_cpu{false};
 Setting<bool> internal_state::suggest_rebinning{true};
+unsigned int internal_state::scattering_weights_version = 0;
 
 void internal_state::reset() {
     prefer_partial_manager.reset();
