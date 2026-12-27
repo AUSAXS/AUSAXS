@@ -208,9 +208,5 @@ std::unique_ptr<Sequencer> SequenceParser::parse(std::istream& in, const std::st
 
     // elements which only use the structure when they run may come before the "load", but there must be one
     if (sequencer->_script_phase().current == Phase::Empty) {throw parse_error("base", "The script does not load a structure. Add a \"load\" element.");}
-
-    // only now is it known which "select" and "parameters" each step runs with
-    std::vector<StepSettings> settings(1);
-    sequencer->_check_steps(settings, 0);
     return sequencer;
 }

@@ -8,13 +8,12 @@
 #include <rigidbody/parameters/ParameterGenerationStrategy.h>
 #include <rigidbody/selection/ParameterMaskStrategy.h>
 #include <rigidbody/selection/SymmetryTargets.h>
+#include <utility/Exceptions.h>
 #include <utility/Random.h>
 
 #include <algorithm>
 #include <cassert>
 #include <random>
-#include <string>
-#include <string_view>
 
 using namespace ausaxs::rigidbody::selection;
 
@@ -37,8 +36,8 @@ const std::vector<int>& BodySelectStrategy::symmetry_candidates(int ibody) const
 }
 
 // the two helpers below wrap a slot as {ibody, -1, isymmetry}: driving a symmetry leaves the host body's own atoms where they are, so the move has no rigid
-// group to propagate to and thus never carries a constraint. The empty-pool case is an assert rather than a throw because validate already rejects it with a
-// user-facing diagnostic when the script is parsed; reaching it here means a caller went around that check.
+// group to propagate to and thus never carries a constraint. The empty-pool case is an assert rather than a throw because next_mask already rejects it with a
+// user-facing diagnostic before any strategy is asked for a target; reaching it here means a caller went around that check.
 
 BodySelectStrategy::Target BodySelectStrategy::random_symmetry_target() const {
     const auto& candidates = symmetry_candidates();
@@ -70,8 +69,15 @@ BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
     // components with zero amplitude are masked out before the target is chosen, so that only bodies which can move are selected
     auto mask = mask_strategy.next();
     mask.restrict_to(rigidbody->parameter_generator->get_amplitudes());
-    assert(!mask.empty() && "BodySelectStrategy::next_mask: every component of the mask has zero amplitude.");
-    assert((!symmetry_only(mask) || can_drive_symmetry()) && "BodySelectStrategy::next_mask: a symmetry-only step has no symmetry to drive.");
+
+    // a symmetry-only step can only accomplish something if there is a slot to drive; catching it here rather than letting every strategy discover an empty
+    // pool on its own keeps the diagnostic in one place, and the alternative - quietly doing a pose move instead - would disobey the script
+    if (symmetry_only(mask) && symmetry_candidates().empty()) {
+        throw except::invalid_argument(
+            "BodySelectStrategy::next_mask: The selected parameter mask optimizes symmetries only, but the molecule declares none that can be driven. "
+            "Note that a symmetry shared between several bodies is only drivable through the body owning it."
+        );
+    }
 
     auto target = next(mask);
 
@@ -88,32 +94,6 @@ BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
     // the selector is the authority on which symmetry moves; the mask merely carries that decision to ParameterMask::apply
     if (0 <= target.isymmetry) {mask.target_symmetry = target.isymmetry;}
     return {.ibody=target.ibody, .iconstraint=target.iconstraint, .mask=std::move(mask)};
-}
-
-bool BodySelectStrategy::can_drive_symmetry() const {
-    return !symmetry_candidates().empty();
-}
-
-std::optional<std::string> BodySelectStrategy::validate(const parameter::ParameterAmplitudes& amplitudes) const {
-    for (const auto& mask : mask_strategy.masks) {
-        auto restricted = mask;
-        restricted.restrict_to(amplitudes);
-        if (restricted.empty()) {
-            std::string components;
-            auto add = [&components] (bool active, std::string_view name) {
-                if (active) {components += (components.empty() ? "\"" : " or \"") + std::string(name) + "\"";}
-            };
-            add(mask.real_translation, "translate");
-            add(mask.real_rotation, "rotate");
-            add(mask.sym_translation, "sym_translate");
-            add(mask.sym_axis, "sym_rotate");
-            return "Some steps can only move by " + components + ", which has no amplitude.";
-        }
-        if (symmetry_only(restricted) && !can_drive_symmetry()) {
-            return "Some steps can only move a symmetry, but there is none to move. A symmetry shared between several bodies belongs to the first of them.";
-        }
-    }
-    return std::nullopt;
 }
 
 void BodySelectStrategy::set_mask_strategy(ParameterMaskStrategy&& strategy) {

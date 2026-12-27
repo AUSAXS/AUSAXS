@@ -28,10 +28,6 @@ int EveryNStepElement::_count_optimization_steps(int multiplier, int depth) cons
     return _count_body_steps(multiplier*iterations/n, depth);
 }
 
-void EveryNStepElement::_check_steps(std::vector<detail::StepSettings>& settings, int depth) const {
-    _check_conditional_body_steps(settings, depth);
-}
-
 std::vector<std::string> EveryNStepElement::_valid_arguments() {
     return {};
 }

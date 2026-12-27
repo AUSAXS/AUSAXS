@@ -215,16 +215,17 @@ TEST_CASE("SelectionStrategies: an undrivable target is rejected rather than sil
         CHECK_THROWS(ManualSelect(rb.get(), 1, 0)); // body 1 declares no symmetry at all
     }
 
-    SECTION("a symmetry-only run over a molecule with no drivable symmetry is invalid") {
-        auto rb = make_rigidbody(3);
-        RandomBodySelect selector(rb.get());
+    SECTION("a symmetry-only run over a molecule with no drivable symmetry throws") {
+        auto bare = make_rigidbody(3);
+        RandomBodySelect selector(bare.get());
         selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
-        CHECK(selector.validate(rb->parameter_generator->get_amplitudes()).has_value());
+        CHECK_THROWS(selector.next_mask());
     }
 }
 
 TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
-    // the molecule as a whole has a drivable slot - body 0 owns the shared symmetry - so only the selected body decides whether there is anything to move
+    // the molecule as a whole has a drivable slot - body 0 owns the shared symmetry - so next_mask's molecule-wide guard stays silent and the selected body
+    // is the only thing standing between the optimizer and a run that perturbs nothing
     auto rb = make_rigidbody(3);
     share_symmetry(*rb, symmetry::type::c2);
     REQUIRE(rb->symmetry_targets->size() == 1);
@@ -232,7 +233,7 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
     SECTION("a body holding only a shared-symmetry view cannot satisfy a symmetry-only mask") {
         ManualSelect selector(rb.get(), 1); // declares one symmetry, but only as a view onto body 0's copy
         selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
-        CHECK(selector.validate(rb->parameter_generator->get_amplitudes()).has_value());
+        CHECK_THROWS(selector.next_mask());
     }
 
     SECTION("neither can a body declaring no symmetry at all") {
@@ -242,7 +243,7 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
 
         ManualSelect selector(bare.get(), 1);
         selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
-        CHECK(selector.validate(rb->parameter_generator->get_amplitudes()).has_value());
+        CHECK_THROWS(selector.next_mask());
     }
 
     SECTION("a body that does own a drivable slot moves all of its symmetries together") {
@@ -258,7 +259,6 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
     SECTION("a mask that leaves the pose free is satisfied by any body") {
         ManualSelect selector(rb.get(), 1);
         selector.set_mask_strategy({.masks={ParameterMask::all()}});
-        CHECK_FALSE(selector.validate(rb->parameter_generator->get_amplitudes()).has_value());
         CHECK_NOTHROW(selector.next_mask());
     }
 }

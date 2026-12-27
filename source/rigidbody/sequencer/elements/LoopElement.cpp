@@ -12,7 +12,6 @@
 #include <rigidbody/sequencer/elements/ParameterElement.h>
 #include <utility/StringUtils.h>
 
-#include <algorithm>
 #include <cassert>
 #include <ranges>
 
@@ -128,26 +127,6 @@ int LoopElement::_count_body_steps(int multiplier, int depth) const {
 
 int LoopElement::_count_optimization_steps(int multiplier, int depth) const {
     return _count_body_steps(multiplier*iterations, depth);
-}
-
-void LoopElement::_check_body_steps(std::vector<detail::StepSettings>& settings, int depth) const {
-    if (100 < ++depth) {throw ausaxs::except::runtime_error("LoopElement::_check_body_steps: element tree too deep");}
-    for (const auto& e : elements) {e->_check_steps(settings, depth);}
-}
-
-void LoopElement::_check_conditional_body_steps(std::vector<detail::StepSettings>& settings, int depth) const {
-    auto skipped = settings;
-    _check_body_steps(settings, depth);
-    settings.insert(settings.end(), skipped.begin(), skipped.end());
-    std::ranges::sort(settings);
-    auto duplicates = std::ranges::unique(settings);
-    settings.erase(duplicates.begin(), duplicates.end());
-}
-
-void LoopElement::_check_steps(std::vector<detail::StepSettings>& settings, int depth) const {
-    // settings made late in the body apply to the steps before them on the next pass. With two settings, which may each be made in a conditional
-    // block, two passes reach every combination, and the third checks the steps with all of them
-    for (int i = 0; i < std::min(iterations, 3); ++i) {_check_body_steps(settings, depth);}
 }
 
 void LoopElement::_recount_total_iterations(observer_ptr<LoopElement> root) {

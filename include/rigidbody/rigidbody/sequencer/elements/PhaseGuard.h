@@ -49,12 +49,6 @@ namespace ausaxs::rigidbody::sequencer {
      * the structure. Checking twice is harmless for every guard which allows the phase it advances to, i.e. all but LoadPhaseGuard.
      */
     class PhaseGuard {
-        public:
-            /**
-             * @brief Where in the script the guarded element is.
-             */
-            const detail::ScriptPhase::Position& _get_position() const {return position;}
-
         protected:
             /**
              * @param owner The element owning the guarded one. The root Sequencer has none, and is never checked.
@@ -63,9 +57,6 @@ namespace ausaxs::rigidbody::sequencer {
              * @param advance The phase the element advances the script to. An element with a phase below the current one leaves it alone.
              */
             PhaseGuard(observer_ptr<LoopElement> owner, Phase min, Phase max, Phase advance);
-
-        private:
-            detail::ScriptPhase::Position position;
     };
 
     /**

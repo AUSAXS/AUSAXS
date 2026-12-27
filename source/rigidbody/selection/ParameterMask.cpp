@@ -9,19 +9,22 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-bool ParameterMask::empty() const {
-    return !real_translation && !real_rotation && !sym_translation && !sym_axis;
-}
-
 void ParameterMask::restrict_to(const parameter::ParameterAmplitudes& amplitudes) {
-    real_translation = real_translation && amplitudes.translation != 0;
-    real_rotation    = real_rotation    && amplitudes.rotation != 0;
-    sym_translation  = sym_translation  && amplitudes.symmetry_translation != 0;
-    sym_axis         = sym_axis         && amplitudes.symmetry_rotation != 0;
+    ParameterMask restricted = *this;
+    restricted.real_translation = real_translation && amplitudes.translation != 0;
+    restricted.real_rotation    = real_rotation    && amplitudes.rotation != 0;
+    restricted.sym_translation  = sym_translation  && amplitudes.symmetry_translation != 0;
+    restricted.sym_axis         = sym_axis         && amplitudes.symmetry_rotation != 0;
+
+    // an empty mask cannot be applied. Keeping the original gives a step of zero length instead
+    if (restricted.real_translation || restricted.real_rotation || restricted.sym_translation || restricted.sym_axis) {*this = restricted;}
 }
 
 void ParameterMask::apply(parameter::BodyTransformParametersRelative& params) const {
-    assert(!empty() && "ParameterMask::apply: all mask fields are false — nothing will be optimized.");
+    assert(
+        (real_translation || real_rotation || sym_translation || sym_axis)
+        && "ParameterMask::apply: all mask fields are false — nothing will be optimized."
+    );
 
     if (!real_translation) {params.translation = std::nullopt;}
     if (!real_rotation)    {params.rotation    = std::nullopt;}

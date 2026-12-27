@@ -52,7 +52,6 @@ namespace ausaxs::rigidbody::sequencer {
             int _get_loop_iterations() const;
 
             int _count_optimization_steps(int multiplier, int depth) const override;
-            void _check_steps(std::vector<detail::StepSettings>& settings, int depth) const override;
 
             observer_ptr<LoopElement> _get_owner() const;
 
@@ -92,16 +91,6 @@ namespace ausaxs::rigidbody::sequencer {
              * @brief The number of optimization steps performed by the elements of this loop when its body is run @a multiplier times.
              */
             int _count_body_steps(int multiplier, int depth) const;
-
-            /**
-             * @brief Check the elements of this loop for a single run of its body.
-             */
-            void _check_body_steps(std::vector<detail::StepSettings>& settings, int depth) const;
-
-            /**
-             * @brief As _check_body_steps, but for a body which may also be skipped.
-             */
-            void _check_conditional_body_steps(std::vector<detail::StepSettings>& settings, int depth) const;
 
         private:
             observer_ptr<LoopElement> owner;

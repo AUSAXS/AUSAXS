@@ -25,10 +25,6 @@ void ParameterElement::run() {
     owner->_get_rigidbody()->parameter_generator = strategy;
 }
 
-void ParameterElement::_check_steps(std::vector<detail::StepSettings>& settings, int /*depth*/) const {
-    for (auto& s : settings) {s.parameters = this;}
-}
-
 observer_ptr<parameter::ParameterGenerationStrategy> ParameterElement::get_parameter_strategy() const {
     return strategy.get();
 }

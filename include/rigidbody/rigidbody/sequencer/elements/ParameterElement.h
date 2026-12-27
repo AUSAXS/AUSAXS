@@ -22,8 +22,6 @@ namespace ausaxs::rigidbody::sequencer {
 
             void run() override;
 
-            void _check_steps(std::vector<detail::StepSettings>& settings, int depth) const override;
-
             observer_ptr<rigidbody::parameter::ParameterGenerationStrategy> get_parameter_strategy() const;
 
             static std::vector<std::string> _valid_arguments();

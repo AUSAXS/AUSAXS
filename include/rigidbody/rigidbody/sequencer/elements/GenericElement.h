@@ -3,10 +3,6 @@
 
 #pragma once
 
-#include <rigidbody/sequencer/detail/StepSettings.h>
-
-#include <vector>
-
 namespace ausaxs::rigidbody::sequencer {
     class GenericElement {
         public:
@@ -20,13 +16,5 @@ namespace ausaxs::rigidbody::sequencer {
              *        Only loop-like elements perform any. @a depth is the nesting depth, which guards against runaway recursion.
              */
             virtual int _count_optimization_steps(int /*multiplier*/, int /*depth*/) const {return 0;}
-
-            /**
-             * @brief Check that every optimization step this element performs has something to move.
-             * @param settings All settings the script may have reached this element with. Updated to those it may leave it with.
-             * @param depth The nesting depth, as for _count_optimization_steps.
-             * @throws except::parse_error if a step has nothing to move.
-             */
-            virtual void _check_steps(std::vector<detail::StepSettings>& /*settings*/, int /*depth*/) const {}
     };
 }

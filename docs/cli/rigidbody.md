@@ -603,8 +603,6 @@ _`select <strategy>`_ or _`select { body <strategy>, mask <mask> }`_
 
 Specify how to select the bodies to transform. This element is optional: without it, each step moves a random body or symmetry by whatever [`parameters`](#parameters) gives an amplitude.  
 
-A script where some step has nothing to move is rejected, e.g. `mask sequential` without a symmetry amplitude.  
-
 * **`strategy`** [`string`]: The chosen strategy.  
     - `random_body`: Select a random body to transform. This is the default.  
     - `random_constraint`: Select a random constraint to transform from.  

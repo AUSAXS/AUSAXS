@@ -18,7 +18,3 @@ void CopyLoopElement::run() {
 int CopyLoopElement::_count_optimization_steps(int multiplier, int depth) const {
     return target->_count_optimization_steps(multiplier, depth);
 }
-
-void CopyLoopElement::_check_steps(std::vector<detail::StepSettings>& settings, int depth) const {
-    target->_check_steps(settings, depth);
-}

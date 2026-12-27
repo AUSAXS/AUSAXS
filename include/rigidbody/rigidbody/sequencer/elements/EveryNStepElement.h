@@ -18,7 +18,6 @@ namespace ausaxs::rigidbody::sequencer {
 
             // the contents only run on every nth iteration of the surrounding loop
             int _count_optimization_steps(int multiplier, int depth) const override;
-            void _check_steps(std::vector<detail::StepSettings>& settings, int depth) const override;
 
             static std::vector<std::string> _valid_arguments();
             static InlineSignature _valid_inline_arguments();
