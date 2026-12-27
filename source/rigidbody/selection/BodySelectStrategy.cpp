@@ -5,6 +5,7 @@
 
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/constraints/ConstraintManager.h>
+#include <rigidbody/parameters/ParameterGenerationStrategy.h>
 #include <rigidbody/selection/ParameterMaskStrategy.h>
 #include <rigidbody/selection/SymmetryTargets.h>
 #include <utility/Exceptions.h>
@@ -16,10 +17,7 @@
 
 using namespace ausaxs::rigidbody::selection;
 
-BodySelectStrategy::BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody)
-    : rigidbody(rigidbody),
-      mask_strategy(std::make_unique<AllMaskStrategy>())
-{}
+BodySelectStrategy::BodySelectStrategy(observer_ptr<const Rigidbody> rigidbody) : rigidbody(rigidbody) {}
 
 int BodySelectStrategy::size_body() const {
     return rigidbody->molecule.size_body();
@@ -68,7 +66,9 @@ int BodySelectStrategy::random_constraint(int ibody) const {
 }
 
 BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
-    auto mask = mask_strategy->next();
+    // components with zero amplitude are masked out before the target is chosen, so that only bodies which can move are selected
+    auto mask = mask_strategy.next();
+    mask.restrict_to(rigidbody->parameter_generator->get_amplitudes());
 
     // a symmetry-only step can only accomplish something if there is a slot to drive; catching it here rather than letting every strategy discover an empty
     // pool on its own keeps the diagnostic in one place, and the alternative - quietly doing a pose move instead - would disobey the script
@@ -96,6 +96,6 @@ BodySelectStrategy::SelectionResult BodySelectStrategy::next_mask() {
     return {.ibody=target.ibody, .iconstraint=target.iconstraint, .mask=std::move(mask)};
 }
 
-void BodySelectStrategy::set_mask_strategy(std::unique_ptr<ParameterMaskStrategy> strategy) {
+void BodySelectStrategy::set_mask_strategy(ParameterMaskStrategy strategy) {
     mask_strategy = std::move(strategy);
 }

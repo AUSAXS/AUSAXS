@@ -456,7 +456,7 @@ TEST_CASE("SymmetryBackup: Multiple transformations maintain symmetry integrity"
     bodies.get_body(0).symmetry().add(symmetry::type::c2);
     
     Rigidbody rigidbody(std::move(bodies));
-    rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 10, settings::rigidbody::ParameterGenerationStrategyChoice::Simple);
+    rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 10, parameter::default_amplitudes(&rigidbody));
     rigidbody.constraints->generate_constraints(settings::rigidbody::ConstraintGenerationStrategyChoice::Backbone);
     rigidbody.molecule.generate_new_hydration();
     int ibody = 0;

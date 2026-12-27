@@ -119,6 +119,24 @@ TEST_CASE("ParameterMask::apply untargeted") {
     }
 }
 
+TEST_CASE("ParameterMask::restrict_to") {
+    SECTION("components with zero amplitude are switched off") {
+        auto mask = ParameterMask::all();
+        mask.restrict_to({.rotation = 1, .symmetry_translation = 1});
+        CHECK_FALSE(mask.real_translation);
+        CHECK(mask.real_rotation);
+        CHECK(mask.sym_translation);
+        CHECK_FALSE(mask.sym_axis);
+    }
+
+    SECTION("a mask with nothing left to move is kept") {
+        auto mask = ParameterMask::real_only_rot();
+        mask.restrict_to({.translation = 1});
+        CHECK(mask.real_rotation);
+        CHECK_FALSE(mask.real_translation);
+    }
+}
+
 namespace {
     // how a select strategy composes a targeted mask: the class of parameters comes from the mask strategy, the slot from the drawn target
     ParameterMask targeting(ParameterMask mask, int isymmetry) {

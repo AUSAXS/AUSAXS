@@ -51,9 +51,7 @@ Rigidbody::Rigidbody(data::Molecule&& _molecule) : molecule(std::move(_molecule)
         this, settings::rigidbody::BodySelectStrategyChoice::RandomBodySelect, settings::rigidbody::ParameterMaskStrategyChoice::All
     );
     transformer = factory::create_transform_strategy(this, settings::rigidbody::TransformationStrategyChoice::RigidTransform);
-    parameter_generator = factory::create_parameter_strategy(
-        this, default_iterations, settings::rigidbody::ParameterGenerationStrategyChoice::Simple
-    );
+    parameter_generator = factory::create_parameter_strategy(this, default_iterations, parameter::default_amplitudes(this));
 }
 
 Rigidbody::Rigidbody(Rigidbody&& other) noexcept = default;

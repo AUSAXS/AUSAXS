@@ -620,7 +620,7 @@ Specify how to select the bodies to transform.
     - `sequential`: Alternate between `real` and `symmetry` steps.  
     - `random`: Pick `real` or `symmetry` at random each step.  
     - `sequential_real`: Alternate between steps that only rotate and steps that only translate the body.  
-    - `sequential_symmetry`: Alternate between steps of all symmetry parameters and steps of only the symmetry orientation. 
+    - `sequential_symmetry`: Alternate between steps that only move and steps that only reorient the symmetry. 
 
 <details markdown="1">
 <summary>Example</summary>

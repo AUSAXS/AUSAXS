@@ -105,7 +105,7 @@ TEST_CASE("AbsoluteParameters: Transformations preserve consistency") {
     settings::molecule::implicit_hydrogens = false;
     settings::grid::min_bins = 250;
     auto set_iterations = [] (Rigidbody& rigidbody) {
-        rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 10, settings::rigidbody::ParameterGenerationStrategyChoice::Simple);
+        rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 10, parameter::default_amplitudes(&rigidbody));
     };
 
     SECTION("Free transform") {
@@ -189,7 +189,7 @@ TEST_CASE("AbsoluteParameters: Full optimization run preserves consistency") {
     settings::grid::min_bins = 250;
     settings::molecule::implicit_hydrogens = false;
     auto set_iterations = [] (Rigidbody& rigidbody) {
-        rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 20, settings::rigidbody::ParameterGenerationStrategyChoice::Simple);
+        rigidbody.parameter_generator = factory::create_parameter_strategy(&rigidbody, 20, parameter::default_amplitudes(&rigidbody));
     };
 
     SECTION("with SingleTransform") {

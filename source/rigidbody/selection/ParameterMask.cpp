@@ -9,6 +9,17 @@
 
 using namespace ausaxs::rigidbody::selection;
 
+void ParameterMask::restrict_to(const parameter::ParameterAmplitudes& amplitudes) {
+    ParameterMask restricted = *this;
+    restricted.real_translation = real_translation && amplitudes.translation != 0;
+    restricted.real_rotation    = real_rotation    && amplitudes.rotation != 0;
+    restricted.sym_translation  = sym_translation  && amplitudes.symmetry_translation != 0;
+    restricted.sym_axis         = sym_axis         && amplitudes.symmetry_rotation != 0;
+
+    // an empty mask cannot be applied. Keeping the original gives a step of zero length instead
+    if (restricted.real_translation || restricted.real_rotation || restricted.sym_translation || restricted.sym_axis) {*this = restricted;}
+}
+
 void ParameterMask::apply(parameter::BodyTransformParametersRelative& params) const {
     assert(
         (real_translation || real_rotation || sym_translation || sym_axis)

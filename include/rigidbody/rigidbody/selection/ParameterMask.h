@@ -4,6 +4,7 @@
 #pragma once
 
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
+#include <rigidbody/parameters/ParameterAmplitudes.h>
 
 #include <optional>
 
@@ -29,6 +30,11 @@ namespace ausaxs::rigidbody::selection {
         static ParameterMask real_only_trans ()     { return {.real_translation=true,  .real_rotation=false, .sym_translation=false, .sym_axis=false}; }
         static ParameterMask symmetry_only_trans()  { return {.real_translation=false, .real_rotation=false, .sym_translation=true,  .sym_axis=false}; }
         static ParameterMask symmetry_only_axis()   { return {.real_translation=false, .real_rotation=false, .sym_translation=false, .sym_axis=true }; }
+
+        /**
+         * @brief Switch off every component with a zero amplitude. A mask that would be left empty is not changed.
+         */
+        void restrict_to(const parameter::ParameterAmplitudes& amplitudes);
 
         /**
          * @brief Apply this mask to relative transform parameters in-place.
