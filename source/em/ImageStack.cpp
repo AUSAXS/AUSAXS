@@ -11,7 +11,6 @@
 #include <fitter/SmartFitter.h>
 #include <hist/scattering_model/IScatteringModel.h>  // IWYU pragma: keep
 #include <math/PeakFinder.h>
-#include <math/Vector3.h>
 #include <mini/Golden.h>
 #include <mini/LimitedScan.h>
 #include <mini/MinimumExplorer.h>

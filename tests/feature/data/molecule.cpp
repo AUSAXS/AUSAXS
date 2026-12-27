@@ -17,8 +17,9 @@
 #include <hist/histogram_manager/PartialHistogramManagerMT.h>
 #include <hist/scattering_model/ExactDebyeCalculator.h>
 #include <hist/scattering_model/ScatteringModelSimple.h>  // IWYU pragma: keep
-#include <hydrate/generation/RadialHydration.h>
+#include <hydrate/Hydration.h>
 #include <io/pdb/PDBStructure.h>
+#include <math/Vector3.h>
 #include <rigidbody/BodySplitter.h>
 #include <settings/All.h>
 #include <utility/Random.h>

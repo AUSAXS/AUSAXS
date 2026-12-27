@@ -8,7 +8,6 @@
 #include <data/symmetry/CyclicSymmetry.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridMember.h>
-#include <hydrate/generation/RadialHydration.h>
 #include <math/Vector3.h>
 #include <rigidbody/BodySplitter.h>
 #include <settings/All.h>

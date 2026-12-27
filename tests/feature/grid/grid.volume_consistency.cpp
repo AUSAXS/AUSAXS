@@ -8,7 +8,6 @@
 #include <data/Molecule.h>
 #include <grid/Grid.h>
 #include <grid/detail/GridObj.h>
-#include <hydrate/generation/RadialHydration.h>
 #include <rigidbody/BodySplitter.h>
 #include <rigidbody/Rigidbody.h>
 #include <rigidbody/parameters/BodyTransformParametersRelative.h>
