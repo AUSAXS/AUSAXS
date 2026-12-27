@@ -14,7 +14,8 @@ extern "C" API int rigidbody_load_script(
 // a preview: which body each atom belongs to, which symmetry copy (0 = original), its residue
 // number, and whether it is a Cα.
 // Also returns constraints as a flat array of (n_constraints * 3) ints: [idx1, idx2, type, ...],
-// where idx1/idx2 are indices into the returned atom arrays, and type is:
+// where idx1/idx2 are indices into the returned atom arrays (into the named replica's copy for an
+// endpoint on a symmetry replica, e.g. "b1s1r2", else into copy 0), and type is:
 //   0 = backbone/bond, 1 = center-of-mass, 2 = attractor, 3 = repulsor.
 // constraint_data is null when n_constraints == 0.
 extern "C" API int rigidbody_get_preview_structure(

@@ -105,15 +105,23 @@ int rigidbody_get_preview_structure(
     }
 
     // constraint type codes: 0=backbone, 1=CM, 2=attractor, 3=repulsor
-    // endpoints are reported as atoms of copy 0, so each anchor is represented by the atom nearest to it
-    auto nearest_atom = [&] (const rigidbody::constraints::Anchor& anchor) {
-        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[anchor.body.body].get_atoms();
+    // each anchor is represented by the atom nearest to it. An anchor on a symmetry replica (e.g. "b1s1r2") follows that replica, so it
+    // points into the replica's copy block; explicit_structure() lays the copies out symmetry by symmetry, replicas 1..reps within each
+    auto atom_index = [&] (const rigidbody::constraints::Anchor& anchor) {
+        const auto& sel = anchor.body;
+        const auto& atoms = sequencer._get_rigidbody()->conformation->initial_conformation[sel.body].get_atoms();
         auto nearest = std::ranges::min_element(atoms, {}, [&] (const data::AtomFF& atom) {return atom.coordinates().distance2(anchor.local);});
-        return body_atom0_starts[anchor.body.body] + static_cast<int>(std::distance(atoms.begin(), nearest));
+        int copy = 0;
+        if (sel.symmetry != -1) {
+            const auto& symmetries = molecule->get_body(sel.body).symmetry().get();
+            for (int s = 0; s < sel.symmetry; ++s) {copy += symmetries[s]->repetitions();}
+            copy += sel.replica;
+        }
+        return body_atom0_starts[sel.body] + copy*static_cast<int>(atoms.size()) + static_cast<int>(std::distance(atoms.begin(), nearest));
     };
     auto emit_constraint = [&] (const rigidbody::constraints::DistanceConstraint* c) {
-        int idx1 = nearest_atom(c->get_anchor1());
-        int idx2 = nearest_atom(c->get_anchor2());
+        int idx1 = atom_index(c->get_anchor1());
+        int idx2 = atom_index(c->get_anchor2());
         int type;
         if      (dynamic_cast<const rigidbody::constraints::AttractorConstraint*>(c)) {type = 2;}
         else if (dynamic_cast<const rigidbody::constraints::RepellerConstraint*> (c)) {type = 3;}
