@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Author: Kristian Lytje
+
+#pragma once
+
+#include <data/DataFwd.h>
+#include <math/Vector3.h>
+#include <utility/observer_ptr.h>
+
+#include <array>
+#include <vector>
+
+namespace ausaxs::solvent {
+    /**
+     * @brief The average solvent density around a molecule relative to the bulk, on a cubic lattice.
+     *
+     * The density follows from tabulated molecular dynamics simulations, see SolventTables.h. It vanishes inside the molecule and has the
+     * structure of the hydration shell outside of it, so a single field describes both the excluded volume and the hydration.
+     */
+    struct SolventDensity {
+        /**
+         * @brief Evaluate the density around every atom of @a molecule. Its waters and symmetries are ignored.
+         * @param spacing The lattice spacing in Å.
+         */
+        static SolventDensity create(observer_ptr<const data::Molecule> molecule, double spacing);
+
+        /**
+         * @brief The position of the lattice site with index @a i in excess.
+         */
+        Vector3<double> position(int i) const;
+
+        /**
+         * @brief The volume of bulk solvent holding as much water as the molecule displaces, less what the hydration shell gains, in Å^3.
+         */
+        double displaced_volume() const;
+
+        Vector3<double> origin;         // the position of the first site
+        std::array<int, 3> extent = {}; // the number of sites along each axis
+        double spacing = 0;             // the distance between neighbouring sites in Å
+        std::vector<double> excess;     // the number of water molecules beyond those of the bulk at each site, with z varying the fastest
+    };
+}

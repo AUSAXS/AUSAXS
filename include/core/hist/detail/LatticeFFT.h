@@ -11,6 +11,7 @@
 #include <math/Vector3.h>
 
 #include <array>
+#include <functional>
 #include <vector>
 
 /**
@@ -47,6 +48,17 @@ namespace ausaxs::hist::detail::lattice {
      * @param bin_count The size of the returned histograms.
      */
     Correlations correlations(const grid::exv::GridExcludedVolume& exv, double inv_bin_width, int bin_count);
+
+    /**
+     * @brief The self-correlation A(d) = sum_r f(r) f(r+d) of a real-valued field.
+     *
+     * @param field The value of the field at each lattice site, with the last axis varying the fastest.
+     * @param extent The number of sites along each axis.
+     * @param visit Called with every displacement d between two sites, in units of the lattice spacing, and A(d). This includes the zero displacement.
+     */
+    void self_correlation(
+        const std::vector<double>& field, const std::array<int, 3>& extent, const std::function<void(const std::array<int, 3>&, double)>& visit
+    );
 }
 
 #endif

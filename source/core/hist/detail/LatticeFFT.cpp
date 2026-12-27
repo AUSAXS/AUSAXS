@@ -19,6 +19,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
 #include <string>
 
@@ -63,6 +64,15 @@ namespace {
             }
         }
         for (int k = 0; k < 3; ++k) {box.shape[k] = next_smooth(2*box.extent[k] - 1);}
+        return box;
+    }
+
+    /**
+     * @brief The box of a field with the given number of sites along each axis. See above for its padding.
+     */
+    Box make_box(const std::array<int, 3>& extent) {
+        Box box{.shape={}, .extent={extent[0], extent[1], extent[2]}, .spacing={1, 1, 1}};
+        for (int k = 0; k < 3; ++k) {box.shape[k] = next_smooth(2*extent[k] - 1);}
         return box;
     }
 
@@ -131,6 +141,27 @@ namespace {
                 }
             }
 
+            correlate();
+        }
+
+        /**
+         * @brief Replace the box contents with the autocorrelation of @a field, see above.
+         */
+        void autocorrelate(const std::vector<double>& field, const std::array<int, 3>& extent) {
+            std::ranges::fill(buffer, std::complex<double>(0, 0));
+            auto real = real_box();
+            for (int i = 0, index = 0; i < extent[0]; ++i) {
+                for (int j = 0; j < extent[1]; ++j) {
+                    for (int k = 0; k < extent[2]; ++k) {real.index(i, j, k) = field[index++];}
+                }
+            }
+            correlate();
+        }
+
+        /**
+         * @brief Replace the box contents f with their autocorrelation.
+         */
+        void correlate() {
             // forward transform, F = F[f]. since f is real, its spectrum is Hermitian, F(-k) = conj(F(k)), so only the non-negative half 
             // along the last axis (n/2+1 values) is computed and stored. this runs in place: the spectrum overwrites the real box in the 
             // same buffer.
@@ -236,6 +267,24 @@ namespace {
         RealView<const double> real_box() const {return {data(), static_cast<int>(real_dims[0]), static_cast<int>(real_dims[1]), static_cast<int>(padded_row_length)};}
         static int wrap(int d, int length) {return (d + length) % length;}
     };
+}
+
+void hist::detail::lattice::self_correlation(
+    const std::vector<double>& field, const std::array<int, 3>& extent, const std::function<void(const std::array<int, 3>&, double)>& visit
+) {
+    assert(field.size() == static_cast<std::size_t>(extent[0])*extent[1]*extent[2] && "lattice::self_correlation: the field does not match its extent");
+    if (field.empty()) {return;}
+    Transform transform(make_box(extent));
+    transform.autocorrelate(field, extent);
+    auto real = transform.real_box();
+    auto wrap = [&] (int d, int axis) {return Transform::wrap(d, static_cast<int>(transform.real_dims[axis]));};
+    for (int dx = -(extent[0]-1); dx < extent[0]; ++dx) {
+        for (int dy = -(extent[1]-1); dy < extent[1]; ++dy) {
+            for (int dz = -(extent[2]-1); dz < extent[2]; ++dz) {
+                visit({dx, dy, dz}, real.index(wrap(dx, 0), wrap(dy, 1), wrap(dz, 2)));
+            }
+        }
+    }
 }
 
 WeightedDistribution1D hist::detail::lattice::self_correlation(

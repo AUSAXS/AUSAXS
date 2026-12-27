@@ -90,6 +90,7 @@ bool settings::hist::supports_partial_calculation(settings::hist::HistogramManag
         case settings::exv::ExvMethod::GridScalable:
         case settings::exv::ExvMethod::GridSurface:
         case settings::exv::ExvMethod::WAXSiS:
+        case settings::exv::ExvMethod::SolventDensity:
             return false;
         default:
             break;

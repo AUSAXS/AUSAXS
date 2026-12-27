@@ -125,6 +125,8 @@ For more information regarding how each method is fitted, see the main `AUSAXS` 
 
 These models are not as well-tested as those listed above, and are only listed for completeness. 
 
+* `solvent-density`: Describes the hydration shell and the excluded volume at once by the average water density around the molecule, as tabulated from molecular dynamics simulations. It also includes the scattering from the fluctuations of the water, which is essential at wide angles. The model has no solvent parameters to fit, and no hydration shell is generated. It aims to reproduce explicit-solvent calculations rather than to give the best possible fit.  
+
 * `grid-base`: An alternative grid-based model, where the excluded volume fitting simply rescales the base excluded volume curve.  
 
 * `grid-scalable`: Another grid-based model, where the excluded volume fitting is done by "stretching" the grid. A scaling factor is therefore multiplied onto all distances between dummy exv atoms. This is very slow compared to the other grid methods.  
