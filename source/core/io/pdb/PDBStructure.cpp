@@ -273,10 +273,11 @@ namespace {
         };
 
         // N-termini: the backbone N of the first residue of each chain
+        auto is_backbone_n = [&] (int i) {return atoms[i].element == N && atoms[i].name == "N" && known(atoms[i]);};
         auto protonate_n_terminus = [&] (int first) {
             for (int i = first; i < size && same_residue(atoms[first], atoms[i]); ++i) {
+                if (!is_backbone_n(i)) {continue;}
                 const auto& n = atoms[i];
-                if (n.element != N || n.name != "N" || !known(n)) {continue;}
                 int chain_hydrogens = static_cast<int>(std::round(constants::hydrogen_atoms::residues.get_hydrogens(n.resName, n.name, N)));
                 set_hydrogens(hydrogens[i], N, chain_hydrogens + 2);
                 return;
@@ -294,8 +295,15 @@ namespace {
         std::vector<int> sugar_oh, phosphorus;
 
         // single pass: protonate each chain's N-terminus and collect the cysteine SG, sugar hydroxyls and phosphorus
+        // a chain also starts where the backbone numbering restarts under the same ID (copies without their own ID, e.g. MD output);
+        // only backbone N are compared, since ligands are often numbered out of sequence
+        int prev_n = -1;
         for (int i = 0; i < size; ++i) {
             if (i == 0 || atoms[i-1].chainID != atoms[i].chainID) {protonate_n_terminus(i);}
+            if (is_backbone_n(i)) {
+                if (prev_n != -1 && atoms[prev_n].chainID == atoms[i].chainID && atoms[i].resSeq < atoms[prev_n].resSeq) {protonate_n_terminus(i);}
+                prev_n = i;
+            }
 
             // the categories are of different elements (S, O, P), so an atom belongs to at most one
             if (is_sg(i)) {sg.emplace_back(i);}
