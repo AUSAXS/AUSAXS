@@ -32,6 +32,12 @@ std::unique_ptr<constraints::Constraint> factory::create_constraint_attractor(
     return std::make_unique<constraints::AttractorConstraint>(owner, target_distance, body1, body2);
 }
 
+std::unique_ptr<constraints::Constraint> factory::create_constraint_contact(
+    observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2
+) {
+    return std::make_unique<constraints::AttractorConstraint>(owner, body1, body2);
+}
+
 std::unique_ptr<constraints::Constraint> factory::create_constraint_repeller(
     observer_ptr<const Rigidbody> owner, BodySymmetrySelector body1, BodySymmetrySelector body2, double target_distance
 ) {

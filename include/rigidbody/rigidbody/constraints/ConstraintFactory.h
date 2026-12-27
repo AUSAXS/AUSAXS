@@ -23,6 +23,10 @@ namespace ausaxs::rigidbody::factory {
         observer_ptr<const Rigidbody> owner, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2, double target_distance
     );
 
+    std::unique_ptr<constraints::Constraint> create_constraint_contact(
+        observer_ptr<const Rigidbody> owner, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2
+    );
+
     std::unique_ptr<constraints::Constraint> create_constraint_repeller(
         observer_ptr<const Rigidbody> owner, detail::BodySymmetrySelector body1, detail::BodySymmetrySelector body2, double target_distance
     );
