@@ -68,7 +68,7 @@ def atom_types(names, residues, xyz):
     settings.set("allow_unknown_residues", "true")
     with tempfile.NamedTemporaryFile("w", suffix=".pdb", delete=False) as file:
         for i, (n, r, p) in enumerate(zip(names, residues, xyz)):
-            element = re.sub(r"[^A-Za-z]", "", n)[0]
+            element = r if n == r else re.sub(r"[^A-Za-z]", "", n)[0] # a lone ion shares its name with its residue
             file.write(f"ATOM  {(i+1) % 99999:5d}  {n[:3]:<3s} {r[:3]:>3s} A{1 + i//10 % 9999:4d}    {p[0]:8.3f}{p[1]:8.3f}{p[2]:8.3f}  1.00  0.00          {element:>2s}  \n")
         file.write("END\n")
     try:
