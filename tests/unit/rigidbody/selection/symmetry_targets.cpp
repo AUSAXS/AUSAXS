@@ -10,6 +10,7 @@
 #include <data/symmetry/PredefinedSymmetries.h>
 #include <data/symmetry/ReferenceSymmetry.h>
 #include <rigidbody/Rigidbody.h>
+#include <rigidbody/parameters/ParameterGenerationFactory.h>
 #include <rigidbody/selection/ManualSelect.h>
 #include <rigidbody/selection/ParameterMask.h>
 #include <rigidbody/selection/ParameterMaskStrategy.h>
@@ -129,6 +130,12 @@ TEST_CASE("SelectionStrategies: a symmetry-only mask never selects a body that c
     SECTION("RandomBodySelect")     {RandomBodySelect s(rb.get());     check(s);}
     SECTION("SequentialBodySelect") {SequentialBodySelect s(rb.get()); check(s);}
 
+    SECTION("symmetry amplitudes alone have the same effect") {
+        rb->parameter_generator = factory::create_parameter_strategy(rb.get(), 50, parameter::ParameterAmplitudes{.symmetry_rotation = 1});
+        RandomBodySelect selector(rb.get());
+        for (int i = 0; i < 50; ++i) {CHECK(selector.next_mask().ibody == 0);}
+    }
+
     SECTION("a real-space mask still draws freely over all bodies") {
         RandomBodySelect selector(rb.get());
         bool saw_view_body = false;
@@ -149,7 +156,7 @@ TEST_CASE("SelectionStrategies: next_mask carries the chosen slot into the mask"
     rb->symmetry_targets->invalidate();
 
     ManualSelect selector(rb.get(), 1, 1); // the second declared symmetry of body 1
-    selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+    selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
 
     auto selection = selector.next_mask();
     CHECK(selection.ibody == 1);
@@ -190,7 +197,7 @@ TEST_CASE("ManualSelect: naming a shared symmetry through any participant drives
     // b2s1 / b2s1r2 resolve to {body 1, symmetry 0}, which is only a view; the parameters live on body 0
     auto named_through = GENERATE(0, 1, 2);
     ManualSelect selector(rb.get(), named_through, 0);
-    selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+    selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
 
     auto selection = selector.next_mask();
     CHECK(selection.ibody == 0);
@@ -211,7 +218,7 @@ TEST_CASE("SelectionStrategies: an undrivable target is rejected rather than sil
     SECTION("a symmetry-only run over a molecule with no drivable symmetry throws") {
         auto bare = make_rigidbody(3);
         RandomBodySelect selector(bare.get());
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+        selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
         CHECK_THROWS(selector.next_mask());
     }
 }
@@ -225,7 +232,7 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
 
     SECTION("a body holding only a shared-symmetry view cannot satisfy a symmetry-only mask") {
         ManualSelect selector(rb.get(), 1); // declares one symmetry, but only as a view onto body 0's copy
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+        selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
         CHECK_THROWS(selector.next_mask());
     }
 
@@ -235,13 +242,13 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
         bare->symmetry_targets->invalidate();
 
         ManualSelect selector(bare.get(), 1);
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+        selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
         CHECK_THROWS(selector.next_mask());
     }
 
     SECTION("a body that does own a drivable slot moves all of its symmetries together") {
         ManualSelect selector(rb.get(), 0);
-        selector.set_mask_strategy(std::make_unique<SymmetryOnlyMaskStrategy>());
+        selector.set_mask_strategy({.masks={ParameterMask::symmetry_only()}});
 
         auto selection = selector.next_mask();
         CHECK(selection.ibody == 0);
@@ -251,7 +258,7 @@ TEST_CASE("ManualSelect: selecting a body honours the mask it is given") {
 
     SECTION("a mask that leaves the pose free is satisfied by any body") {
         ManualSelect selector(rb.get(), 1);
-        selector.set_mask_strategy(std::make_unique<AllMaskStrategy>());
+        selector.set_mask_strategy({.masks={ParameterMask::all()}});
         CHECK_NOTHROW(selector.next_mask());
     }
 }

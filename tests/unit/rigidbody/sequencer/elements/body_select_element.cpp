@@ -352,3 +352,31 @@ TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser::BodySelectElement
         CHECK_THROWS_AS(mask_of("symmetry_sideways"), sequencer::except::parse_error);
     }
 }
+
+TEST_CASE_METHOD(SequenceParserSelectFixture, "SequenceParser: without a select element, whatever has an amplitude is moved") {
+    // b2 only borrows the symmetry owned by b1, so with symmetry amplitudes alone only b1 can move
+    auto seq = parse(
+        "load {\n"
+        "    pdb tests/files/2epe.pdb\n"
+        "    saxs tests/files/2epe.dat\n"
+        "}\n"
+        "symmetry b1 c2\n"
+        "split b1 65\n"
+        "parameters {\n"
+        "    iterations 10\n"
+        "    sym_translate 1\n"
+        "}\n"
+    );
+    REQUIRE(seq != nullptr);
+    run_elements(*seq);
+    auto* rb = seq->_get_rigidbody();
+    REQUIRE(rb->molecule.size_body() == 2);
+    for (int i = 0; i < 20; ++i) {
+        auto selection = rb->body_selector->next_mask();
+        CHECK(selection.ibody == 0);
+        CHECK_FALSE(selection.mask.real_translation);
+        CHECK_FALSE(selection.mask.real_rotation);
+        CHECK(selection.mask.sym_translation);
+        CHECK_FALSE(selection.mask.sym_axis);
+    }
+}

@@ -24,7 +24,7 @@ namespace ausaxs::rigidbody::parameter {
              * @brief Construct a new parameter generation strategy.
              * 
              * @param iterations The expected number of iterations. This is used to determine the linear decay rate.
-             * @param amplitudes The maximum amplitude of each parameter component. Components with a zero amplitude are not generated.
+             * @param amplitudes The maximum amplitude of each parameter component. Components with a zero amplitude do not move.
              */
             ParameterGenerationStrategy(observer_ptr<const Rigidbody> rigidbody, int iterations, const ParameterAmplitudes& amplitudes);
 
@@ -32,7 +32,7 @@ namespace ausaxs::rigidbody::parameter {
              * @brief Construct a new parameter generation strategy.
              * 
              * @param decay_strategy The decay strategy to use.
-             * @param amplitudes The maximum amplitude of each parameter component. Components with a zero amplitude are not generated.
+             * @param amplitudes The maximum amplitude of each parameter component. Components with a zero amplitude do not move.
              */
             ParameterGenerationStrategy(observer_ptr<const Rigidbody> rigidbody, std::unique_ptr<parameter::decay::DecayStrategy> decay_strategy, const ParameterAmplitudes& amplitudes);
 

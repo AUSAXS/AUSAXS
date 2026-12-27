@@ -37,7 +37,7 @@ TEST_CASE("UniformParameterGenerator::next") {
 
         for (int i = 0; i < iterations; i++) {
             auto p = ro.next(0);
-            CHECK_FALSE(p.translation.has_value());
+            CHECK(p.translation.value().magnitude() == 0);
             // the amplitude bounds the whole rotation, not each of its coordinates
             REQUIRE(p.rotation.value().magnitude() <= rad_start);
         }
@@ -49,7 +49,7 @@ TEST_CASE("UniformParameterGenerator::next") {
         for (int i = 0; i < iterations; i++) {
             auto p = to.next(0);
             REQUIRE(p.translation.value().magnitude() <= length_start);
-            CHECK_FALSE(p.rotation.has_value());
+            CHECK(p.rotation.value().magnitude() == 0);
         }
     }
 
@@ -247,8 +247,8 @@ TEST_CASE("UniformParameterGenerator::next symmetry components are independent")
         bool saw_translation = false;
         for (int i = 0; i < iterations; i++) {
             auto p = gen.next(0);
-            CHECK_FALSE(p.translation.has_value());
-            CHECK_FALSE(p.rotation.has_value());
+            CHECK(p.translation.value().magnitude() == 0);
+            CHECK(p.rotation.value().magnitude() == 0);
             REQUIRE(p.symmetry_pars.has_value());
             REQUIRE(p.symmetry_pars.value().size() == 1);
             auto& delta = *p.symmetry_pars.value()[0];
@@ -264,8 +264,8 @@ TEST_CASE("UniformParameterGenerator::next symmetry components are independent")
         bool saw_rotation = false;
         for (int i = 0; i < iterations; i++) {
             auto p = gen.next(0);
-            CHECK_FALSE(p.translation.has_value());
-            CHECK_FALSE(p.rotation.has_value());
+            CHECK(p.translation.value().magnitude() == 0);
+            CHECK(p.rotation.value().magnitude() == 0);
             REQUIRE(p.symmetry_pars.has_value());
             REQUIRE(p.symmetry_pars.value().size() == 1);
             auto& delta = *p.symmetry_pars.value()[0];
@@ -275,13 +275,13 @@ TEST_CASE("UniformParameterGenerator::next symmetry components are independent")
         CHECK(saw_rotation);
     }
 
-    SECTION("no symmetry parameters are generated when neither amplitude is set") {
+    SECTION("the symmetry does not move when neither amplitude is set") {
         rigidbody::parameter::UniformParameterGenerator gen(&rb, iterations, {.translation = 1, .rotation = 0.1});
         for (int i = 0; i < iterations; i++) {
             auto p = gen.next(0);
-            CHECK(p.translation.has_value());
-            CHECK(p.rotation.has_value());
-            CHECK_FALSE(p.symmetry_pars.has_value());
+            auto& delta = *p.symmetry_pars.value()[0];
+            CHECK(all_zero(delta.span_translation()));
+            CHECK(all_zero(delta.span_rotation()));
         }
     }
 }

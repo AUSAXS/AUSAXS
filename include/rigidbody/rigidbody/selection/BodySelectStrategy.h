@@ -10,7 +10,6 @@
 #include <utility/observer_ptr.h>
 
 #include <cstddef>
-#include <memory>
 #include <vector>
 
 namespace ausaxs::rigidbody::selection {
@@ -53,9 +52,9 @@ namespace ausaxs::rigidbody::selection {
             SelectionResult next_mask();
 
             /**
-             * @brief Replace the mask strategy used by next_mask(). Takes ownership.
+             * @brief Replace the mask strategy used by next_mask().
              */
-            void set_mask_strategy(std::unique_ptr<ParameterMaskStrategy> strategy);
+            void set_mask_strategy(ParameterMaskStrategy&& strategy);
 
         protected:
             observer_ptr<const Rigidbody> rigidbody;
@@ -97,6 +96,6 @@ namespace ausaxs::rigidbody::selection {
             int random_constraint(int ibody) const;
 
         private:
-            std::unique_ptr<ParameterMaskStrategy> mask_strategy;
+            ParameterMaskStrategy mask_strategy;
     };
 }

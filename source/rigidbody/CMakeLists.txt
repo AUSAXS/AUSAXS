@@ -39,6 +39,7 @@ add_library(ausaxs_rigidbody OBJECT
 	"selection/BodySelectStrategy.cpp"
 	"selection/ManualSelect.cpp"
 	"selection/ParameterMask.cpp"
+	"selection/ParameterMaskStrategy.cpp"
 	"selection/RandomBodySelect.cpp"
 	"selection/RandomConstraintSelect.cpp"
 	"selection/SequentialBodySelect.cpp"

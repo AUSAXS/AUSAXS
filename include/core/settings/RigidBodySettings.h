@@ -24,13 +24,6 @@ namespace ausaxs::settings {
             ManualSelect                // Select a body and a constraint manually.
         };
 
-        enum class ParameterGenerationStrategyChoice {
-            Simple,             // Generate translation and rotation parameters.
-            RotationsOnly,      // Only generate rotation parameters.
-            TranslationsOnly,   // Only generate translation parameters.
-            SymmetryOnly        // Only generate symmetry parameters.
-        };
-
         enum class ParameterMaskStrategyChoice {
             All,                // All parameter components are active every step (default).
             Real,               // Only the real body transform (translation + rotation) is active.
